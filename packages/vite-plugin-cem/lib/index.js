@@ -150,7 +150,7 @@ export default function cemPlugin({
 
         transform: {
             filter: {
-                id: /\.tsx?$/,
+                id: /(?<!\.d)\.(m?ts|[jt]sx)$/,
             },
             async handler(code, id) {
                 if (!filter(id) || id.match(/\.d\.ts$/)) {

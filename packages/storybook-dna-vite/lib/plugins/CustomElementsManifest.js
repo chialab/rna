@@ -68,51 +68,55 @@ export default function customElementsManifestPlugin(options) {
 
         enforce: 'pre',
 
-        async transform(code, id) {
-            if (!filter(id)) {
-                return;
-            }
+        transform: {
+            filter: {
+                id: /(?<!\.d)\.(m?ts|[jt]sx)$/,
+            },
+            async handler(code, id) {
+                if (!filter(id)) {
+                    return;
+                }
 
-            const sourceFile = await createSourceFile(id, code);
-            const customElementsManifest = await generate([sourceFile], {
-                plugins: options.plugins,
-                resolve: this.resolve
-                    ? async (source, importer) => {
-                          return (await this.resolve(source, importer))?.id || null;
-                      }
-                    : undefined,
-                thirdPartyManifests: Array.from(manifests.values()),
-            });
-
-            if (!customElementsManifest.modules) {
-                return;
-            }
-
-            const declarations = customElementsManifest.modules.flatMap((mod) => mod.declarations ?? []);
-            const customElements = /** @type {CustomElement[]} */ (
-                declarations.filter(
-                    (decl) =>
-                        /** @type {CustomElement} */ (decl).customElement &&
-                        /** @type {CustomElement} */ (decl).attributes &&
-                        /** @type {CustomElement} */ (decl).members
-                )
-            );
-
-            customElements.forEach((decl) => {
-                decl.attributes?.forEach((attr) => {
-                    const member = decl.members?.find((m) => m.name === attr.fieldName);
-                    if (!member) {
-                        return;
-                    }
-
-                    attr.type = undefined;
-                    attr.default = undefined;
+                const sourceFile = await createSourceFile(id, code);
+                const customElementsManifest = await generate([sourceFile], {
+                    plugins: options.plugins,
+                    resolve: this.resolve
+                        ? async (source, importer) => {
+                              return (await this.resolve(source, importer))?.id || null;
+                          }
+                        : undefined,
+                    thirdPartyManifests: Array.from(manifests.values()),
                 });
-            });
 
-            const output = new MagicString(code);
-            output.prepend(`import * as __STORYBOOK_WEB_COMPONENTS__ from '${options.renderer}';\n`);
-            output.append(`\n;(function() {
+                if (!customElementsManifest.modules) {
+                    return;
+                }
+
+                const declarations = customElementsManifest.modules.flatMap((mod) => mod.declarations ?? []);
+                const customElements = /** @type {CustomElement[]} */ (
+                    declarations.filter(
+                        (decl) =>
+                            /** @type {CustomElement} */ (decl).customElement &&
+                            /** @type {CustomElement} */ (decl).attributes &&
+                            /** @type {CustomElement} */ (decl).members
+                    )
+                );
+
+                customElements.forEach((decl) => {
+                    decl.attributes?.forEach((attr) => {
+                        const member = decl.members?.find((m) => m.name === attr.fieldName);
+                        if (!member) {
+                            return;
+                        }
+
+                        attr.type = undefined;
+                        attr.default = undefined;
+                    });
+                });
+
+                const output = new MagicString(code);
+                output.prepend(`import * as __STORYBOOK_WEB_COMPONENTS__ from '${options.renderer}';\n`);
+                output.append(`\n;(function() {
     const { getCustomElementsManifest, setCustomElementsManifest, mergeCustomElementsManifests } = __STORYBOOK_WEB_COMPONENTS__;
     if (!setCustomElementsManifest) {
         console.debug('Custom Element Manifest is not supported by this version of Storybook.');
@@ -124,10 +128,11 @@ export default function customElementsManifestPlugin(options) {
     setCustomElementsManifest(mergeCustomElementsManifests(globalCustomElementsManifest, customElementManifest));
 }());`);
 
-            return {
-                code: output.toString(),
-                map: output.generateMap(),
-            };
+                return {
+                    code: output.toString(),
+                    map: output.generateMap(),
+                };
+            },
         },
     };
 }

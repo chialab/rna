@@ -3,6 +3,8 @@ packages:
 linkWorkspacePackages: true
 allowBuilds:
   '@parcel/watcher': true
+  '@playwright/browser-chromium': false
+  '@swc/core': false
   edgedriver: true
   esbuild: true
   geckodriver: true

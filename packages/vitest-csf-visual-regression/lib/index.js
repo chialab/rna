@@ -1,7 +1,7 @@
 /* global document, HTMLIFrameElement */
+/// <reference lib="dom" />
 /// <reference types="vitest/config" />
 /// <reference types="@vitest/browser-playwright" />
-/// <reference lib="dom" />
 import MagicString from 'magic-string';
 import { createFilter } from 'vite';
 

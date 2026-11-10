@@ -31,7 +31,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@vitest/browser-webdriverio": "^4.0.0",
+    "@vitest/browser-webdriverio": "^4.0.0 || ^5.0.0",
     "browserstack-local": "^1.5.5",
     "ip": "^2.0.0",
     "webdriverio": "^9.0.0"

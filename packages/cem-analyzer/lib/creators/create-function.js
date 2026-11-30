@@ -18,6 +18,7 @@ export function createFunction(context, node, jsdoc = context.parseJSDoc(node)) 
         kind: 'function',
         name: node.id?.type === 'Identifier' ? node.id.name : '',
         description: undefined,
+        deprecated: undefined,
         parameters: [],
         return: undefined,
     };

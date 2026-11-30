@@ -223,6 +223,7 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
                 ...createFunction(context, member.value, jsdoc),
                 name: member.key.name,
                 kind: 'method',
+                static: member.static || undefined,
                 privacy: member.accessibility || undefined,
             };
             decorateClassFieldWithJSDoc(classMethod, jsdoc);

@@ -1,12 +1,12 @@
-import Jimp from './generator.js';
+import { intToRGBA, Jimp, ResizeStrategy } from 'jimp';
 
 /**
  * Generate launch screen image buffer.
- * @param {import('./generator').Image} image The base icon buffer.
+ * @param {import('jimp').JimpInstance} image The base icon buffer.
  * @param {number} width The launch screen size.
  * @param {number} height The launch screen size.
  * @param {number} gutter The gutter size.
- * @param {import('@jimp/core').RGBA} background The background color to use.
+ * @param {import('jimp').RGBAColor} background The background color to use.
  * @returns Launch screen buffer.
  */
 export async function generateLaunch(image, width, height, gutter, background) {
@@ -27,7 +27,7 @@ export async function generateLaunch(image, width, height, gutter, background) {
                 topLeftColor === bottomLeftColor &&
                 topLeftColor === bottomRightColor
             ) {
-                const color = Jimp.intToRGBA(topLeftColor);
+                const color = intToRGBA(topLeftColor);
                 color.a = 1;
                 return color;
             }
@@ -35,7 +35,11 @@ export async function generateLaunch(image, width, height, gutter, background) {
         })() || background;
     const size = Math.round(Math.min(height / 6, width / 6)) - (gutterAlpha || 0);
     const color = `rgba(${launchBackground.r}, ${launchBackground.g}, ${launchBackground.b}, ${launchBackground.a})`;
-    const launchBuffer = new Jimp(width, height, color);
-    launchBuffer.composite(clone.resize(size, size, 'bezierInterpolation'), (width - size) / 2, (height - size) / 2);
-    return launchBuffer.getBufferAsync('image/png');
+    const launchBuffer = new Jimp({ width, height, color });
+    launchBuffer.composite(
+        clone.resize({ w: size, h: size, mode: ResizeStrategy.BEZIER }),
+        (width - size) / 2,
+        (height - size) / 2
+    );
+    return launchBuffer.getBuffer('image/png');
 }

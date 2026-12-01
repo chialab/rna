@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
+import { Jimp } from 'jimp';
 import { collectAsset } from './collectAssets.js';
 import { generateIcon } from './generateIcon.js';
-import Jimp from './generator.js';
 import { isRelativeUrl } from './utils.js';
 
 /**
@@ -55,7 +55,7 @@ const ICON_SELECTORS = ['link[rel="icon"]', 'link[rel^="icon "]', 'link[rel$=" i
 const APPLE_ICON_SELECTORS = ['link[rel="apple-touch-icon"]'];
 
 /**
- * @param {import('./generator').Image} image The base icon buffer.
+ * @param {import('jimp').JimpInstance} image The base icon buffer.
  * @param {typeof FAVICONS} favicons
  * @returns {Promise<Icon[]>}
  */
@@ -70,7 +70,7 @@ async function generateFavicons(image, favicons) {
 }
 
 /**
- * @param {import('./generator').Image} image The base icon buffer.
+ * @param {import('jimp').JimpInstance} image The base icon buffer.
  * @param {typeof APPLE_ICONS} icons
  */
 async function generateAppleIcons(image, icons) {

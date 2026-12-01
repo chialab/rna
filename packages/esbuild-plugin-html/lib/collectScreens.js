@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
+import { Jimp } from 'jimp';
 import { collectAsset } from './collectAssets.js';
 import { generateLaunch } from './generateLaunch.js';
-import Jimp from './generator.js';
 import { isRelativeUrl } from './utils.js';
 
 /**
@@ -60,7 +60,7 @@ const APPLE_LAUNCH_SCREENS = [
 ];
 
 /**
- * @param {import('./generator').Image} image The base icon buffer.
+ * @param {import('jimp').JimpInstance} image The base icon buffer.
  * @param {typeof APPLE_LAUNCH_SCREENS} launchScreens
  * @returns {Promise<Screen[]>}
  */

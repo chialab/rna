@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@24
+          runtime: node@latest
           cache: true
 
       - name: Lint
@@ -35,7 +35,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@24
+          runtime: node@latest
           cache: true
 
       - name: Run typings script
@@ -48,7 +48,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: packages
-          path: ./packages
+          path: |
+            ./packages
+            !./packages/**/node_modules
           retention-days: 1
 
   test:
@@ -66,7 +68,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@24
+          runtime: node@latest
           cache: true
 
       - name: Download build artifacts

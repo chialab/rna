@@ -75,9 +75,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: packages
-          path: |
-            ./packages
-            !./packages/**/node_modules
+          path: ./packages
 
       - name: Run tests
         run: pnpm test

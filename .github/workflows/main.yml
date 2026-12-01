@@ -77,9 +77,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: packages
-          path: |
-            ./packages
-            !./packages/**/node_modules
+          path: ./packages
 
       - name: Run tests
         run: pnpm test
@@ -114,9 +112,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: packages
-          path: |
-            ./packages
-            !./packages/**/node_modules
+          path: ./packages
 
       - name: Update npm to latest version
         run: npm install -g npm@latest

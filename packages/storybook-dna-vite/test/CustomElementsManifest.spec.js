@@ -9,7 +9,11 @@ describe('generate custom elements manifest', () => {
             plugins: [...dnaPlugins],
         });
 
-        const result = await plugin.transform?.(
+        const transform =
+            /** @type {{ handler: (code: string, id: string) => Promise<{ code: string } | undefined> }} */ (
+                plugin.transform
+            );
+        const result = await transform.handler(
             `import { customElement, Component, property } from '@chialab/dna';
 
 @customElement('dna-test')

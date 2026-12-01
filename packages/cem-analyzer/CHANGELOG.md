@@ -1,5 +1,11 @@
 # @chialab/cem-analyzer
 
+## 0.1.8
+
+### Patch Changes
+
+- 68bf122: Add `static` and `deprecated` values to methods.
+
 ## 0.1.7
 
 ### Patch Changes

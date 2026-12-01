@@ -1,5 +1,11 @@
 # @chialab/vitest-axe
 
+## 0.19.3
+
+### Patch Changes
+
+- 8cf48f2: Widen the supported `vitest` range to include `^5.0.0`, in addition to the versions already supported: the `vitest` peer dependency of `@chialab/vitest-axe` and `@chialab/vitest-csf-visual-regression`, and the `@vitest/browser-webdriverio` dependency of `@chialab/vitest-provider-browserstack`.
+
 ## 0.19.2
 
 ### Patch Changes

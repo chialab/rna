@@ -1,5 +1,11 @@
 # @chialab/esbuild-plugin-html
 
+## 0.19.2
+
+### Patch Changes
+
+- 4b2bef3: Update `jimp` to v2 for generating icons and launch screens.
+
 ## 0.19.1
 
 ### Patch Changes

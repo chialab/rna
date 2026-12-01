@@ -710,7 +710,7 @@ importers:
         specifier: ^0.19.3
         version: link:../esbuild-rna
       '@chialab/rna-bundler':
-        specifier: ^0.19.1
+        specifier: ^0.19.4
         version: link:../rna-bundler
       '@chialab/rna-config-loader':
         specifier: ^0.19.1
@@ -750,7 +750,7 @@ importers:
         specifier: ^0.19.1
         version: link:../esbuild-plugin-env
       '@chialab/esbuild-plugin-html':
-        specifier: ^0.19.1
+        specifier: ^0.19.2
         version: link:../esbuild-plugin-html
       '@chialab/esbuild-plugin-meta-url':
         specifier: ^0.19.1
@@ -901,13 +901,13 @@ importers:
   packages/storybook-dna-vite:
     dependencies:
       '@chialab/cem-analyzer':
-        specifier: ^0.1.1
+        specifier: ^0.1.8
         version: link:../cem-analyzer
       '@chialab/storybook-dna':
         specifier: ^10.1.7
         version: link:../storybook-dna
       '@chialab/vite-plugin-hmr-dna':
-        specifier: ^4.1.6
+        specifier: ^4.1.7
         version: link:../vite-plugin-hmr-dna
       '@storybook/builder-vite':
         specifier: ^10.0.0
@@ -941,7 +941,7 @@ importers:
   packages/vite-plugin-cem:
     dependencies:
       '@chialab/cem-analyzer':
-        specifier: ^0.1.6
+        specifier: ^0.1.8
         version: link:../cem-analyzer
     devDependencies:
       custom-elements-manifest:

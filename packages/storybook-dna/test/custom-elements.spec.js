@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { registerCustomElementsManifest } from '../lib/custom-elements-manifest.js';
 import {
     extractArgTypes,
     extractArgTypesFromElements,
     extractComponentDescription,
 } from '../lib/docs/custom-elements.js';
-import { setCustomElementsManifest } from '../lib/framework-api.js';
 import { manifest } from './fixtures.js';
 
 vi.mock('storybook/internal/client-logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
@@ -70,7 +70,7 @@ describe('extractArgTypes', () => {
     });
 
     test('reads the manifest from the global', () => {
-        setCustomElementsManifest(manifest);
+        registerCustomElementsManifest(manifest);
         expect(extractArgTypes('my-button')).toHaveProperty('label');
     });
 });
@@ -78,12 +78,12 @@ describe('extractArgTypes', () => {
 describe('extractComponentDescription', () => {
     test('returns null without a manifest or declaration', () => {
         expect(extractComponentDescription('my-button')).toBeNull();
-        setCustomElementsManifest(manifest);
+        registerCustomElementsManifest(manifest);
         expect(extractComponentDescription('unknown-element')).toBeNull();
     });
 
     test('returns the description of the element', () => {
-        setCustomElementsManifest(manifest);
+        registerCustomElementsManifest(manifest);
         expect(extractComponentDescription('my-button')).toBe('A button.');
     });
 });

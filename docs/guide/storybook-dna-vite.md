@@ -108,3 +108,42 @@ export const Disabled = meta.story({
 With CSF Factories, Storybook does not pick up the addons from `main.ts` automatically: list them in `addons`, for example `addons: [addonDocs()]` with `import addonDocs from '@storybook/addon-docs'`.
 
 The `args` are inferred from the properties of the custom element registered in `HTMLElementTagNameMap`.
+
+## Custom Elements Manifest
+
+The docs of a component (description, properties, attributes, events, slots, CSS properties and parts) come from its [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest). Provide the manifest files with the `customElementsManifest` framework option: paths or globs, relative to the `.storybook` directory.
+
+::: code-group
+
+```ts[.storybook/main.ts]
+export default {
+    framework: {
+        name: '@chialab/storybook-dna-vite',
+        options: {
+            customElementsManifest: ['../packages/*/dist/custom-elements.json'],
+        },
+    },
+};
+```
+
+:::
+
+When the option is omitted, the `customElements` field of the closest `package.json` is used:
+
+::: code-group
+
+```json[package.json]
+{
+    "customElements": "dist/custom-elements.json"
+}
+```
+
+:::
+
+Manifest files can be generated with [`@chialab/vite-plugin-cem`](https://github.com/chialab/rna/tree/main/packages/vite-plugin-cem). They are read when Storybook starts, and the preview is reloaded when they change during development.
+
+The custom elements that no manifest file declares are analyzed from their sources, so the docs keep working during development without building the manifest. When a tag is declared by both, the manifest file wins.
+
+::: warning
+`setCustomElementsManifest()` is no longer exported. Use the `customElementsManifest` option.
+:::

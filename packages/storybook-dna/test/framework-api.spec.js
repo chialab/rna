@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import {
-    getCustomElementDeclaration,
-    getCustomElementsManifest,
-    setCustomElementsManifest,
-} from '../lib/framework-api.js';
+import { registerCustomElementsManifest } from '../lib/custom-elements-manifest.js';
+import * as api from '../lib/framework-api.js';
+import { getCustomElementDeclaration, getCustomElementsManifest } from '../lib/framework-api.js';
 import { manifest } from './fixtures.js';
 
 const warn = vi.hoisted(() => vi.fn());
@@ -19,10 +17,30 @@ describe('custom elements manifest', () => {
         expect(getCustomElementsManifest()).toBeUndefined();
     });
 
+    test('is not set from the public API', () => {
+        expect('setCustomElementsManifest' in api).toBe(false);
+        expect('setCustomElements' in api).toBe(false);
+        expect('registerCustomElementsManifest' in api).toBe(false);
+    });
+
     test('is stored globally', () => {
-        setCustomElementsManifest(manifest);
+        registerCustomElementsManifest(manifest);
         expect(getCustomElementsManifest()).toBe(manifest);
         expect(/** @type {any} */ (globalThis).__STORYBOOK_CUSTOM_ELEMENTS_MANIFEST__).toBe(manifest);
+    });
+
+    test('merges the registered manifests by module path', () => {
+        registerCustomElementsManifest(manifest);
+        registerCustomElementsManifest({
+            schemaVersion: '1.0.0',
+            modules: [{ kind: 'javascript-module', path: 'src/other.js', declarations: [] }],
+        });
+        registerCustomElementsManifest(manifest);
+
+        expect(getCustomElementsManifest()?.modules.map((mod) => mod.path)).toEqual([
+            'src/other.js',
+            'src/my-button.js',
+        ]);
     });
 });
 

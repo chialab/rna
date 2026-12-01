@@ -8,6 +8,10 @@
       "types": "./types/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./custom-elements-manifest": {
+      "types": "./types/custom-elements-manifest.d.ts",
+      "default": "./lib/custom-elements-manifest.js"
+    },
     "./preset": {
       "types": "./types/preset.d.ts",
       "default": "./lib/preset.js"
@@ -45,10 +49,10 @@
     "LICENSE"
   ],
   "dependencies": {
+    "@chialab/cem-analyzer": "^0.1.8",
     "ts-dedent": "^2.0.0"
   },
   "devDependencies": {
-    "@chialab/cem-analyzer": "^0.1.4",
     "@chialab/dna": "^4.0.0",
     "@types/node": "^26.4.0",
     "@types/react": "^19.2.18",

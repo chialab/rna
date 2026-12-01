@@ -878,13 +878,13 @@ importers:
 
   packages/storybook-dna:
     dependencies:
+      '@chialab/cem-analyzer':
+        specifier: ^0.1.8
+        version: link:../cem-analyzer
       ts-dedent:
         specifier: ^2.0.0
         version: 2.3.0
     devDependencies:
-      '@chialab/cem-analyzer':
-        specifier: ^0.1.4
-        version: link:../cem-analyzer
       '@chialab/dna':
         specifier: ^4.0.0
         version: 4.6.0
@@ -924,6 +924,9 @@ importers:
       rolldown:
         specifier: ^1.0.0
         version: 1.2.9
+      tinyglobby:
+        specifier: ^0.2.17
+        version: 0.2.17
       ts-dedent:
         specifier: ^2.0.0
         version: 2.3.0

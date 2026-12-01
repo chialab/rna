@@ -50,7 +50,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: packages
-          path: ./packages
+          path: |
+            ./packages
+            !./packages/**/node_modules
           retention-days: 7
 
   test:
@@ -75,7 +77,9 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: packages
-          path: ./packages
+          path: |
+            ./packages
+            !./packages/**/node_modules
 
       - name: Run tests
         run: pnpm test
@@ -110,7 +114,9 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: packages
-          path: ./packages
+          path: |
+            ./packages
+            !./packages/**/node_modules
 
       - name: Update npm to latest version
         run: npm install -g npm@latest

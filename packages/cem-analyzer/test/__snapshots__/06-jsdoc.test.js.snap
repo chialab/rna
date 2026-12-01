@@ -173,14 +173,14 @@ exports[`06-jsdoc > ignore-internal 1`] = `
             {
               "kind": "method",
               "name": "imDeprecated",
-              "parameters": [],
-              "deprecated": "true"
+              "deprecated": "true",
+              "parameters": []
             },
             {
               "kind": "method",
               "name": "imDeprecatedWithReason",
-              "parameters": [],
-              "deprecated": "the reason for the deprecation."
+              "deprecated": "the reason for the deprecation.",
+              "parameters": []
             },
             {
               "kind": "field",

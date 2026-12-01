@@ -8,3 +8,6 @@ allowBuilds:
   edgedriver: true
   esbuild: true
   geckodriver: true
+minimumReleaseAgeExclude:
+  - '@storybook/builder-vite@11.0.0'
+  - storybook@11.0.0

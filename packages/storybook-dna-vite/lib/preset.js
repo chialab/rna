@@ -1,6 +1,6 @@
 /**
  * @import { PresetProperty } from 'storybook/internal/types';
- * @import { StorybookConfig } from './types.js';
+ * @import { BuilderName, StorybookConfig } from './types.js';
  */
 import { dnaPlugins } from '@chialab/cem-analyzer';
 import { hmrPlugin } from '@chialab/vite-plugin-hmr-dna';
@@ -10,8 +10,9 @@ import customElementsManifestPlugin from './plugins/CustomElementsManifest.js';
  * @type {PresetProperty<'core', StorybookConfig>}
  */
 export const core = {
-    builder: '@storybook/builder-vite',
-    renderer: '@chialab/storybook-dna',
+    // Storybook resolves presets relative to its own package: use absolute specifiers.
+    builder: /** @type {BuilderName} */ (/** @type {unknown} */ (import.meta.resolve('@storybook/builder-vite'))),
+    renderer: import.meta.resolve('@chialab/storybook-dna/preset'),
 };
 
 /**

@@ -53,10 +53,10 @@
     "@types/node": "^26.4.0",
     "@types/react": "^19.2.18",
     "custom-elements-manifest": "^2.1.0",
-    "storybook": "^10.5.10"
+    "storybook": "^11.0.0"
   },
   "peerDependencies": {
     "@chialab/dna": "^4.0.0",
-    "storybook": "^10.0.0-rc.0"
+    "storybook": "^11.0.0"
   }
 }

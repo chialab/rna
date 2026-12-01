@@ -178,10 +178,11 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
     });
 
     beforeAll(async () => {
-        await setProjectAnnotations(previewAnnotations ? [previewAnnotations] : []).beforeAll();
+        // With CSF Factories the preview is already bound to the stories through \`meta.story()\`.
+        await setProjectAnnotations(previewAnnotations && previewAnnotations.default?._tag !== 'Preview' ? [previewAnnotations] : []).beforeAll();
     });
 
-    describe(stories.default?.component ?? '${fileName}', () => {
+    describe(stories.default?.component ?? stories.default?.input?.component ?? '${fileName}', () => {
         let canvasElement;
         beforeEach(() => {
             canvasElement = document.createElement('div');
@@ -201,12 +202,23 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
         });
 
         for (const storyName in stories) {
-            const story = stories[storyName];
-            if (storyName === 'default' || !story || typeof story !== 'object' || typeof story.render !== 'function') {
+            const exported = stories[storyName];
+            if (storyName === 'default' || !exported || typeof exported !== 'object') {
                 continue;
             }
 
-            test(story.name ?? storyName, async () => {
+            // CSF Factories (CSF 4) stories are objects created by \`meta.story()\`, wrapping the annotations in \`input\`.
+            const isFactory = exported._tag === 'Story';
+            if (isFactory && exported.input?.tags?.includes('test-fn')) {
+                // Tests attached to a story with \`story.test()\` are not visual stories.
+                continue;
+            }
+            const story = isFactory ? exported.input : exported;
+            if (!isFactory && typeof story.render !== 'function') {
+                continue;
+            }
+
+            test((isFactory ? exported.composed.name : story.name) ?? storyName, async () => {
                 if (story.visualRegression?.mock) {
                     if (story.visualRegression.mock?.date) {
                         vi.useFakeTimers({
@@ -232,7 +244,11 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                 }
 
                 await story.visualRegression?.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
-                await renderStory(story, canvasElement);
+                if (isFactory) {
+                    await exported.run({ canvasElement });
+                } else {
+                    await renderStory(story, canvasElement);
+                }
                 await commands._csfVisualRegressionWaitLoad({ timeout: ${networkIdleTimeout} });
                 await story.visualRegression?.afterRender?.({ canvasElement, page, commands, userEvent, vi });
                 await commands._csfVisualRegressionSetSize();

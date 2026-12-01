@@ -38,13 +38,13 @@
     "@chialab/cem-analyzer": "^0.1.8",
     "@chialab/storybook-dna": "^10.1.7",
     "@chialab/vite-plugin-hmr-dna": "^4.1.7",
-    "@storybook/builder-vite": "^10.0.0",
+    "@storybook/builder-vite": "^11.0.0",
     "magic-string": "^1.0.0",
     "ts-dedent": "^2.0.0"
   },
   "peerDependencies": {
     "rolldown": "^1.0.0",
-    "storybook": "^10.0.0",
+    "storybook": "^11.0.0",
     "vite": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0"
   },
   "peerDependenciesMeta": {
@@ -56,6 +56,6 @@
     "@chialab/dna": "^4.0.0",
     "@types/react": "^19.2.18",
     "custom-elements-manifest": "^2.1.0",
-    "storybook": "^10.5.10"
+    "storybook": "^11.0.0"
   }
 }

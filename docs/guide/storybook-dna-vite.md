@@ -39,3 +39,70 @@ export default {
 ```
 
 :::
+
+::: warning
+`@chialab/storybook-dna-vite` and `@chialab/storybook-dna` v11 require Storybook 11. Use the previous major for Storybook 10.
+:::
+
+## Writing stories
+
+Both [CSF 3](https://storybook.js.org/docs/api/csf) and [CSF Factories (CSF 4)](https://storybook.js.org/docs/api/csf/csf-next) stories are supported, even in the same project.
+
+### CSF 3
+
+Export a default `Meta` and a `StoryObj` for each story:
+
+::: code-group
+
+```ts[my-element.stories.ts]
+import type { Meta, StoryObj } from '@chialab/storybook-dna';
+import './my-element.js';
+
+const meta: Meta = {
+    component: 'my-element',
+    args: { label: 'Hello' },
+};
+
+export default meta;
+
+export const Default: StoryObj = {};
+```
+
+:::
+
+### CSF Factories (CSF 4)
+
+Create the preview with `definePreview` and use it to define the meta and the stories. Import `definePreview` from `@chialab/storybook-dna`: the `@chialab/storybook-dna-vite` entrypoint also contains Node.js code (the Vite plugins) and must not end up in the browser bundle.
+
+::: code-group
+
+```ts[.storybook/preview.ts]
+import { definePreview } from '@chialab/storybook-dna';
+
+export default definePreview({
+    addons: [],
+    parameters: {
+        layout: 'centered',
+    },
+});
+```
+
+```ts[my-element.stories.ts]
+import preview from '../.storybook/preview.js';
+import './my-element.js';
+
+const meta = preview.meta({
+    component: 'my-element',
+    args: { label: 'Hello' },
+});
+
+export const Default = meta.story();
+
+export const Disabled = meta.story({
+    args: { disabled: true },
+});
+```
+
+:::
+
+The `args` are inferred from the properties of the custom element registered in `HTMLElementTagNameMap`.

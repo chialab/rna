@@ -894,6 +894,9 @@ importers:
       custom-elements-manifest:
         specifier: ^2.1.0
         version: 2.1.0
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
       storybook:
         specifier: ^11.0.0
         version: 11.0.0(@types/react@19.3.0)(react@19.2.8)

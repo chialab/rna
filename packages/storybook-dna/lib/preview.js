@@ -5,6 +5,7 @@
  */
 import { definePreview as definePreviewBase } from 'storybook/internal/csf';
 import * as entryPreview from './entry-preview.js';
+import * as entryPreviewDocs from './entry-preview-docs.js';
 
 /**
  * Infers the args of a story from the properties of the custom element (or the HTML tag) registered with the given tag name.
@@ -79,9 +80,7 @@ import * as entryPreview from './entry-preview.js';
 /**
  * Creates the DNA preview configuration with CSF Factories (CSF 4) support.
  *
- * It wraps the base `definePreview` of Storybook adding the DNA rendering annotations.
- * The documentation annotations are not included here on purpose: the preset adds them when the docs addon is enabled,
- * and importing them would make this module (re-exported by the package entrypoint) depend on `react`.
+ * It wraps the base `definePreview` of Storybook adding the DNA rendering and documentation annotations.
  * The returned preview provides type-safe `meta()` and `story()` factory methods.
  *
  * ```ts
@@ -104,7 +103,7 @@ export function __definePreview(input) {
             definePreviewBase(
                 /** @type {any} */ ({
                     ...input,
-                    addons: [entryPreview, ...(input.addons ?? [])],
+                    addons: [entryPreview, entryPreviewDocs, ...(input.addons ?? [])],
                 })
             )
         )

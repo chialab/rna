@@ -105,4 +105,6 @@ export const Disabled = meta.story({
 
 :::
 
+With CSF Factories, Storybook does not pick up the addons from `main.ts` automatically: list them in `addons`, for example `addons: [addonDocs()]` with `import addonDocs from '@storybook/addon-docs'`.
+
 The `args` are inferred from the properties of the custom element registered in `HTMLElementTagNameMap`.

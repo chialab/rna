@@ -290,6 +290,7 @@ export function sourceDecorator(storyFn, context) {
         }
     })();
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: `useEffect` is the Storybook hook, called within a decorator.
     useEffect(() => {
         if (shouldSkipSourceCodeGeneration(context)) {
             return;

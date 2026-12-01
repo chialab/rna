@@ -103,16 +103,14 @@ export const extractArgTypesFromElements = (tagName, customElements) => {
         customMetaData.members
             ? mapData(
                   customMetaData.members.filter(
-                      (m) => m.kind === 'field' && !m.static && !m.static && (!m.privacy || m.privacy === 'public')
+                      (m) => m.kind === 'field' && !m.static && (!m.privacy || m.privacy === 'public')
                   ),
                   'properties'
               )
             : {},
         customMetaData.members
             ? mapData(
-                  customMetaData.members.filter(
-                      (m) => m.kind === 'field' && !m.static && !m.static && m.privacy === 'protected'
-                  ),
+                  customMetaData.members.filter((m) => m.kind === 'field' && !m.static && m.privacy === 'protected'),
                   'states'
               )
             : {},

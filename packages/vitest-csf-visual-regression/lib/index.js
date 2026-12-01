@@ -218,7 +218,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                 continue;
             }
 
-            test((isFactory ? exported.composed.name : story.name) ?? storyName, async () => {
+            test(story.name ?? storyName, async () => {
                 if (story.visualRegression?.mock) {
                     if (story.visualRegression.mock?.date) {
                         vi.useFakeTimers({

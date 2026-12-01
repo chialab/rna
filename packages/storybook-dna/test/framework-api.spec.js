@@ -49,7 +49,7 @@ describe('getCustomElementDeclaration', () => {
 
     test('throws for an invalid manifest', () => {
         expect(() => getCustomElementDeclaration('my-button', /** @type {any} */ ({}))).toThrow(
-            'You need to setup valid meta data'
+            'Invalid Custom Elements Manifest'
         );
     });
 });

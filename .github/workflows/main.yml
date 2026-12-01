@@ -20,7 +20,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@latest
+          runtime: node@24
           cache: true
 
       - name: Lint
@@ -37,7 +37,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@latest
+          runtime: node@24
           cache: true
 
       - name: Run typings script
@@ -68,7 +68,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@latest
+          runtime: node@24
           cache: true
 
       - name: Download build artifacts
@@ -103,7 +103,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@latest
+          runtime: node@24
           cache: true
 
       - name: Download build artifacts

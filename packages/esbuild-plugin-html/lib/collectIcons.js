@@ -161,7 +161,8 @@ async function collectAppleIcons($, dom, options, helpers) {
         }
 
         return results;
-    } catch {
+    } catch (err) {
+        console.error(err);
         const result = await collectAsset($, iconElement, 'href', options, helpers);
         if (result) {
             return [result];
@@ -210,7 +211,8 @@ export async function collectIcons($, dom, options, helpers) {
         iconElement.remove();
 
         return results;
-    } catch {
+    } catch (err) {
+        console.error(err);
         const result = await collectAsset($, iconElement, 'href', options, helpers);
         if (result) {
             return [result];

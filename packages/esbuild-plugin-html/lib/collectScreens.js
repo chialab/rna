@@ -133,7 +133,8 @@ export async function collectScreens($, dom, options, helpers) {
         splashElement.remove();
 
         return results;
-    } catch {
+    } catch (err) {
+        console.error(err);
         const result = await collectAsset($, splashElement, 'href', options, helpers);
         if (result) {
             return [result];

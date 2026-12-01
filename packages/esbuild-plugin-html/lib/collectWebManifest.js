@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
+import { Jimp } from 'jimp';
 import { generateIcon } from './generateIcon.js';
-import Jimp from './generator.js';
 import { isRelativeUrl } from './utils.js';
 
 const MANIFEST_ICONS = [
@@ -107,7 +107,7 @@ export async function collectWebManifest($, dom, options, helpers) {
         const imageBuffer = Buffer.from(iconFile.contents);
 
         /**
-         * @type {InstanceType<Jimp> | null}
+         * @type {import('jimp').JimpInstance | null}
          */
         const image = await Jimp.read(imageBuffer).catch(() => null);
 

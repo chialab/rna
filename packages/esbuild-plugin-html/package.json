@@ -51,11 +51,6 @@
   },
   "devDependencies": {
     "@chialab/esbuild-plugin-virtual": "^0.19.1",
-    "@jimp/core": "^0.22.12",
-    "@jimp/custom": "^0.22.12",
-    "@jimp/jpeg": "^0.22.12",
-    "@jimp/plugin-resize": "^0.22.12",
-    "@jimp/png": "^0.22.12",
     "@types/js-beautify": "^1.14.3",
     "@types/node": "^26.4.0",
     "cheerio": "^1.2.0",
@@ -63,6 +58,7 @@
     "esbuild": "^0.28.2",
     "handlebars": "^4.7.9",
     "htmlnano": "^2.1.5",
+    "jimp": "^2.2.2",
     "js-beautify": "^2.0.3",
     "rimraf": "^6.1.3",
     "typescript": "^6.0.3"

@@ -913,10 +913,10 @@ html {
 </html>`);
 
         expect(icons[0].path).endsWith(path.join(path.sep, 'out', 'icons', 'favicon-16x16.png'));
-        expect(icons[0].contents.byteLength).toBe(459);
+        expect(icons[0].contents.byteLength).toBe(394);
 
         expect(icons[3].path).endsWith(path.join(path.sep, 'out', 'icons', 'favicon-196x196.png'));
-        expect(icons[3].contents.byteLength).toBe(6366);
+        expect(icons[3].contents.byteLength).toBe(5968);
     });
 
     test('should bundle webapp with png favicons using public path', async () => {
@@ -961,10 +961,10 @@ html {
 </html>`);
 
         expect(icons[0].path).endsWith(path.join(path.sep, 'out', 'icons', 'favicon-16x16.png'));
-        expect(icons[0].contents.byteLength).toBe(459);
+        expect(icons[0].contents.byteLength).toBe(394);
 
         expect(icons[3].path).endsWith(path.join(path.sep, 'out', 'icons', 'favicon-196x196.png'));
-        expect(icons[3].contents.byteLength).toBe(6366);
+        expect(icons[3].contents.byteLength).toBe(5968);
     });
 
     test('should bundle webapp with svg favicon', async () => {
@@ -1048,10 +1048,10 @@ html {
 </html>`);
 
         expect(screens[0].path).endsWith(path.join(path.sep, 'out', 'screens', 'apple-launch-iphonex.png'));
-        expect(screens[0].contents.byteLength).toBe(21254);
+        expect(screens[0].contents.byteLength).toBe(17733);
 
         expect(screens[3].path).endsWith(path.join(path.sep, 'out', 'screens', 'apple-launch-iphone5.png'));
-        expect(screens[3].contents.byteLength).toBe(8536);
+        expect(screens[3].contents.byteLength).toBe(7555);
     });
 
     test('should bundle webapp with assets', async () => {
@@ -1189,9 +1189,9 @@ html {
 
         expect(icons).toHaveLength(9);
         expect(icons[0].path).endsWith(path.join(path.sep, 'out', 'assets', 'android-chrome-36x36.png'));
-        expect(icons[0].contents.byteLength).toBe(1135);
+        expect(icons[0].contents.byteLength).toBe(770);
         expect(icons[8].path).endsWith(path.join(path.sep, 'out', 'assets', 'android-chrome-512x512.png'));
-        expect(icons[8].contents.byteLength).toBe(24012);
+        expect(icons[8].contents.byteLength).toBe(19156);
 
         expect(manifest.path).endsWith(path.join(path.sep, 'out', 'assets', 'manifest.webmanifest'));
         expect(manifest.text).toBe(`{
@@ -1527,10 +1527,10 @@ loadStyle('/public/index.css');
 </html>`);
 
         expect(icons[0].path).endsWith(path.join(path.sep, 'out', 'icons', 'favicon-16x16.png'));
-        expect(icons[0].contents.byteLength).toBe(459);
+        expect(icons[0].contents.byteLength).toBe(394);
 
         expect(icons[3].path).endsWith(path.join(path.sep, 'out', 'icons', 'favicon-196x196.png'));
-        expect(icons[3].contents.byteLength).toBe(6366);
+        expect(icons[3].contents.byteLength).toBe(5968);
     });
 
     test('should preserve spaces inside pre', async () => {

@@ -3,7 +3,7 @@
  * @import { Meta } from './public-types.js'
  * @import { DnaRenderer } from './types.js'
  */
-import { h } from '@chialab/dna';
+import { $parse } from '@chialab/dna';
 import {
     composeStories as originalComposeStories,
     composeStory as originalComposeStory,
@@ -67,7 +67,12 @@ export function composeStory(story, componentAnnotations, projectAnnotations, ex
     /**
      * @param  {Parameters<typeof composedStory>} args
      */
-    const renderable = (...args) => h(composedStory(...args));
+    const renderable = (...args) => {
+        const result = composedStory(...args);
+
+        // DNA renders HTML strings as text, parse them like `renderToCanvas` does.
+        return typeof result === 'string' ? $parse(result) : result;
+    };
     Object.assign(renderable, composedStory);
 
     return /** @type {ComposedStoryFn<DnaRenderer, Partial<TArgs>>} */ (renderable);

@@ -38,4 +38,12 @@
 
 /** @typedef {ProjectAnnotations<DnaRenderer>} Preview */
 
+/**
+ * Options of the frameworks that use the DNA renderer.
+ * @typedef {Object} DnaFrameworkOptions
+ * @property {string | string[]} [customElementsManifest] Paths of the Custom Elements Manifest files, relative to the
+ * Storybook config directory. When omitted, Storybook reads `customElements` from the closest `package.json`.
+ * Tags that no manifest declares are generated from the sources of the project.
+ */
+
 export {};

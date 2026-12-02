@@ -81,6 +81,7 @@ export default function csfVisualRegressionPlugin({
             config.optimizeDeps.include.push(
                 '@chialab/vitest-csf-visual-regression/client',
                 'react/jsx-dev-runtime',
+                'storybook/internal/csf',
                 framework
             );
             if (previewFile) {
@@ -167,7 +168,8 @@ export default function csfVisualRegressionPlugin({
 if (import.meta.vitest && import.meta.url?.includes('browserv')) {
     const { afterEach, beforeEach, beforeAll, describe, expect, test } = import.meta.vitest;
     const { vi } = await import('@chialab/vitest-csf-visual-regression/client');
-    const { renderStory, setProjectAnnotations } = await import('${framework}');
+    const { composeStory, setProjectAnnotations } = await import('${framework}');
+    const { isMeta, isPreview, isStory } = await import('storybook/internal/csf');
     const { commands, page, userEvent } = await import('vitest/browser');
     const stories = await import('./${fileName}');
     ${previewFile ? `const previewAnnotations = await import('${previewFile}');` : ''}
@@ -178,10 +180,12 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
     });
 
     beforeAll(async () => {
-        await setProjectAnnotations(previewAnnotations ? [previewAnnotations] : []).beforeAll();
+        // With CSF Factories the preview is already bound to the stories through \`meta.story()\`.
+        await setProjectAnnotations(previewAnnotations && !isPreview(previewAnnotations.default) ? [previewAnnotations] : []).beforeAll();
     });
 
-    describe(stories.default?.component ?? '${fileName}', () => {
+    const meta = isMeta(stories.default) ? stories.default.input : stories.default;
+    describe(meta?.component ?? '${fileName}', () => {
         let canvasElement;
         beforeEach(() => {
             canvasElement = document.createElement('div');
@@ -201,10 +205,20 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
         });
 
         for (const storyName in stories) {
-            const story = stories[storyName];
-            if (storyName === 'default' || !story || typeof story !== 'object' || typeof story.render !== 'function') {
+            const exported = stories[storyName];
+            if (storyName === 'default' || !exported || typeof exported !== 'object') {
                 continue;
             }
+
+            // CSF Factories (CSF 4) stories are objects created by \`meta.story()\`, wrapping the annotations in \`input\`.
+            const isFactory = isStory(exported);
+            if (isFactory && exported.input?.tags?.includes('test-fn')) {
+                // Tests attached to a story with \`story.test()\` are not visual stories.
+                continue;
+            }
+            const story = isFactory ? exported.input : exported;
+            // Compose the story with its meta, as Storybook does: CSF Factories stories are already composed.
+            const composed = isFactory ? exported : composeStory(story, stories.default ?? {}, undefined, storyName);
 
             test(story.name ?? storyName, async () => {
                 if (story.visualRegression?.mock) {
@@ -232,7 +246,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                 }
 
                 await story.visualRegression?.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
-                await renderStory(story, canvasElement);
+                await composed.run({ canvasElement });
                 await commands._csfVisualRegressionWaitLoad({ timeout: ${networkIdleTimeout} });
                 await story.visualRegression?.afterRender?.({ canvasElement, page, commands, userEvent, vi });
                 await commands._csfVisualRegressionSetSize();

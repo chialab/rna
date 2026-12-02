@@ -8,17 +8,29 @@
       "types": "./types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./preset": {
-      "types": "./types/preset.d.ts",
-      "default": "./lib/preset.js"
-    },
-    "./lib/entry-preview.js": {
+    "./entry-preview": {
       "types": "./types/entry-preview.d.ts",
       "default": "./lib/entry-preview.js"
     },
-    "./lib/entry-preview-docs.js": {
+    "./entry-preview-argtypes": {
+      "types": "./types/entry-preview-argtypes.d.ts",
+      "default": "./lib/entry-preview-argtypes.js"
+    },
+    "./entry-preview-docs": {
       "types": "./types/entry-preview-docs.d.ts",
       "default": "./lib/entry-preview-docs.js"
+    },
+    "./internal/docgen-worker": {
+      "types": "./types/docgen/docgen-worker.d.ts",
+      "default": "./lib/docgen/docgen-worker.js"
+    },
+    "./internal/register-print-hole": {
+      "types": "./types/docs/register-print-hole.d.ts",
+      "default": "./lib/docs/register-print-hole.js"
+    },
+    "./preset": {
+      "types": "./types/preset.d.ts",
+      "default": "./lib/preset.js"
     },
     "./package.json": "./package.json"
   },
@@ -45,18 +57,17 @@
     "LICENSE"
   ],
   "dependencies": {
+    "@chialab/cem-analyzer": "^0.1.8",
     "ts-dedent": "^2.0.0"
   },
   "devDependencies": {
-    "@chialab/cem-analyzer": "^0.1.4",
     "@chialab/dna": "^4.0.0",
     "@types/node": "^26.4.0",
-    "@types/react": "^19.2.18",
     "custom-elements-manifest": "^2.1.0",
-    "storybook": "^10.5.10"
+    "storybook": "^11.0.0"
   },
   "peerDependencies": {
     "@chialab/dna": "^4.0.0",
-    "storybook": "^10.0.0-rc.0"
+    "storybook": "^11.0.0"
   }
 }

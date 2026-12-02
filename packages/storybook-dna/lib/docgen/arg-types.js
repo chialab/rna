@@ -1,8 +1,7 @@
 /**
- * @import { Attribute, ClassMember, CustomElement, Package, PropertyLike, FunctionLike } from 'custom-elements-manifest'
+ * @import { Attribute, ClassMember, CustomElement, PropertyLike, FunctionLike } from 'custom-elements-manifest'
  * @import { PropDef } from 'storybook/internal/docs-tools'
  */
-import { getCustomElementDeclaration, getCustomElementsManifest } from '../framework-api.js';
 
 /**
  * @typedef {PropDef & { table?: { category?: string; defaultValue?: { summary: string } }, control?: { type?: string } | false, defaultValue?: { summary: string } }} CustomElementPropDef
@@ -78,41 +77,30 @@ function mapData(data, category) {
 }
 
 /**
- * Extracts argument types from a custom elements manifest for a given tag name, mapping properties, states, attributes, events, slots, CSS properties, CSS parts, methods, static properties, static methods, locales, and icons to Storybook's PropDef format.
- * @param {string} tagName
- * @param {Package} customElements
- * @returns {Record<string, CustomElementPropDef> | null}
+ * Maps the declaration of a custom element to Storybook argTypes: properties, states, attributes, events, slots,
+ * CSS properties, CSS parts, methods, static properties, static methods, locales and icons.
+ * @param {CustomElement} metaData
+ * @returns {Record<string, CustomElementPropDef>}
  */
-export const extractArgTypesFromElements = (tagName, customElements) => {
-    /**
-     * @param {string} tagName
-     * @param {Package} customElements
-     */
-    const metaData = getCustomElementDeclaration(tagName, customElements);
-    if (!metaData) {
-        return null;
-    }
-
+export const mapArgTypes = (metaData) => {
     const customMetaData =
         /** @type {CustomElement & { locale?: { name: string, description: string }[], icons?: { name: string, description: string }[] }} */ (
             metaData
         );
 
     return Object.assign(
-        /** @type {{ [key: string]: PropDef }} */ ({}),
+        /** @type {Record<string, CustomElementPropDef>} */ ({}),
         customMetaData.members
             ? mapData(
                   customMetaData.members.filter(
-                      (m) => m.kind === 'field' && !m.static && !m.static && (!m.privacy || m.privacy === 'public')
+                      (m) => m.kind === 'field' && !m.static && (!m.privacy || m.privacy === 'public')
                   ),
                   'properties'
               )
             : {},
         customMetaData.members
             ? mapData(
-                  customMetaData.members.filter(
-                      (m) => m.kind === 'field' && !m.static && !m.static && m.privacy === 'protected'
-                  ),
+                  customMetaData.members.filter((m) => m.kind === 'field' && !m.static && m.privacy === 'protected'),
                   'states'
               )
             : {},
@@ -178,35 +166,4 @@ export const extractArgTypesFromElements = (tagName, customElements) => {
               )
             : {}
     );
-};
-
-/**
- * @param {string} tagName
- */
-export const extractArgTypes = (tagName) => {
-    const customElements = getCustomElementsManifest();
-    if (!customElements) {
-        return null;
-    }
-
-    return extractArgTypesFromElements(tagName, customElements);
-};
-
-/**
- * Extracts the description of a custom element from the custom elements manifest for a given tag name, returning null if the tag name is invalid or not found in the manifest.
- * @param {string} tagName
- * @return {string | null}
- */
-export const extractComponentDescription = (tagName) => {
-    const customElementsManifest = getCustomElementsManifest();
-    if (!customElementsManifest) {
-        return null;
-    }
-
-    const metaData = getCustomElementDeclaration(tagName, customElementsManifest);
-    if (!metaData) {
-        return null;
-    }
-
-    return metaData.description || null;
 };

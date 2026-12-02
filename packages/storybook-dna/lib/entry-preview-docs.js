@@ -4,6 +4,8 @@
  */
 import { getSourceSnippetRuntime, SourceType } from 'storybook/internal/docs-tools';
 import { sourceDecorator } from './docs/sourceDecorator.js';
+// The docs blocks fill the snippets with the args changed by the controls in the preview.
+import './docs/register-print-hole.js';
 
 export { vnodeToString } from './docs/sourceDecorator.js';
 

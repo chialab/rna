@@ -74,4 +74,6 @@ export const experimental_storyDocsProvider = createWorkerGatedStoryDocsProvider
     label: 'DNA',
     docgenWorker: docgenWorkerPath(),
     build: (input) => buildStoryDocsPayload(input, { getDocgenPayload }),
+    // Prints the args changed by the controls, so the snippets follow them.
+    printHole: fileURLToPath(import.meta.resolve('@chialab/storybook-dna/internal/register-print-hole')),
 });

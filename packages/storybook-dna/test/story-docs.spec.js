@@ -1,10 +1,12 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fillTemplate, stripHoles } from 'storybook/internal/docs-tools/snippets';
 import { describe, expect, test, vi } from 'vitest';
 import { buildDocgenPayload } from '../lib/docgen/build-docgen.js';
 import { firstMatch } from '../lib/docgen/manifest-manager.js';
 import { SourceManager } from '../lib/docgen/source-manager.js';
 import { buildStoryDocsPayload } from '../lib/docgen/story-docs.js';
+import { printHole } from '../lib/docs/print-hole.js';
 
 vi.mock('storybook/internal/node-logger', () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
 
@@ -42,7 +44,7 @@ describe('buildStoryDocsPayload', () => {
         const { stories, name } = await storyDocs('button.stories.ts', 'Button');
 
         expect(name).toBe('my-button');
-        expect(stories['button--default']).toEqual({
+        expect(stories['button--default']).toMatchObject({
             id: 'button--default',
             name: 'Default',
             snippet: '<my-button label-text="Hello"></my-button>',
@@ -62,6 +64,29 @@ describe('buildStoryDocsPayload', () => {
             snippet: '<my-button label-text="Hello" data-x=${args.unknown}>Text</my-button>',
             warning: expect.stringContaining('args.unknown'),
         });
+    });
+
+    test('writes templates that follow the controls', async () => {
+        const { stories } = await storyDocs('button.stories.ts', 'Button');
+
+        for (const id of ['button--default', 'button--disabled', 'button--custom']) {
+            expect(stripHoles(stories[id].template)).toBe(stories[id].snippet);
+        }
+        // Args that the story does not set get a hole too, so a control can add them.
+        expect(
+            fillTemplate(stories['button--default'].template, { args: { label: 'Bye', disabled: true } }, printHole)
+        ).toBe('<my-button label-text="Bye" disabled></my-button>');
+        expect(
+            fillTemplate(stories['button--disabled'].template, { args: {}, unset: ['size', 'disabled'] }, printHole)
+        ).toBe('<my-button label-text="Hello"></my-button>');
+        expect(
+            fillTemplate(stories['button--custom'].template, { args: { label: 'Bye', unknown: 'x' } }, printHole)
+        ).toBe('<my-button label-text="Bye" data-x="x">Text</my-button>');
+    });
+
+    test('writes no template for authored code', async () => {
+        const { stories } = await storyDocs('button.stories.ts', 'Button');
+        expect(stories['button--code'].template).toBeUndefined();
     });
 
     test('uses `parameters.docs.source.code` when it is set', async () => {

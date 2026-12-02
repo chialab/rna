@@ -2,6 +2,8 @@
  * @import { CustomElement } from 'custom-elements-manifest'
  * @import { CsfFile, ESTreeNode, ResolvedStoryArgs, StoryArgsResolver } from 'storybook/internal/csf-tools'
  * @import { StoryDoc, StoryDocsPayload, StoryDocsProviderInput } from 'storybook/internal/types'
+ * @import { HoleMarks, HoleRef, SnippetTemplate } from 'storybook/internal/docs-tools'
+ * @import { DnaHolePlace } from '../docs/print-hole.js'
  * @import { DnaDocgenPayload } from './build-docgen.js'
  */
 import { resolve } from 'node:path';
@@ -21,11 +23,13 @@ import {
     unresolvedWarning,
     unwrapExpression,
 } from 'storybook/internal/csf-tools';
+import { createHoleMarks, withHoleSpace } from 'storybook/internal/docs-tools/snippets';
 import { dedent } from 'ts-dedent';
+import { escapeHtml, printAttribute } from '../docs/print-hole.js';
 import { parseStoryFile, resolveStoryComponent } from './story-file.js';
 
 /**
- * @typedef {{ snippet?: string, warning?: string }} SnippetResult
+ * @typedef {{ snippet?: string, template?: SnippetTemplate<DnaHolePlace>, warning?: string }} SnippetResult
  */
 
 /**
@@ -39,18 +43,6 @@ const NO_COMPONENT_WARNING = 'No static snippet: `meta.component` is not set.';
 const UNRESOLVED = Symbol('unresolved');
 
 const openStoryReferences = createStoryReferenceResolver();
-
-/**
- * @param {string} input
- */
-function escapeHtml(input) {
-    return input
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
 
 /**
  * Evaluates an arg value written as a literal. Objects and arrays are reported as such, without their content.
@@ -118,62 +110,95 @@ function attributeFor(key, declaration) {
 }
 
 /**
- * Whether a value equals the default value written in the declaration.
- * @param {unknown} value
- * @param {string | undefined} defaultValue
+ * The keys of the args that the default render sets on an element: its public fields and its attributes.
+ * @param {CustomElement | undefined} declaration
+ * @returns {string[]}
  */
-function isDefaultValue(value, defaultValue) {
-    if (defaultValue === undefined) {
-        return false;
+function elementArgKeys(declaration) {
+    /** @type {Set<string>} */
+    const keys = new Set();
+    for (const member of declaration?.members ?? []) {
+        const field = /** @type {{ kind: string, name: string, static?: boolean, privacy?: string }} */ (member);
+        if (field.kind === 'field' && !field.static && (!field.privacy || field.privacy === 'public')) {
+            keys.add(field.name);
+        }
     }
-    const text = defaultValue.trim();
-    if (typeof value === 'string') {
-        return text === JSON.stringify(value) || text === `'${value}'` || text === `\`${value}\``;
+    for (const attribute of declaration?.attributes ?? []) {
+        keys.add(attribute.fieldName ?? attribute.name);
     }
-    return text === String(value);
+    return Array.from(keys);
 }
 
 /**
- * Prints the element that the default DNA render creates, `h(component, args)`, as HTML.
+ * Turns code printed with hole marks into a template whose holes take the whitespace before them.
+ * @param {HoleMarks<DnaHolePlace>} marks
+ * @param {string} marked
+ * @returns {SnippetTemplate<DnaHolePlace> | undefined}
+ */
+function toTemplate(marks, marked) {
+    const template = marks.toTemplate(marked);
+    return template && withHoleSpace(template, (hole) => hole.kind === 'attr');
+}
+
+/**
+ * Prints the element that the default DNA render creates, `h(component, args)`, as HTML. Its template has an
+ * attribute hole for each arg of the element, so the snippet follows the controls.
  * @param {string} tag
  * @param {ResolvedStoryArgs} resolved
  * @param {CustomElement | undefined} declaration
  * @returns {SnippetResult}
  */
 export function argsSnippet(tag, resolved, declaration) {
-    /** @type {string[]} */
+    /** @type {{ ref: HoleRef<DnaHolePlace>, text: string }[]} */
     const attributes = [];
     /** @type {string[]} */
     const unresolved = [...resolved.unresolved];
+    /**
+     * @param {string} key
+     * @param {string} text
+     */
+    const addAttribute = (key, text) => {
+        const { name, defaultValue } = attributeFor(key, declaration);
+        attributes.push({
+            ref: { kind: 'attr', name, ...(defaultValue === undefined ? {} : { defaultValue }), arg: key },
+            text,
+        });
+    };
+
     for (const [key, node] of Object.entries(resolved.args)) {
         if (key.includes('/')) {
             // argTypes of attributes, events, slots, etc. are documentation only.
             continue;
         }
-        let value = evaluateArgValue(node);
+        const value = evaluateArgValue(node);
         if (value === UNRESOLVED) {
             unresolved.push(oneLineTextOf(node));
+            addAttribute(key, '');
             continue;
         }
-        const { name, defaultValue } = attributeFor(key, declaration);
-        if (value == null || value === false || isDefaultValue(value, defaultValue)) {
-            continue;
+        addAttribute(
+            key,
+            printAttribute(attributeFor(key, declaration).name, value, attributeFor(key, declaration).defaultValue)
+        );
+    }
+    // The args that a control can set later.
+    for (const key of elementArgKeys(declaration)) {
+        if (!(key in resolved.args)) {
+            addAttribute(key, '');
         }
-        if (typeof value === 'function') {
-            attributes.push(`${name}="..."`);
-            continue;
-        }
-        if (Array.isArray(value)) {
-            value = '[...]';
-        } else if (typeof value === 'object') {
-            value = '{...}';
-        }
-        attributes.push(value === true || value === '' ? name : `${name}="${escapeHtml(String(value))}"`);
     }
 
+    const printed = attributes.filter(({ text }) => text);
+    const snippet = `<${tag}${printed.map(({ text }) => ` ${text}`).join('')}></${tag}>`;
+    const marks = /** @type {HoleMarks<DnaHolePlace>} */ (createHoleMarks([snippet]));
+    const marked = `<${tag}${attributes
+        .map(({ ref, text }) => (text ? ` ${marks.mark(ref, text)}` : marks.mark(ref, '', ' ')))
+        .join('')}></${tag}>`;
+    const template = toTemplate(marks, marked);
     const warning = unresolvedWarning(unresolved);
     return {
-        snippet: `<${tag}${attributes.length ? ` ${attributes.join(' ')}` : ''}></${tag}>`,
+        snippet,
+        ...(template ? { template } : {}),
         ...(warning ? { warning } : {}),
     };
 }
@@ -241,9 +266,10 @@ export function renderSnippet(render, args) {
     const { argsName, locals } = renderArgNames(render);
     /** @type {string[]} */
     const unresolved = [];
-    let html = '';
+    /** @type {({ ref: HoleRef<DnaHolePlace>, text: string } | string)[]} */
+    const parts = [];
     template.quasis.forEach((/** @type {any} */ quasi, /** @type {number} */ index) => {
-        html += quasi.value.raw;
+        parts.push(quasi.value.raw);
         const node = template.expressions[index];
         if (!node) {
             return;
@@ -263,20 +289,32 @@ export function renderSnippet(render, args) {
             key = locals.get(unwrapped.name);
         }
 
+        const inAttribute = /=\s*$/.test(quasi.value.raw);
         const value = key && key in args ? evaluateArgValue(args[key]) : UNRESOLVED;
+        /** @type {string} */
+        let text;
         if (value === UNRESOLVED || (value !== null && typeof value === 'object') || typeof value === 'function') {
             unresolved.push(textOf(node));
-            html += `\${${textOf(node)}}`;
-            return;
+            text = `\${${textOf(node)}}`;
+        } else {
+            const printed = value == null ? '' : escapeHtml(String(value));
+            text = inAttribute ? `"${printed}"` : printed;
         }
-
-        const text = value == null ? '' : String(value);
-        html += /=\s*$/.test(quasi.value.raw) ? `"${escapeHtml(text)}"` : escapeHtml(text);
+        parts.push(key ? { ref: { kind: inAttribute ? 'value' : 'text', arg: key }, text } : text);
     });
 
+    const snippet = dedent(parts.map((part) => (typeof part === 'string' ? part : part.text)).join('')).trim();
+    const marks = /** @type {HoleMarks<DnaHolePlace>} */ (
+        createHoleMarks([snippet, ...parts.map((part) => (typeof part === 'string' ? part : part.text))])
+    );
+    const marked = dedent(
+        parts.map((part) => (typeof part === 'string' ? part : marks.mark(part.ref, part.text))).join('')
+    ).trim();
+    const holed = marks.toTemplate(marked);
     const warning = unresolvedWarning(unresolved);
     return {
-        snippet: dedent(html).trim(),
+        snippet,
+        ...(holed && parts.some((part) => typeof part !== 'string') ? { template: holed } : {}),
         ...(warning ? { warning } : {}),
     };
 }
@@ -368,6 +406,7 @@ function buildStoryDoc(csf, exportName, story, snippetFor) {
             id: story.id,
             name,
             ...(result.snippet === undefined ? {} : { snippet: result.snippet }),
+            ...(result.snippet === undefined || result.template === undefined ? {} : { template: result.template }),
             ...(result.warning === undefined ? {} : { warning: result.warning }),
             ...(description ? { description } : {}),
             ...(summary === undefined ? {} : { summary }),

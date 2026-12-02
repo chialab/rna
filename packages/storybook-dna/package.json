@@ -24,6 +24,10 @@
       "types": "./types/docgen/docgen-worker.d.ts",
       "default": "./lib/docgen/docgen-worker.js"
     },
+    "./internal/register-print-hole": {
+      "types": "./types/docs/register-print-hole.d.ts",
+      "default": "./lib/docs/register-print-hole.js"
+    },
     "./preset": {
       "types": "./types/preset.d.ts",
       "default": "./lib/preset.js"

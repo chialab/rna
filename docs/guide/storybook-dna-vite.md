@@ -164,7 +164,7 @@ When the option is omitted, the `customElements` field of the closest `package.j
 
 Manifest files can be generated with [`@chialab/vite-plugin-cem`](https://github.com/chialab/rna/tree/main/packages/vite-plugin-cem). They are read again when they change during development.
 
-The source snippets are generated statically from the story files: a `parameters.docs.source.code` wins, a render that returns a template is printed as HTML with the args written as literals filled in, and a story without a render is printed as the element created by the default render. Values that cannot be read statically are left as written, and Storybook shows a warning next to the snippet.
+The source snippets are generated statically from the story files: a `parameters.docs.source.code` wins, a render that returns a template is printed as HTML with the args written as literals filled in, and a story without a render is printed as the element created by the default render. Values that cannot be read statically are left as written, and Storybook shows a warning next to the snippet. The snippets follow the controls: the args a control changes are printed where the story prints them, as attributes of the element or in the template.
 
 The `meta.component` of a story file must be the tag name of the element, as a string.
 

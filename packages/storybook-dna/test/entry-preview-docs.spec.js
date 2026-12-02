@@ -13,6 +13,14 @@ describe('entry-preview-docs', () => {
         expect(parameters.docs.source).toEqual({ type: 'dynamic', language: 'html' });
     });
 
+    test('registers the printer of the live snippets', async () => {
+        const { getPrintHole } = await import('storybook/internal/docs-tools/snippets');
+        const { printHole } = await import('../lib/docs/print-hole.js');
+        await import('../lib/entry-preview-docs.js');
+
+        expect(getPrintHole()).toBe(printHole);
+    });
+
     test('leaves the source snippets to the docgen server when it is on', async () => {
         /** @type {any} */ (globalThis).FEATURES = { docgenServer: true };
         const { decorators } = await import('../lib/entry-preview-docs.js');

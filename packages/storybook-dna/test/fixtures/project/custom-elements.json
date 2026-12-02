@@ -1,0 +1,20 @@
+{
+    "schemaVersion": "2.1.0",
+    "modules": [
+        {
+            "kind": "javascript-module",
+            "path": "dist/my-button.js",
+            "declarations": [
+                {
+                    "kind": "class",
+                    "name": "MyButton",
+                    "tagName": "my-button",
+                    "customElement": true,
+                    "description": "From the manifest.",
+                    "members": [{ "kind": "field", "name": "variant", "type": { "text": "string" } }],
+                    "attributes": [{ "name": "variant", "fieldName": "variant" }]
+                }
+            ]
+        }
+    ]
+}

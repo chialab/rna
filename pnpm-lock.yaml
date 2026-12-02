@@ -891,24 +891,15 @@ importers:
       '@types/node':
         specifier: ^26.4.0
         version: 26.6.1
-      '@types/react':
-        specifier: ^19.2.18
-        version: 19.3.0
       custom-elements-manifest:
         specifier: ^2.1.0
         version: 2.1.0
-      react:
-        specifier: ^19.2.8
-        version: 19.2.8
       storybook:
         specifier: ^11.0.0
         version: 11.0.0(@types/react@19.3.0)(react@19.2.8)
 
   packages/storybook-dna-vite:
     dependencies:
-      '@chialab/cem-analyzer':
-        specifier: ^0.1.8
-        version: link:../cem-analyzer
       '@chialab/storybook-dna':
         specifier: ^10.1.7
         version: link:../storybook-dna
@@ -918,18 +909,6 @@ importers:
       '@storybook/builder-vite':
         specifier: ^11.0.0
         version: 11.0.0(storybook@11.0.0(@types/react@19.3.0)(react@19.2.8))(vite@8.3.0(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1))
-      magic-string:
-        specifier: ^1.0.0
-        version: 1.4.1
-      rolldown:
-        specifier: ^1.0.0
-        version: 1.2.9
-      tinyglobby:
-        specifier: ^0.2.17
-        version: 0.2.17
-      ts-dedent:
-        specifier: ^2.0.0
-        version: 2.3.0
       vite:
         specifier: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
         version: 8.3.0(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1)
@@ -937,12 +916,6 @@ importers:
       '@chialab/dna':
         specifier: ^4.0.0
         version: 4.6.0
-      '@types/react':
-        specifier: ^19.2.18
-        version: 19.3.0
-      custom-elements-manifest:
-        specifier: ^2.1.0
-        version: 2.1.0
       storybook:
         specifier: ^11.0.0
         version: 11.0.0(@types/react@19.3.0)(react@19.2.8)
@@ -8757,6 +8730,7 @@ snapshots:
   '@types/react@19.3.0':
     dependencies:
       csstype: 3.2.3
+    optional: true
 
   '@types/relateurl@0.2.33': {}
 

@@ -28,7 +28,11 @@ describe('plugin', () => {
         const config = createPlugin({ previewFile: '/project/.storybook/preview.ts' }).config({});
 
         expect(config.optimizeDeps.include).toEqual(
-            expect.arrayContaining(['@chialab/vitest-csf-visual-regression/client', '@chialab/storybook-dna'])
+            expect.arrayContaining([
+                '@chialab/vitest-csf-visual-regression/client',
+                'storybook/internal/csf',
+                '@chialab/storybook-dna',
+            ])
         );
         expect(config.optimizeDeps.entries).toEqual(['/project/.storybook/preview.ts']);
         expect(Object.keys(config.test.browser.commands)).toEqual([
@@ -57,15 +61,18 @@ describe('transform', () => {
         expect(() => parseAst(code)).not.toThrow();
     });
 
-    test('supports CSF 3 stories, rendered with `renderStory`', () => {
-        expect(code).toContain("typeof story.render !== 'function'");
-        expect(code).toContain('await renderStory(story, canvasElement);');
+    test('composes CSF 3 stories with their meta and runs them', () => {
+        expect(code).toContain('composeStory(story, stories.default ?? {}, undefined, storyName)');
+        expect(code).toContain('await composed.run({ canvasElement });');
+        expect(code).not.toContain('renderStory');
     });
 
-    test('supports CSF Factories stories, rendered with `story.run()`', () => {
-        expect(code).toContain("exported._tag === 'Story'");
+    test('supports CSF Factories stories, already composed by `meta.story()`', () => {
+        expect(code).toContain("await import('storybook/internal/csf')");
+        expect(code).toContain('const isFactory = isStory(exported);');
         expect(code).toContain('const story = isFactory ? exported.input : exported;');
-        expect(code).toContain('await exported.run({ canvasElement });');
+        expect(code).toContain('const composed = isFactory ? exported :');
+        expect(code).toContain('isMeta(stories.default) ? stories.default.input : stories.default');
         expect(code).toContain('test(story.name ?? storyName');
     });
 
@@ -79,7 +86,7 @@ describe('transform', () => {
         );
 
         expect(withPreview).toContain("await import('/project/.storybook/preview.ts')");
-        expect(withPreview).toContain("previewAnnotations.default?._tag !== 'Preview'");
+        expect(withPreview).toContain('!isPreview(previewAnnotations.default)');
         expect(() => parseAst(withPreview)).not.toThrow();
     });
 });

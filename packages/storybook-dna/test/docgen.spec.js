@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { buildDocgenPayload } from '../lib/docgen/build-docgen.js';
@@ -40,11 +40,11 @@ afterEach(() => {
 describe('resolveManifestPaths', () => {
     test('resolves the framework option relative to the config directory', () => {
         expect(resolveManifestPaths('/project/.storybook', { customElementsManifest: '../dist/a.json' })).toEqual([
-            join('/project', 'dist', 'a.json'),
+            resolve('/project', 'dist', 'a.json'),
         ]);
         expect(
             resolveManifestPaths('/project/.storybook', { customElementsManifest: ['a.json', '../b.json'] })
-        ).toEqual([join('/project', '.storybook', 'a.json'), join('/project', 'b.json')]);
+        ).toEqual([resolve('/project', '.storybook', 'a.json'), resolve('/project', 'b.json')]);
     });
 
     test('reads the `customElements` field of the closest package.json', () => {

@@ -32,7 +32,7 @@ At a high level, the plugin works as follows:
 
 - Intercept CSF story files (`*.stories.{js,jsx,ts,tsx}`).
 - Append Vitest test code using in-source testing.
-- Import and render stories using Storybook’s renderStory.
+- Import the stories, compose them with their meta using Storybook’s `composeStory` (CSF Factories stories are already composed) and run them.
 - Control the browser environment (network idle, animations, viewport sizing).
 - Capture and compare screenshots using Vitest’s browser expectations.
 - All of this happens transparently when running Vitest in browser mode.

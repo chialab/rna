@@ -1,31 +1,29 @@
 /**
- * @import { ArgTypesEnhancer, DecoratorFunction } from 'storybook/internal/types'
+ * @import { DecoratorFunction } from 'storybook/internal/types'
  * @import { DnaRenderer } from './types.js'
  */
-import { enhanceArgTypes, SourceType } from 'storybook/internal/docs-tools';
-import { extractArgTypes, extractComponentDescription } from './docs/custom-elements.js';
-import { prepareForInline } from './docs/prepareForInline.js';
+import { getSourceSnippetRuntime, SourceType } from 'storybook/internal/docs-tools';
 import { sourceDecorator } from './docs/sourceDecorator.js';
+// The docs blocks fill the snippets with the args changed by the controls in the preview.
+import './docs/register-print-hole.js';
 
 export { vnodeToString } from './docs/sourceDecorator.js';
 
-/** @type {DecoratorFunction<DnaRenderer>[]} */
-export const decorators = [sourceDecorator];
+/**
+ * The source decorator generates the snippets in the preview only when the docgen server is off:
+ * with the docgen server on, Storybook reads them from the story docs provider.
+ * @type {DecoratorFunction<DnaRenderer>[]}
+ */
+export const decorators = getSourceSnippetRuntime() === 'preview' ? [sourceDecorator] : [];
 
 export const parameters = {
     docs: {
-        extractArgTypes,
-        extractComponentDescription,
         story: {
             inline: true,
         },
-        prepareForInline,
         source: {
             type: SourceType.DYNAMIC,
             language: 'html',
         },
     },
 };
-
-/** @type {ArgTypesEnhancer<DnaRenderer>[]} */
-export const argTypesEnhancers = [enhanceArgTypes];

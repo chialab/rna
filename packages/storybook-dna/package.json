@@ -8,21 +8,29 @@
       "types": "./types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./custom-elements-manifest": {
-      "types": "./types/custom-elements-manifest.d.ts",
-      "default": "./lib/custom-elements-manifest.js"
+    "./entry-preview": {
+      "types": "./types/entry-preview.d.ts",
+      "default": "./lib/entry-preview.js"
+    },
+    "./entry-preview-argtypes": {
+      "types": "./types/entry-preview-argtypes.d.ts",
+      "default": "./lib/entry-preview-argtypes.js"
+    },
+    "./entry-preview-docs": {
+      "types": "./types/entry-preview-docs.d.ts",
+      "default": "./lib/entry-preview-docs.js"
+    },
+    "./internal/docgen-worker": {
+      "types": "./types/docgen/docgen-worker.d.ts",
+      "default": "./lib/docgen/docgen-worker.js"
+    },
+    "./internal/register-print-hole": {
+      "types": "./types/docs/register-print-hole.d.ts",
+      "default": "./lib/docs/register-print-hole.js"
     },
     "./preset": {
       "types": "./types/preset.d.ts",
       "default": "./lib/preset.js"
-    },
-    "./lib/entry-preview.js": {
-      "types": "./types/entry-preview.d.ts",
-      "default": "./lib/entry-preview.js"
-    },
-    "./lib/entry-preview-docs.js": {
-      "types": "./types/entry-preview-docs.d.ts",
-      "default": "./lib/entry-preview-docs.js"
     },
     "./package.json": "./package.json"
   },
@@ -55,14 +63,11 @@
   "devDependencies": {
     "@chialab/dna": "^4.0.0",
     "@types/node": "^26.4.0",
-    "@types/react": "^19.2.18",
     "custom-elements-manifest": "^2.1.0",
-    "react": "^19.2.8",
     "storybook": "^11.0.0"
   },
   "peerDependencies": {
     "@chialab/dna": "^4.0.0",
-    "react": "^18.0.0 || ^19.0.0",
     "storybook": "^11.0.0"
   }
 }

@@ -1,16 +1,12 @@
 /**
- * @import { StorybookConfig as StorybookConfigBase } from 'storybook/internal/types';
+ * @import { CompatibleString, StorybookConfig as StorybookConfigBase } from 'storybook/internal/types';
  * @import { BuilderOptions, StorybookConfigVite } from '@storybook/builder-vite';
+ * @import { DnaFrameworkOptions } from '@chialab/storybook-dna';
  */
 
-/** @typedef {'@chialab/storybook-dna-vite'} FrameworkName */
-/** @typedef {'@storybook/builder-vite'} BuilderName */
-/**
- * @typedef {Object} FrameworkOptions
- * @property {BuilderOptions} [builder] Options of the Vite builder.
- * @property {string | string[]} [customElementsManifest] Paths or globs of the Custom Elements Manifest files, relative to the
- * Storybook config directory. When omitted, the `customElements` field of the closest package.json is used.
- */
+/** @typedef {CompatibleString<'@chialab/storybook-dna-vite'>} FrameworkName */
+/** @typedef {CompatibleString<'@storybook/builder-vite'>} BuilderName */
+/** @typedef {{ builder?: BuilderOptions } & DnaFrameworkOptions} FrameworkOptions */
 /** @typedef {{ framework: FrameworkName | { name: FrameworkName, options: FrameworkOptions }, core?: StorybookConfigBase['core'] & { builder?: BuilderName | { name: BuilderName, options: BuilderOptions } } }} StorybookConfigFramework */
 
 /**

@@ -3,27 +3,10 @@
 "@chialab/storybook-dna-vite": major
 ---
 
-Provide the Custom Elements Manifest with Storybook's configuration instead of the runtime API, like the official Storybook 11 web components framework.
+Generate the docs of the components with Storybook's docgen server, like the official Storybook 11 web components framework. The runtime Custom Elements Manifest, deprecated by Storybook 11 and removed in Storybook 12, is gone.
 
-Breaking changes:
-
-- `setCustomElementsManifest()` is no longer exported by `@chialab/storybook-dna`. `getCustomElementsManifest()` is still available to read the manifest. The `setCustomElements()` API, which belonged to the official framework, was never provided, and its leftovers (error message, `__STORYBOOK_CUSTOM_ELEMENTS__` declaration) have been removed.
-- The `customElementsManifest` option of `@chialab/storybook-dna-vite` replaces the runtime call. It accepts a path, a glob or a list of them, relative to the Storybook config directory:
-
-  ```ts
-  // .storybook/main.ts
-  export default {
-      framework: {
-          name: '@chialab/storybook-dna-vite',
-          options: { customElementsManifest: ['../packages/*/dist/custom-elements.json'] },
-      },
-  };
-  ```
-
-  When the option is omitted, the `customElements` field of the closest `package.json` is used. The manifests are loaded when Storybook starts and restart the preview when they change in development.
-
-Other changes:
-
-- The elements declared by the manifest files take precedence: the sources of those elements are not analyzed anymore. The elements that no file declares are still analyzed from their sources (so the docs work in development without a built manifest) and registered by the modules that define them, through the new internal `@chialab/storybook-dna/custom-elements-manifest` entrypoint.
-- Manifests are registered in the preview even with CSF Factories previews, where Storybook ignores the preview annotations of the presets.
-- `@chialab/cem-analyzer` is now a dependency of `@chialab/storybook-dna`: it was imported at runtime but declared as a dev dependency.
+- The renderer preset registers a docgen provider (`experimental_docgenProvider`, enabled by default with `isDocgenProviderEnabled`), run by Storybook in its docgen worker. It reads the description and the argTypes of the `meta.component` tag from the Custom Elements Manifest files and, for the tags that no file declares, from the sources reachable from the story file and the preview file, analyzed with `@chialab/cem-analyzer`. Packages imported with a bare specifier contribute their `customElements` manifest. Files are read again when they change.
+- The manifest files are configured with the `customElementsManifest` framework option (paths relative to the Storybook config directory) or, when it is omitted, with the `customElements` field of the closest `package.json`. Globs are not supported, as in the official framework.
+- The renderer preset registers a story docs provider (`experimental_storyDocsProvider`) that generates the source snippets statically from the story files, with templates and a `printHole` printer so that the snippets follow the controls (`experimentalLiveServerSnippets`).
+- The Vite plugins that analyzed the modules and registered the manifest in the preview (`customElementsManifestPlugin`, the virtual module and the transform of the preview file) have been removed, together with `setCustomElementsManifest()`, `getCustomElementsManifest()`, `getCustomElementDeclaration()` and the `@chialab/cem-analyzer/helpers` re-exports.
+- `meta.component` must be the tag name of the element, as a string.

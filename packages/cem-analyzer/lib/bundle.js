@@ -92,6 +92,22 @@ function resolveExport(name, module) {
     return null;
 }
 
+const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/;
+
+/**
+ * Find the entrypoint of a package among its modules: the `index` file closest to the root, which is the one that
+ * (re-)exports the public API. Without an index, the first module is used.
+ * Modules are sorted by path, so the first one is not the entrypoint: it could be any helper file.
+ * @param {Module[]} modules
+ * @returns {Module | undefined}
+ */
+function findEntrypoint(modules) {
+    const [index] = modules
+        .filter((module) => INDEX_FILE.test(module.path))
+        .sort((a, b) => a.path.length - b.path.length);
+    return index ?? modules[0];
+}
+
 /**
  * @param {Record<string, SourceFile[]>} modules
  * @param {GenerateOptions} [options={}]
@@ -110,10 +126,11 @@ export async function bundle(modules, options = {}) {
             resolve,
             thirdPartyManifests: [...(options.thirdPartyManifests || []), bundle],
         });
-        const [entrypoint, ...entries] = manifest.modules || [];
+        const entrypoint = findEntrypoint(manifest.modules || []);
         if (!entrypoint) {
             continue;
         }
+        const entries = (manifest.modules || []).filter((module) => module !== entrypoint);
         /** @type {Module} */
         const mod = {
             ...structuredClone(entrypoint),

@@ -110,10 +110,13 @@ export async function bundle(modules, options = {}) {
             resolve,
             thirdPartyManifests: [...(options.thirdPartyManifests || []), bundle],
         });
-        const [entrypoint, ...entries] = manifest.modules || [];
+        // `generate` sorts the modules by path: the entrypoint is the first source file given by the caller, not the first module.
+        const entrypoint =
+            manifest.modules?.find((module) => module.path === sourceFiles[0]?.fileName) ?? manifest.modules?.[0];
         if (!entrypoint) {
             continue;
         }
+        const entries = (manifest.modules || []).filter((module) => module !== entrypoint);
         /** @type {Module} */
         const mod = {
             ...structuredClone(entrypoint),

@@ -574,8 +574,8 @@ importers:
   packages/hmr-dna:
     devDependencies:
       '@chialab/dna':
-        specifier: ^4.6.0
-        version: 4.6.0
+        specifier: ^4.7.0
+        version: 4.7.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -998,8 +998,8 @@ importers:
         version: 1.4.1
     devDependencies:
       '@chialab/dna':
-        specifier: ^4.6.0
-        version: 4.6.0
+        specifier: ^4.7.0
+        version: 4.7.0
       '@chialab/vite-plugin-css-modules':
         specifier: ^0.1.5
         version: link:../vite-plugin-css-modules
@@ -1939,6 +1939,9 @@ packages:
 
   '@chialab/dna@4.6.0':
     resolution: {integrity: sha512-JEHcNm5e6vJ6gm//lxrKMNgkB14G/ilgW/svNNa5iwACtdkwKLPHQGN8n6JWQ47RWnrTLN6HhweEhgfJpUrHYg==}
+
+  '@chialab/dna@4.7.0':
+    resolution: {integrity: sha512-zDoc/5AgO4gbl0dVHPaTfz5FwPrCqSQt5mRNR6TAURsbbFr17XiXE8r5Sr/CVJ/j1CQs/v+x7dXbi1u80B4W5w==}
 
   '@clack/core@1.5.1':
     resolution: {integrity: sha512-iHTrHA8MtVuLl2TfZySmcKv1qO2PoyC9Z7pfSDozEuV5vtY3/wcOPKJXlqJ5Oq2Cx5DDGQGAMVx6HZfRRoVEbQ==}
@@ -7589,6 +7592,8 @@ snapshots:
       human-id: 4.2.1
 
   '@chialab/dna@4.6.0': {}
+
+  '@chialab/dna@4.7.0': {}
 
   '@clack/core@1.5.1':
     dependencies:

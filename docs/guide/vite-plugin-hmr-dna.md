@@ -20,6 +20,8 @@ pnpm add -D @chialab/vite-plugin-hmr-dna
 
 :::
 
+The runtime requires `@chialab/dna` 4.7 or later.
+
 ## Usage
 
 Add the plugin to your Vite config:

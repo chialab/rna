@@ -1,5 +1,5 @@
 /**
- * @typedef {string | CSSStyleSheet} StyleEntry
+ * @import { ComponentConstructor } from '@chialab/dna'
  */
 
 /**
@@ -9,61 +9,38 @@
 const sheetStyles = new WeakMap();
 
 /**
- * Serialize a global style entry the same way DNA does.
- * @param {StyleEntry} entry The style entry.
+ * Serialize a stylesheet the same way DNA does.
+ * @param {CSSStyleSheet} sheet The stylesheet.
  * @returns {string} The CSS text.
  */
-function serialize(entry) {
-    if (typeof entry === 'string') {
-        return entry;
-    }
-    return Array.from(entry.cssRules ?? [])
+function serialize(sheet) {
+    return Array.from(sheet.cssRules ?? [])
         .map((rule) => rule.cssText)
         .join('\n');
 }
 
 /**
- * Get the global style entries of a component constructor.
- * @param {{ globalStyles?: StyleEntry | StyleEntry[] }} ctr The component constructor.
- * @returns {StyleEntry[]} The list of entries.
- */
-function getEntries(ctr) {
-    const globalStyles = ctr.globalStyles;
-    if (!globalStyles) {
-        return [];
-    }
-    return Array.isArray(globalStyles) ? globalStyles : [globalStyles];
-}
-
-/**
- * Find the `<style>` elements DNA appended to the document head for the global styles of a component.
- * It must run right after the component definition, when the elements still match the entries.
- * @param {{ globalStyles?: StyleEntry | StyleEntry[] }} ctr The component constructor.
+ * Get the `<style>` elements DNA created for the global styles of a component definition,
+ * and remember the ones created for stylesheets, to keep them in sync.
+ * @param {ComponentConstructor} ctr The component constructor.
  * @returns {Set<HTMLStyleElement>} The style elements.
  */
 export function collectStyles(ctr) {
-    /** @type {Set<HTMLStyleElement>} */
-    const styles = new Set();
-    if (typeof document === 'undefined') {
-        return styles;
+    const styles = ctr.adoptedStyles ?? [];
+    const globalStyles = ctr.globalStyles;
+    const entries = globalStyles ? (Array.isArray(globalStyles) ? globalStyles : [globalStyles]) : [];
+    // DNA creates a style element for each entry, in the same order
+    if (entries.length === styles.length) {
+        entries.forEach((entry, index) => {
+            if (typeof entry !== 'string') {
+                const set = sheetStyles.get(entry) ?? new Set();
+                set.add(styles[index]);
+                sheetStyles.set(entry, set);
+            }
+        });
     }
 
-    const candidates = Array.from(document.head.querySelectorAll('style'));
-    for (const entry of getEntries(ctr)) {
-        const text = serialize(entry);
-        const style = candidates.find((candidate) => !styles.has(candidate) && candidate.textContent === text);
-        if (!style) {
-            continue;
-        }
-        styles.add(style);
-        if (typeof entry !== 'string') {
-            const set = sheetStyles.get(entry) ?? new Set();
-            set.add(style);
-            sheetStyles.set(entry, set);
-        }
-    }
-
-    return styles;
+    return new Set(styles);
 }
 
 /**

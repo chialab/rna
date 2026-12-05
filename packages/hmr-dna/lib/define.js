@@ -1,10 +1,9 @@
 /**
- * @import { ComponentConstructor, ComponentInstance, DelegatedEventCallback, PropertyObserver } from '@chialab/dna'
- * @import { ListenerEntry, ObserverEntry, RegistryEntries } from './registry.js'
+ * @import { ComponentConstructor, ComponentInstance, DelegatedEventCallback, Listener, PropertyObserver } from '@chialab/dna'
+ * @import { ObserverEntry, RegistryEntries } from './registry.js'
  */
 import { getProperties, isComponentConstructor } from '@chialab/dna';
-import { bind, originalOf, trackBind } from './bind.js';
-import { readRegistry, splitRegistry, take } from './registry.js';
+import { pruneRegistry, readRegistry, take } from './registry.js';
 import { collectStyles, removeUnusedStyles } from './styles.js';
 
 /**
@@ -27,9 +26,7 @@ import { collectStyles, removeUnusedStyles } from './styles.js';
  * @property {Set<unknown>} versions All the definitions of the name.
  * @property {Record<string, PropertyInfo>} properties The properties of the latest definition.
  * @property {string[]} eventKeys The event handler properties (`on...`) of the latest definition.
- * @property {RegistryEntries} registry All the listeners and observers DNA stores for the name.
- * @property {RegistryEntries} active The listeners and observers of the latest definition.
- * @property {RegistryEntries} stale The listeners and observers left by previous definitions.
+ * @property {RegistryEntries} registry The listeners and observers of the latest definition.
  * @property {Set<string>} nativeObserved The attributes observed by the registered constructor.
  * @property {Set<WeakRef<ComponentInstance>>} instances The initialized instances.
  * @property {Set<HTMLStyleElement>} styles The global style elements of the latest definition.
@@ -38,13 +35,13 @@ import { collectStyles, removeUnusedStyles } from './styles.js';
 /**
  * The listeners and observers set up on an instance from the registry.
  * @typedef {Object} InstanceState
- * @property {[string, string | null, DelegatedEventCallback, Function][]} listeners Event name, selector, bound and original callback.
- * @property {[string, PropertyObserver, Function][]} observers Property name, bound and original observer.
+ * @property {[string, string | null, DelegatedEventCallback][]} listeners Event name, selector and bound callback.
+ * @property {[string, PropertyObserver][]} observers Property name and bound observer.
  */
 
 /**
- * An instance being initialized.
- * @typedef {InstanceState & { skipListeners: ListenerEntry[]; skipObservers: ObserverEntry[] }} InitializeSession
+ * An instance being initialized, with the registry entries it is expected to set up.
+ * @typedef {InstanceState & { expectedListeners: Listener[]; expectedObservers: ObserverEntry[] }} InitializeSession
  */
 
 /**
@@ -225,12 +222,12 @@ function installHooks(record) {
             const session = {
                 listeners: [],
                 observers: [],
-                skipListeners: record.stale.listeners.slice(),
-                skipObservers: record.stale.observers.slice(),
+                expectedListeners: record.registry.listeners.slice(),
+                expectedObservers: record.registry.observers.slice(),
             };
             sessions.set(this, session);
             try {
-                return trackBind(this, () => parentInitialize.apply(this, args));
+                return parentInitialize.apply(this, args);
             } finally {
                 sessions.delete(this);
                 instanceStates.set(this, { listeners: session.listeners, observers: session.observers });
@@ -251,19 +248,15 @@ function installHooks(record) {
             /** @type {AddEventListenerOptions | undefined} */ options
         ) {
             const session = owns(this) ? sessions.get(this) : undefined;
-            if (session) {
-                const original = originalOf(callback);
-                if (
-                    take(
-                        session.skipListeners,
-                        ([skipEvent, skipSelector, skipCallback]) =>
-                            skipEvent === event && skipSelector === selector && skipCallback === original
-                    )
-                ) {
-                    // a listener of a previous definition: DNA still has it in its registry
-                    return;
-                }
-                session.listeners.push([event, selector, callback, original]);
+            if (
+                session &&
+                take(
+                    session.expectedListeners,
+                    ([expectedEvent, expectedSelector]) => expectedEvent === event && expectedSelector === selector
+                )
+            ) {
+                // a listener of the registry, to replace on hot updates
+                session.listeners.push([event, selector, callback]);
             }
             return parent().delegateEventListener.call(this, event, selector, callback, options);
         }
@@ -277,18 +270,9 @@ function installHooks(record) {
             /** @type {PropertyObserver} */ observer
         ) {
             const session = owns(this) ? sessions.get(this) : undefined;
-            if (session) {
-                const original = originalOf(observer);
-                if (
-                    take(
-                        session.skipObservers,
-                        ([skipKey, skipObserver]) => skipKey === propertyKey && skipObserver === original
-                    )
-                ) {
-                    // an observer of a previous definition: DNA still has it in its registry
-                    return;
-                }
-                session.observers.push([propertyKey, observer, original]);
+            if (session && take(session.expectedObservers, ([expectedKey]) => expectedKey === propertyKey)) {
+                // an observer of the registry, to replace on hot updates
+                session.observers.push([propertyKey, observer]);
             }
             return parent().observe.call(this, propertyKey, observer);
         }
@@ -344,7 +328,6 @@ function watchAttributes(record, element) {
  * @property {ComponentInstance} element The instance.
  * @property {Map<string, unknown>} values Property values by name.
  * @property {Map<string, unknown>} handlers Event handler properties by name.
- * @property {InstanceState['listeners']} listeners The listeners of the previous definition, to remove.
  */
 
 /**
@@ -373,42 +356,23 @@ function detachInstance(record, element) {
         }
     }
 
-    /** @type {InstanceState['listeners']} */
-    const listeners = [];
     const state = instanceStates.get(element);
     if (state) {
-        const previousListeners = record.active.listeners.slice();
-        state.listeners = state.listeners.filter((entry) => {
-            const [event, selector, , original] = entry;
-            const fromRegistry = take(
-                previousListeners,
-                ([listenerEvent, listenerSelector, listenerCallback]) =>
-                    listenerEvent === event && listenerSelector === selector && listenerCallback === original
-            );
-            if (fromRegistry) {
-                listeners.push(entry);
+        for (const [event, selector, callback] of state.listeners) {
+            element.undelegateEventListener(event, selector, callback);
+        }
+        for (const [propertyKey, observer] of state.observers) {
+            try {
+                element.unobserve(/** @type {keyof ComponentInstance} */ (propertyKey), observer);
+            } catch {
+                // the property may not exist anymore
             }
-            return !fromRegistry;
-        });
-
-        const previousObservers = record.active.observers.slice();
-        state.observers = state.observers.filter(([propertyKey, observer, original]) => {
-            const fromRegistry = take(
-                previousObservers,
-                ([observerKey, observerCallback]) => observerKey === propertyKey && observerCallback === original
-            );
-            if (fromRegistry) {
-                try {
-                    element.unobserve(/** @type {keyof ComponentInstance} */ (propertyKey), observer);
-                } catch {
-                    // the property may not exist anymore
-                }
-            }
-            return !fromRegistry;
-        });
+        }
+        state.listeners = [];
+        state.observers = [];
     }
 
-    return { element, values, handlers, listeners };
+    return { element, values, handlers };
 }
 
 /**
@@ -418,7 +382,7 @@ function detachInstance(record, element) {
  * @param {ComponentInstance | null} reference A new instance of the latest definition.
  */
 function attachInstance(record, snapshot, reference) {
-    const { element, values, handlers, listeners } = snapshot;
+    const { element, values, handlers } = snapshot;
     const target = /** @type {Record<PropertyKey, unknown>} */ (/** @type {unknown} */ (element));
 
     // class fields added by the new definition
@@ -458,25 +422,38 @@ function attachInstance(record, snapshot, reference) {
 
     const state = instanceStates.get(element) ?? { listeners: [], observers: [] };
     instanceStates.set(element, state);
-    for (const [event, selector, callback, options] of record.active.listeners) {
-        const bound = bind(callback, element);
+    for (const [event, selector, callback, options] of record.registry.listeners) {
+        const bound = /** @type {DelegatedEventCallback} */ (callback.bind(element));
         element.delegateEventListener(event, selector, bound, options);
-        state.listeners.push([event, selector, bound, callback]);
+        state.listeners.push([event, selector, bound]);
     }
-    // Remove the previous listeners after adding the new ones: DNA does not set up the delegation of an event again
-    // once all of its listeners have been removed.
-    for (const [event, selector, callback] of listeners) {
-        element.undelegateEventListener(event, selector, callback);
-    }
-    for (const [propertyKey, observer] of record.active.observers) {
-        const bound = bind(observer, element);
+    for (const [propertyKey, observer] of record.registry.observers) {
+        const bound = /** @type {PropertyObserver} */ (observer.bind(element));
         element.observe(/** @type {keyof ComponentInstance} */ (propertyKey), bound);
-        state.observers.push([propertyKey, bound, observer]);
+        state.observers.push([propertyKey, bound]);
     }
 
     if (element.isConnected) {
         watchAttributes(record, element);
     }
+}
+
+/**
+ * Check if two sets of style elements are the same.
+ * @param {Set<HTMLStyleElement>} first
+ * @param {Set<HTMLStyleElement>} second
+ * @returns {boolean}
+ */
+function sameStyles(first, second) {
+    if (!first.size || first.size !== second.size) {
+        return false;
+    }
+    for (const style of first) {
+        if (!second.has(style)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -499,7 +476,7 @@ function rerender(element) {
  * @param {(name: string, ctr: CustomElementConstructor, options?: ElementDefinitionOptions) => void} nativeDefine The native define method.
  */
 function register(name, ctr, options, nativeDefine) {
-    const registry = readRegistry(name, ctr.prototype);
+    const registry = readRegistry(ctr.prototype);
     const properties = /** @type {Record<string, PropertyInfo>} */ ({ ...getProperties(ctr.prototype) });
     /** @type {HotRecord} */
     const record = {
@@ -511,8 +488,6 @@ function register(name, ctr, options, nativeDefine) {
         properties,
         eventKeys: getEventKeys(ctr.prototype, properties),
         registry,
-        active: registry,
-        stale: { listeners: [], observers: [] },
         nativeObserved: new Set(),
         instances: new Set(),
         styles: collectStyles(ctr),
@@ -532,9 +507,8 @@ function register(name, ctr, options, nativeDefine) {
 function update(record, ctr) {
     const { name, registered } = record;
 
-    // DNA appended the listeners and observers of the new definition to the ones of the previous definitions.
-    const registry = readRegistry(name, ctr.prototype);
-    const { stale, active } = splitRegistry(record.registry, registry);
+    // DNA appended the listeners and observers of the new definition to the ones of the previous definition.
+    const registry = pruneRegistry(ctr.prototype, record.registry);
 
     // DNA replaced the properties declared by the new definition, but kept the removed ones.
     const previousProperties = record.properties;
@@ -560,8 +534,6 @@ function update(record, ctr) {
 
     record.current = ctr;
     record.registry = registry;
-    record.stale = stale;
-    record.active = active;
     record.properties = { ...liveProperties };
     record.eventKeys = getEventKeys(ctr.prototype, record.properties);
 
@@ -583,12 +555,17 @@ function update(record, ctr) {
     }
 
     // global styles
-    const previousStyles = new Set();
+    const previousStyles = record.styles;
+    record.styles = collectStyles(ctr);
     for (const entry of records.values()) {
-        for (const style of entry.styles) {
-            previousStyles.add(style);
+        // components which inherit the global styles of the updated one
+        if (
+            entry !== record &&
+            entry.current.prototype instanceof registered &&
+            sameStyles(entry.styles, previousStyles)
+        ) {
+            entry.styles = record.styles;
         }
-        entry.styles = collectStyles(entry.current);
     }
     removeUnusedStyles(
         previousStyles,

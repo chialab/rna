@@ -1,5 +1,5 @@
 import '@chialab/hmr-dna';
-import { Component, define } from '@chialab/dna';
+import { Component, define, getListeners, getObservers } from '@chialab/dna';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createContainer, uniqueName } from './helpers.js';
 
@@ -76,6 +76,36 @@ describe('listeners', () => {
             ['v3', 'button'],
             ['v3', 'host'],
         ]);
+    });
+
+    test('removes the listeners and observers of previous definitions from the registries', () => {
+        const name = uniqueName();
+        const spy = vi.fn();
+        /** @type {import('@chialab/dna').ComponentConstructor | undefined} */
+        let Ctor;
+        for (let index = 1; index <= 3; index++) {
+            Ctor = define(
+                name,
+                class extends Component {
+                    static get properties() {
+                        return {
+                            value: { type: Number, observe: spy },
+                        };
+                    }
+
+                    static get listeners() {
+                        return {
+                            click: spy,
+                            focus: spy,
+                        };
+                    }
+                }
+            );
+        }
+
+        const prototype = /** @type {import('@chialab/dna').ComponentInstance} */ (Ctor?.prototype);
+        expect(getListeners(prototype)).toHaveLength(2);
+        expect(Object.values(getObservers(prototype)).flat()).toHaveLength(1);
     });
 
     test('keeps working after many updates', () => {

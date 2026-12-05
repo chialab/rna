@@ -190,6 +190,33 @@ describe('global styles', () => {
         expect(getComputedStyle(element).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     });
 
+    test('updates only the style element of the changed stylesheet', () => {
+        const first = uniqueName();
+        const second = uniqueName();
+        const text = `.same-text-${first} { color: rgb(255, 0, 0); }`;
+        const firstSheet = createSheet(text);
+        const secondSheet = createSheet(text);
+        define(
+            first,
+            class extends Component {
+                static globalStyles = [firstSheet];
+            }
+        );
+        define(
+            second,
+            class extends Component {
+                static globalStyles = [secondSheet];
+            }
+        );
+        expect(countStyles(text)).toBe(2);
+
+        const updated = `.same-text-${first} { color: rgb(0, 0, 255); }`;
+        secondSheet.replaceSync(updated);
+        expect(countStyles(text)).toBe(1);
+        expect(countStyles(updated)).toBe(1);
+        expect(customElements.get(second)?.adoptedStyles?.[0].textContent).toBe(updated);
+    });
+
     test('ignores changes to stylesheets which are not global styles', () => {
         const before = headStyles();
         const sheet = createSheet('.unused { color: red; }');

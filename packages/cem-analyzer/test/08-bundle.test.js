@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { bundle, createSourceFiles, dnaPlugins } from '../lib/index.js';
 
 describe('08-bundle', () => {
-    it('uses the index file as the entrypoint of a package', async () => {
+    it('uses the first source file as the entrypoint of a package', async () => {
         const manifest = await bundle(
             {
                 '@x/chart': await createSourceFiles({
-                    // sorted before the other files of the package
+                    // the entrypoint comes first, even if it sorts after the other files of the package
+                    '/chart/src/index.ts': "export * from './axes'; export * from './chart';",
                     '/chart/src/axes.ts': 'export const AXIS_TICK_SIZE = 6; export function measure() {}',
                     '/chart/src/chart.ts': `
                         import { Component, customElement, property } from '@chialab/dna';
@@ -15,7 +16,6 @@ describe('08-bundle', () => {
                             /** The data. */
                             @property() data = [];
                         }`,
-                    '/chart/src/index.ts': "export * from './axes'; export * from './chart';",
                 }),
                 '@x/bar': await createSourceFiles({
                     '/bar/src/bar.ts': `
@@ -48,7 +48,7 @@ describe('08-bundle', () => {
         expect(members.find((member) => member.name === 'data')?.inheritedFrom).toBeTruthy();
     });
 
-    it('falls back to the first module when there is no index file', async () => {
+    it('uses the only module of a package as its entrypoint', async () => {
         const manifest = await bundle(
             {
                 '@x/single': await createSourceFiles({

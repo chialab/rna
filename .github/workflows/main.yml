@@ -79,6 +79,9 @@ jobs:
           name: packages
           path: ./packages
 
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install chromium
+
       - name: Run tests
         run: pnpm test
 

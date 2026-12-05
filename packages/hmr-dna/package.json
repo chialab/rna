@@ -32,10 +32,11 @@
     "README.md",
     "LICENSE"
   ],
-  "dependencies": {
-    "@chialab/dna": "^4.0.0"
+  "peerDependencies": {
+    "@chialab/dna": "^4.7.0"
   },
   "devDependencies": {
+    "@chialab/dna": "^4.7.0",
     "typescript": "^6.0.3"
   }
 }

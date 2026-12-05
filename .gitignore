@@ -9,3 +9,4 @@ coverage
 tsconfig.tsbuildinfo
 docs/.vitepress/dist
 docs/.vitepress/cache
+packages/vite-plugin-hmr-dna/test/.tmp-*

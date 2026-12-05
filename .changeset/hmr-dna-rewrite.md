@@ -1,6 +1,6 @@
 ---
 "@chialab/hmr-dna": major
-"@chialab/vite-plugin-hmr-dna": major
+"@chialab/vite-plugin-hmr-dna": minor
 "@chialab/storybook-dna-vite": patch
 ---
 

@@ -51,7 +51,9 @@
     --vp-layout-max-width: 80rem;
     --vp-sidebar-width: 16rem;
     --vp-z-index-footer: 40;
-    --vp-sidebar-bg-color: #fff;
+    --vp-sidebar-bg-color: var(--vp-c-bg);
+    --vp-sidebar-item-hover-bg: oklch(98.5% 0 0);
+    --vp-sidebar-item-active-bg: oklch(87.1% 0.006 286.286);
     --vp-home-hero-name-color: transparent;
     --vp-home-hero-name-background: linear-gradient(to bottom right, #ffac52 0%, #f07c00 100%);
 
@@ -75,7 +77,7 @@
 
         --vp-c-text-1: oklch(0.985 0 0);
         --vp-c-text-2: oklch(0.985 0 0);
-        --vp-c-text-3: oklch(0.439 0 0);
+        --vp-c-text-3: oklch(0.708 0 0);
 
         --vp-c-border: oklch(44.2% 0.017 285.786);
         --vp-c-divider: oklch(0.25 0 0);
@@ -87,15 +89,18 @@
         --vp-button-brand-text: oklch(21% 0.006 285.885);
         --vp-c-brand-soft: color-mix(in oklch, oklch(98.5% 0 0) 14%, transparent);
 
-        --vp-c-danger-1: oklch(0.396 0.141 25.723);
-        --vp-c-danger-2: color-mix(in oklch, oklch(0.396 0.141 25.723) 90%, oklch(21% 0.006 285.885));
-        --vp-c-danger-3: oklch(0.396 0.141 25.723);
-        --vp-c-danger-soft: color-mix(in oklch, oklch(0.396 0.141 25.723) 14%, transparent);
+        --vp-c-danger-1: oklch(0.704 0.191 22.216);
+        --vp-c-danger-2: color-mix(in oklch, oklch(0.704 0.191 22.216) 90%, oklch(21% 0.006 285.885));
+        --vp-c-danger-3: oklch(0.704 0.191 22.216);
+        --vp-c-danger-soft: color-mix(in oklch, oklch(0.704 0.191 22.216) 14%, transparent);
 
         --vp-c-success-1: oklch(0.696 0.17 162.48);
         --vp-c-success-2: color-mix(in oklch, oklch(0.696 0.17 162.48) 90%, black);
         --vp-c-success-3: oklch(0.696 0.17 162.48);
         --vp-c-success-soft: color-mix(in oklch, oklch(0.696 0.17 162.48) 14%, transparent);
+
+        --vp-sidebar-item-hover-bg: oklch(27.4% 0.006 286.033);
+        --vp-sidebar-item-active-bg: oklch(34% 0.006 286.033);
 
         --vp-c-default-1: oklch(44.2% 0.017 285.786);
         --vp-c-default-2: oklch(0.439 0 0);
@@ -312,13 +317,13 @@
                 border-radius: calc(0.5rem - 2px);
 
                 &:hover {
-                    background: oklch(98.5% 0 none);
+                    background: var(--vp-sidebar-item-hover-bg);
                 }
             }
 
             &.is-active {
                 a {
-                    background: oklch(87.1% 0.006 286.286);
+                    background: var(--vp-sidebar-item-active-bg);
                 }
             }
 

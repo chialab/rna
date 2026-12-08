@@ -1,5 +1,18 @@
 # @chialab/cem-analyzer
 
+## 0.1.9
+
+### Patch Changes
+
+- ffe745b: Fix the inheritance of the elements that extend a class of another package.
+  
+  - A member that overrides one of the superclass keeps its own data: its type is no longer replaced by the one of the superclass (for example a getter that narrows the type), and it is no longer marked as inherited. The superclass only adds what the override does not declare, such as its description.
+  - `inheritedFrom` refers to the class that declares the item, and no longer to the closest superclass when that one inherits it too. In `bundle`, an item inherited from another package refers to it with `package`, whether that package was bundled before or after the element.
+  - The icons of a superclass are inherited in `bundle` even when its package is bundled after the element: the list of the inherited keys had `icones` in place of `icons`.
+  
+  The manifest of a `bundle` no longer depends on the order of the packages.
+- 5289fd0: Fix the entrypoint of a package in `bundle`. `generate` sorts the modules by path and the first one was used as the entrypoint, so a file that sorts before the real entrypoint (for example `axes.ts` before `index.ts`) replaced it and the package exported only what that file exports. The classes were no longer reachable by name from the other packages, and the inherited members of the elements that extend them were missing from the manifest. The entrypoint is now the module of the first source file passed for the package, which is the first one the resolver reaches.
+
 ## 0.1.8
 
 ### Patch Changes

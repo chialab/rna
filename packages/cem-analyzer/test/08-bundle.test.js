@@ -61,4 +61,76 @@ describe('08-bundle', () => {
             manifest.modules.find((module) => module.path === '@x/single')?.exports?.map((item) => item.name)
         ).toEqual(['Single']);
     });
+    it('inherits the icons of a superclass of a package bundled after', async () => {
+        const manifest = await bundle(
+            {
+                '@x/a-crossword': await createSourceFiles({
+                    '/crossword/src/index.ts': `
+                        import { customElement } from '@chialab/dna';
+                        import { Exercise } from '@x/exercise';
+                        @customElement('x-crossword')
+                        export class Crossword extends Exercise {}`,
+                }),
+                '@x/exercise': await createSourceFiles({
+                    '/exercise/src/index.ts': `
+                        import { Component, customElement } from '@chialab/dna';
+                        /**
+                         * @icon check - The icon of a correct answer.
+                         */
+                        @customElement('x-exercise')
+                        export class Exercise extends Component {}`,
+                }),
+            },
+            { plugins: [...dnaPlugins] }
+        );
+
+        const crossword = /** @type {{ icons?: { name: string }[] } | undefined} */ (
+            manifest.modules
+                .find((module) => module.path === '@x/a-crossword')
+                ?.declarations?.find((declaration) => declaration.name === 'Crossword')
+        );
+        expect(crossword?.icons?.map((icon) => icon.name)).toEqual(['check']);
+    });
+
+    it('keeps the type of a member that overrides the one of a superclass in another package', async () => {
+        const manifest = await bundle(
+            {
+                '@x/input': await createSourceFiles({
+                    '/input/src/index.ts': `
+                        import { Component, customElement } from '@chialab/dna';
+                        @customElement('x-input')
+                        export class Input extends Component {
+                            /** The minimum value. */
+                            get defaultMin(): number | null {
+                                return null;
+                            }
+                        }`,
+                }),
+                '@x/date-field': await createSourceFiles({
+                    '/date-field/src/index.ts': `
+                        import { customElement } from '@chialab/dna';
+                        import { Input } from '@x/input';
+                        @customElement('x-date-field')
+                        export class DateField extends Input {
+                            get defaultMin(): string {
+                                return '1970-01-01';
+                            }
+                        }`,
+                }),
+            },
+            { plugins: [...dnaPlugins] }
+        );
+
+        const field = manifest.modules
+            .find((module) => module.path === '@x/date-field')
+            ?.declarations?.find((declaration) => declaration.name === 'DateField');
+        const members =
+            /** @type {{ members?: { name: string; type?: { text: string }; description?: string; inheritedFrom?: unknown }[] }} */ (
+                field
+            )?.members ?? [];
+        const defaultMin = members.find((member) => member.name === 'defaultMin');
+        expect(defaultMin?.type?.text).toBe('string');
+        expect(defaultMin?.description).toBe('The minimum value.');
+        expect(defaultMin?.inheritedFrom).toBeUndefined();
+    });
 });

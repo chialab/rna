@@ -10,7 +10,7 @@ export const customElementKeys = [
     'members',
     'events',
     'cssStates',
-    'icones',
+    'icons',
     'locale',
 ];
 
@@ -44,8 +44,11 @@ export function applyInheritance(manifest) {
                             items.forEach((item) => {
                                 const existing = arr.find((i) => i.name === item.name);
                                 if (existing) {
+                                    // An override, or a member inherited from a closer superclass: the superclass only
+                                    // adds what it does not declare.
                                     for (const key in item) {
                                         if (
+                                            key !== 'inheritedFrom' &&
                                             item[/** @type {'name'} */ (key)] &&
                                             !existing[/** @type {'name'} */ (key)]
                                         ) {
@@ -55,7 +58,8 @@ export function applyInheritance(manifest) {
                                 } else {
                                     arr.push({
                                         ...item,
-                                        inheritedFrom: {
+                                        // The class that declares it, which is not the superclass when it inherits it too.
+                                        inheritedFrom: item.inheritedFrom ?? {
                                             name: klass?.name || '',
                                             module: specifier,
                                         },

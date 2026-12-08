@@ -68,29 +68,24 @@ export function applyInheritancePlugin() {
                                 const newItem = { ...currItem };
 
                                 /**
-                                 * If an attr or member is already present in the base class, but we encounter it here,
-                                 * it means that the base has overridden that method from the super class
-                                 * So we either add the data to the overridden method, or we add it to the array as a new item
+                                 * An attr or member that is already present is an override of the subclass (or was
+                                 * inherited from a closer superclass): it keeps its own data, the superclass only adds
+                                 * what it does not declare (a description, a type, …).
                                  */
                                 const existingIndex = arr.findIndex((item) => newItem.name === item.name);
 
                                 if (existingIndex !== -1) {
                                     const existing = arr[existingIndex];
-                                    existing.inheritedFrom = {
-                                        name: klass.name,
-                                        ...resolution,
-                                    };
-
-                                    arr[existingIndex] = {
-                                        ...newItem,
-                                        ...existing,
-                                        ...{
-                                            ...('type' in newItem ? { type: newItem.type } : {}),
-                                            ...(newItem.privacy ? { privacy: newItem.privacy } : {}),
-                                        },
-                                    };
+                                    for (const key of /** @type {(keyof typeof newItem)[]} */ (Object.keys(newItem))) {
+                                        if (key !== 'inheritedFrom' && newItem[key] && !existing[key]) {
+                                            /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (existing))[
+                                                key
+                                            ] = newItem[key];
+                                        }
+                                    }
                                 } else {
-                                    newItem.inheritedFrom = {
+                                    // The class that declares it, which is not the superclass when it inherits it too.
+                                    newItem.inheritedFrom = currItem.inheritedFrom ?? {
                                         name: klass.name,
                                         ...resolution,
                                     };

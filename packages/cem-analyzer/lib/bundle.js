@@ -4,7 +4,7 @@
  * @import { SourceFile } from './source-file.js'
  */
 import { generate } from './generate.js';
-import { applyInheritance } from './helpers.js';
+import { applyInheritance, customElementKeys } from './helpers.js';
 import { createResolve } from './resolve.js';
 import { isBareModuleSpecifier, sortPackage } from './utils.js';
 
@@ -90,6 +90,34 @@ function resolveExport(name, module) {
     }
 
     return null;
+}
+
+/**
+ * The modules of a bundle are packages: the items inherited from one of them refer to it as a package, as the ones
+ * inherited while its dependents were generated do.
+ * @param {Package} bundle
+ */
+function referencePackages(bundle) {
+    const packages = new Set(bundle.modules.map((module) => module.path));
+    for (const module of bundle.modules) {
+        for (const declaration of module.declarations ?? []) {
+            for (const key of customElementKeys) {
+                const items = /** @type {{ inheritedFrom?: Reference }[] | undefined} */ (
+                    declaration[/** @type {keyof typeof declaration} */ (key)]
+                );
+                if (!Array.isArray(items)) {
+                    continue;
+                }
+                for (const item of items) {
+                    const reference = item.inheritedFrom;
+                    if (reference?.module && packages.has(reference.module)) {
+                        reference.package = reference.module;
+                        reference.module = undefined;
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -244,6 +272,7 @@ export async function bundle(modules, options = {}) {
     }
 
     applyInheritance(bundle);
+    referencePackages(bundle);
     sortPackage(bundle);
 
     return bundle;

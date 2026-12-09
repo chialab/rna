@@ -1,0 +1,6 @@
+/*
+ * The docs page: the theme of the project, and the styles of the workbench (`tailwind.css`, compiled with the package,
+ * with the `wb` prefix).
+ */
+@import 'virtual:workbench/theme.css';
+@import './tailwind.css';

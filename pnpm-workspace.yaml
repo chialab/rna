@@ -9,5 +9,5 @@ allowBuilds:
   esbuild: true
   geckodriver: true
 minimumReleaseAgeExclude:
-  - '@chialab/dna@4.7.0'
+  - '@chialab/dna@4.7.0 || 4.8.0'
   - '@chialab/synapse@4.3.0'

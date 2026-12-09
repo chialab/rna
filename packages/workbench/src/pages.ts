@@ -5,20 +5,23 @@ import { CSF_PLUGIN, type CsfApi } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath, type Plugin, searchForWorkspaceRoot } from 'vite';
 import { iframeTarget, routePath, WORKBENCH_PATH } from './core/routes.ts';
 import { pageTitle } from './core/title.ts';
+import { buildDocsIndex } from './indexer.ts';
 import { escapeHtml } from './utils.ts';
 
 export { WORKBENCH_PATH };
 
-/** Directory of the pages of the workbench (`index.html`, `preview/`), in the package. */
+/** Directory of the pages of the workbench (`index.html`, `preview/`, `docs/`), in the package. */
 export const APP_DIR: string = dirname(fileURLToPath(import.meta.url));
 
-/** The pages of the workbench, from `APP_DIR`: the shell and the preview. */
-const PAGES = ['index.html', 'preview/preview.html'];
+/** The pages of the workbench, from `APP_DIR`: the shell, the preview and the docs. */
+const PAGES = ['index.html', 'preview/preview.html', 'docs/docs.html'];
 const SHELL = 'index.html';
 
 export interface PagesOptions {
     /** Title of the site. */
     title: string;
+    /** Globs of the MDX pages: every one has a route. */
+    docs: string[];
 }
 
 /** The shell with the title of an entry, as the shell sets it once loaded. */
@@ -48,9 +51,9 @@ export function pageSource(page: string): string {
  * The shell is the page of every route (`core/routes.ts`): the base URL (the home page) and the path of every entry
  * (`interaction/button/with-icon/`). In dev the middleware serves it to every page navigation outside of the pages of
  * the workbench, and the shell tells the unknown paths; the build emits it at each route, with the title of the entry,
- * since a static host does not rewrite paths. `iframe.html` (the preview URL of Storybook) sends to the preview, and
- * the Storybook URLs of the shell (`/?path=/story/...`) are turned into routes by the shell. The build also emits a
- * `404.html`.
+ * since a static host does not rewrite paths. `iframe.html` (the preview URL of Storybook) sends to the preview or to
+ * the docs page, and the Storybook URLs of the shell (`/?path=/story/...`) are turned into routes by the shell. The
+ * build also emits a `404.html`.
  */
 export default function pagesPlugin(options: PagesOptions): Plugin[] {
     let root = process.cwd();
@@ -173,7 +176,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                     delete bundle[shellFile];
                     this.emitFile({ type: 'asset', fileName: 'index.html', source: html });
                     const routes = new Map<string, string>();
-                    for (const entry of csf?.index().entries ?? []) {
+                    for (const entry of [...(csf?.index().entries ?? []), ...buildDocsIndex(root, options.docs)]) {
                         const route = routePath(entry);
                         const other = routes.get(route);
                         if (other !== undefined || route.startsWith(WORKBENCH_PATH) || route.startsWith('assets/')) {
@@ -195,7 +198,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                     fileName: 'iframe.html',
                     source: page(
                         `<noscript><a href="./">${title}</a></noscript>`,
-                        `location.replace(${JSON.stringify(iframeTarget('', './'))} + location.search)`
+                        `location.replace((new URLSearchParams(location.search).get('viewMode') === 'docs' ? ${JSON.stringify(iframeTarget('?viewMode=docs', './').split('?')[0])} : ${JSON.stringify(iframeTarget('', './'))}) + location.search)`
                     ),
                 });
                 this.emitFile({

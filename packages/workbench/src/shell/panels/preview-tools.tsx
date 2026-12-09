@@ -16,11 +16,11 @@ const Row = ({
     onChange: (value: string) => void;
     children?: Template;
 }): Template => (
-    <div class="flex items-center gap-2 text-xs text-zinc-600">
-        <span class="w-16 shrink-0">{label}</span>
+    <div class="wb:flex wb:items-center wb:gap-2 wb:text-xs wb:text-zinc-600">
+        <span class="wb:w-16 wb:shrink-0">{label}</span>
         <select
             aria-label={label}
-            class={`${select} min-w-0 flex-1`}
+            class={`${select} wb:min-w-0 wb:flex-1`}
             onchange={(event) => onChange((event.target as HTMLSelectElement).value)}>
             {options.map((option) => (
                 <option
@@ -49,7 +49,7 @@ export const PreviewTools = ({
     /** `key` is `viewport`, `rotated`, `vision` or the id of a global. */
     onChange: (key: string, value: string | boolean) => void;
 }): Template => (
-    <div class="flex flex-col gap-3 p-3 pt-0">
+    <div class="wb:flex wb:flex-col wb:gap-3 wb:p-3 wb:pt-0">
         <Row
             label="Viewport"
             value={viewport}

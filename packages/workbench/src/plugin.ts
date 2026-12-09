@@ -3,22 +3,127 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin, { type CemPluginOptions } from '@chialab/vite-plugin-cem';
 import csfPlugin, { type CsfOptions } from '@chialab/vite-plugin-csf/vite';
+import markdownPlugin, {
+    MARKDOWN_ENVIRONMENT,
+    type MarkdownOptions,
+    remarkDocs,
+} from '@chialab/vite-plugin-csf-markdown';
+import mdx from '@mdx-js/rollup';
 import type { Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
-import pagesPlugin from './pages.ts';
+import exportPlugin, { type ExportOptions } from './export.ts';
+import indexerPlugin from './indexer.ts';
+import type { MdxOptions } from './options.ts';
+import pagesPlugin, { APP_DIR } from './pages.ts';
 
-export type { BrandLink, GlobalType, TagColor, TagOptions, ViewportPreset, WorkbenchConfig } from './options.ts';
+export type { ExportOptions } from './export.ts';
+export type {
+    BrandLink,
+    GlobalType,
+    MdxOptions,
+    MdxRenderer,
+    TagColor,
+    TagOptions,
+    ViewportPreset,
+    WorkbenchConfig,
+} from './options.ts';
 export { defineConfig } from './options.ts';
 export { APP_DIR, WORKBENCH_PATH } from './pages.ts';
+export { MARKDOWN_ENVIRONMENT };
 
 const DNA = '@chialab/dna';
+/** The renderer of the MDX pages. */
+const MDX_RENDER_ID = 'virtual:workbench/mdx-render';
+/** The element of the docs pages. */
+const DOCS_PAGE_ID = 'virtual:workbench/docs-page';
+/** A module of the workbench, which its dependencies are resolved from. */
+const WORKBENCH_MODULE = fileURLToPath(import.meta.url);
 
 export interface WorkbenchOptions extends ConfigPluginOptions, CsfOptions {
     /**
      * The analysis of the custom elements (`@chialab/vite-plugin-cem`, with `sources`): the controls of the stories
-     * come from it. By default no element is analyzed and no manifest is emitted.
+     * and the API of the elements in the docs come from it. By default no element is analyzed and no manifest is
+     * emitted.
      */
     cem?: CemPluginOptions;
+    /** Globs of the MDX pages, relative to the Vite root. */
+    docs?: string[];
+    /**
+     * Module whose default export is the element of the docs pages: a subclass of `DocsPage` of
+     * `@chialab/workbench/blocks` that adds the parts of the project around the page (a footer…), like the
+     * `DocsContainer` of Storybook.
+     */
+    docsPage?: string;
+    /** The JSX runtime of the MDX pages and their renderer (default: DNA). */
+    mdx?: MdxOptions;
+    /**
+     * The markdown of the MDX pages (`@chialab/vite-plugin-csf-markdown`), for the export of the docs: the pages are the
+     * ones of `docs`, and they import their blocks from `@chialab/workbench/blocks`.
+     */
+    markdown?: Omit<MarkdownOptions, 'input' | 'blocks'>;
+    /** The export of the docs: `llms.txt`, `llms-full.txt`, the markdown of the pages and the prerendered pages. */
+    export?: ExportOptions;
+}
+
+/** Plugins of the pages in the browser, not of the markdown environment, which renders the MDX pages in Node. */
+export function browserOnly(plugins: Plugin | Plugin[]): Plugin[] {
+    return [plugins].flat().map((plugin) => ({
+        ...plugin,
+        applyToEnvironment: (environment) => environment.name !== MARKDOWN_ENVIRONMENT,
+    }));
+}
+
+/** A virtual module that is a module of the project, or one of the workbench. */
+function modulePlugin(name: string, id: string, file: string | undefined, fallback: string): Plugin {
+    return {
+        name,
+        resolveId: {
+            filter: { id: new RegExp(`^${id}$`) },
+            async handler() {
+                const resolved = await this.resolve(file ?? fallback);
+                if (!resolved) {
+                    throw new Error(`Cannot resolve ${file}.`);
+                }
+                return resolved;
+            },
+        },
+    };
+}
+
+/**
+ * The MDX pages in the browser: compiled with their JSX runtime and the syntax of the docs (`remark-docs`: code groups,
+ * alerts), and rendered by their renderer in the page of the docs (`docsPage`).
+ */
+function mdxPlugins(options: WorkbenchOptions): Plugin[] {
+    const jsxImportSource = options.mdx?.jsxImportSource ?? DNA;
+    const dna = jsxImportSource === DNA;
+    if (!dna && !options.mdx?.render) {
+        throw new Error(`The MDX pages use ${jsxImportSource}: \`mdx.render\` is required to render them.`);
+    }
+    return browserOnly([
+        {
+            name: 'workbench-mdx-dna',
+            enforce: 'pre',
+            // The JSX runtime of DNA, resolved from the workbench: the one of the project when it has it (`dedupe`).
+            resolveId: {
+                filter: { id: new RegExp(`^${DNA}/jsx-(dev-)?runtime$`) },
+                handler(id, importer) {
+                    return dna && importer?.endsWith('.mdx') ? this.resolve(id, WORKBENCH_MODULE) : null;
+                },
+            },
+        },
+        {
+            enforce: 'pre',
+            ...(mdx({
+                include: /\.mdx$/,
+                jsxImportSource,
+                ...(dna ? { elementAttributeNameCase: 'html' } : {}),
+                remarkPlugins: [remarkDocs],
+            }) as Plugin),
+        },
+        modulePlugin('workbench-mdx-render', MDX_RENDER_ID, options.mdx?.render, `${APP_DIR}/docs/render`),
+        modulePlugin('workbench-docs-page', DOCS_PAGE_ID, options.docsPage, `${APP_DIR}/docs/page`),
+    ]);
 }
 
 /** The major version of a package.json. */
@@ -51,15 +156,25 @@ export function hasProjectDna(root: string): boolean {
 }
 
 /**
- * The workbench: the shell and the preview of the stories, with their index, their controls from the analysis of the
- * custom elements, and the static routes of the shell. `vite build` builds a static site.
+ * The workbench: the shell and the preview of the stories, and the pages of the MDX docs, with their index, the controls
+ * and the API of the elements from their analysis, the static routes of the shell and the export of the docs.
+ * `vite build` builds a static site (and the markdown of the docs, in parallel).
  */
 export default function workbench(options: WorkbenchOptions): Plugin[] {
+    const title = options.config?.title ?? 'Workbench';
+    const docs = options.docs ?? [];
+    // The markdown environment renders the MDX pages, for their export: only for a project that has them.
+    const markdown = docs.length
+        ? markdownPlugin({ ...options.markdown, input: docs, blocks: ['@chialab/workbench/blocks'] })
+        : undefined;
     return [
         configPlugin(options),
         csfPlugin({ stories: options.stories, project: options.project }),
-        ...pagesPlugin({ title: options.config?.title ?? 'Workbench' }),
+        indexerPlugin(docs),
+        ...pagesPlugin({ title, docs }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
+        ...mdxPlugins(options),
+        ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title, docs })] : []),
         {
             name: 'workbench-deps',
             config(config) {
@@ -79,6 +194,7 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
                                 '@chialab/synapse',
                                 '@chialab/vite-plugin-csf',
                                 '@chialab/vite-plugin-csf/cem',
+                                '@chialab/vite-plugin-csf/reference',
                                 // Loaded with dynamic imports, which the dev server would find late and reload
                                 // the page for.
                                 'axe-core',

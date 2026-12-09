@@ -1,0 +1,153 @@
+/*
+ * The styles of the docs pages, compiled with the package (`vite.config.js`). The stories of a page share its document:
+ * Tailwind has the `wb` prefix, so its utilities (`wb:flex`) and the variables of its theme (`--wb-color-zinc-200`)
+ * do not meet the ones of the project, and there is no preflight. The utilities are in `styles.ts`, the prose of the
+ * MDX pages is below: it stops at the stories and at the design tokens.
+ */
+@layer theme, base, utilities;
+@import 'tailwindcss/theme.css' layer(theme) prefix(wb);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';
+
+/*
+ * Dark scheme: the scale of the palette is flipped on the element of the docs (zinc 50 <-> 900, white <-> 950…), like
+ * in the shell, with the `data-theme` of the workbench (`followScheme`).
+ */
+wb-docs[data-theme='dark'] {
+    color-scheme: dark;
+    --wb-color-white: #09090b;
+    --wb-color-zinc-50: #18181b;
+    --wb-color-zinc-100: #27272a;
+    --wb-color-zinc-200: #3f3f46;
+    --wb-color-zinc-300: #52525b;
+    --wb-color-zinc-400: #71717a;
+    --wb-color-zinc-500: #a1a1aa;
+    --wb-color-zinc-600: #d4d4d8;
+    --wb-color-zinc-700: #e4e4e7;
+    --wb-color-zinc-800: #f4f4f5;
+    --wb-color-zinc-900: #fafafa;
+    --wb-color-amber-100: #451a03;
+    --wb-color-amber-800: #fcd34d;
+    --wb-color-rose-50: #2b0a12;
+    --wb-color-rose-700: #fda4af;
+    --wb-color-rose-900: #fecdd3;
+    --wb-color-green-700: #86efac;
+    --wb-color-red-700: #fca5a5;
+    --wb-color-blue-600: #60a5fa;
+    --wb-color-green-600: #4ade80;
+    --wb-color-purple-600: #c084fc;
+    --wb-color-amber-600: #fbbf24;
+    --wb-color-red-600: #f87171;
+}
+
+@layer base {
+    body {
+        margin: 0;
+        /* The same background as the shell. */
+        background: #fff;
+        color: #18181b;
+    }
+    :root[data-theme='dark'] body {
+        background: #09090b;
+        color: #fafafa;
+    }
+
+    wb-docs {
+        display: block;
+        color: var(--wb-color-zinc-900);
+        font-family: var(--wb-font-sans, system-ui, sans-serif);
+        line-height: 1.5;
+    }
+    wb-docs :focus-visible {
+        outline: 2px solid var(--wb-color-orange-500);
+        outline-offset: 2px;
+    }
+    /* The page stays laid out under the ghost: the stories measure their size when they are rendered. */
+    wb-docs:not([ready]) > :first-child {
+        visibility: hidden;
+    }
+    /* The ghost shows up only if the page takes more than 200 ms (`GHOST_DELAY` of `element.tsx`). */
+    .wb-docs-ghost {
+        opacity: 0;
+        animation: wb-docs-ghost 0s 200ms forwards;
+    }
+
+    /* The prose of the MDX pages. */
+    @scope (.wb-docs-content) to (.wb-canvas-story, wb-design-token) {
+        h1 {
+            margin: 0 0 1rem;
+            font-size: 2rem;
+        }
+        h2 {
+            margin: 2rem 0 0.75rem;
+            font-size: 1.5rem;
+        }
+        h3 {
+            margin: 1.5rem 0 0.5rem;
+            font-size: 1.2rem;
+        }
+        p,
+        li {
+            line-height: 1.6;
+        }
+        a {
+            color: var(--wb-color-blue-600);
+        }
+        code {
+            padding: 0.1em 0.3em;
+            border-radius: 0.25rem;
+            background: color-mix(in srgb, currentColor 8%, transparent);
+            font-family: var(--wb-font-mono, ui-monospace, monospace);
+            font-size: 0.875em;
+        }
+        pre {
+            margin: 1rem 0;
+            overflow: auto;
+            padding: 1rem;
+            border: 1px solid var(--wb-code-border);
+            border-radius: 0.5rem;
+            background: var(--wb-code-bg);
+            color: var(--wb-code-fg);
+            font-size: 0.8125rem;
+            line-height: 1.6;
+            scrollbar-width: thin;
+        }
+        pre code {
+            padding: 0;
+            background: none;
+            color: inherit;
+            font-size: inherit;
+        }
+        blockquote {
+            margin: 1rem 0;
+            padding: 0.25rem 1rem;
+            border-left: 4px solid var(--wb-color-zinc-300);
+            color: var(--wb-color-zinc-600);
+        }
+        /* As wide as the text and the padding of the cells: the text of the cells lines up with the paragraphs. */
+        table {
+            width: calc(100% + 1rem);
+            margin-inline: -0.5rem;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+        :is(th, td) {
+            padding: 0.5rem;
+            border-bottom: 1px solid var(--wb-color-zinc-200);
+            text-align: left;
+            vertical-align: top;
+        }
+        img {
+            max-width: 100%;
+        }
+        details {
+            margin: 1rem 0;
+        }
+    }
+}
+
+@keyframes wb-docs-ghost {
+    to {
+        opacity: 1;
+    }
+}

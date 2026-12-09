@@ -1,5 +1,5 @@
-import { entries } from 'virtual:csf/index';
 import { brand, commit, globalTypes, links, tags as tagStyles, title, version } from 'virtual:workbench/config';
+import { entries } from 'virtual:workbench/index';
 import type { Template } from '@chialab/dna';
 import type { Args, IndexEntry } from '@chialab/vite-plugin-csf';
 import { highlightParts } from '../core/fuzzy.ts';
@@ -11,12 +11,12 @@ import { field } from './ui.ts';
 
 /** Classes of the tag badges, by the color of the configured tag. */
 const TAG_COLORS: Record<TagColor, string> = {
-    zinc: 'bg-zinc-50 text-zinc-600 ring-zinc-500/20',
-    amber: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-    violet: 'bg-violet-50 text-violet-700 ring-violet-600/20',
-    sky: 'bg-sky-50 text-sky-700 ring-sky-600/20',
-    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-    rose: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+    zinc: 'wb:bg-zinc-50 wb:text-zinc-600 wb:ring-zinc-500/20',
+    amber: 'wb:bg-amber-50 wb:text-amber-700 wb:ring-amber-600/20',
+    violet: 'wb:bg-violet-50 wb:text-violet-700 wb:ring-violet-600/20',
+    sky: 'wb:bg-sky-50 wb:text-sky-700 wb:ring-sky-600/20',
+    emerald: 'wb:bg-emerald-50 wb:text-emerald-700 wb:ring-emerald-600/20',
+    rose: 'wb:bg-rose-50 wb:text-rose-700 wb:ring-rose-600/20',
 };
 
 /** The stories sidebar: logo, links, theme switch, search and the tree of components. */
@@ -33,7 +33,7 @@ const Label = ({ text, search }: { text: string; search: string }): Template => 
         return text;
     }
     return highlightParts(search, text).map((part) =>
-        part.match ? <mark class="rounded-xs bg-amber-200/70 text-inherit">{part.text}</mark> : part.text
+        part.match ? <mark class="wb:rounded-xs wb:bg-amber-200/70 wb:text-inherit">{part.text}</mark> : part.text
     );
 };
 
@@ -46,27 +46,29 @@ export const Logo = (): Template => (
         href={homeHref}
         data-route=""
         aria-label={title}
-        class="flex min-w-0 items-center">
+        class="wb:flex wb:min-w-0 wb:items-center">
         {brand.logo ? (
             <>
                 <img
                     src={`${import.meta.env.BASE_URL}${brand.logo.src}`}
                     alt={brand.logo.withTitle ? '' : brand.logo.alt}
                     style={{ height: `${brand.logo.height}px` }}
-                    class="w-auto"
+                    class="wb:w-auto"
                 />
                 {brand.logo.withTitle ? (
-                    <span class="ml-2 text-base font-semibold tracking-normal text-zinc-950 uppercase">{title}</span>
+                    <span class="wb:ml-2 wb:text-base wb:font-semibold wb:tracking-normal wb:text-zinc-950 wb:uppercase">
+                        {title}
+                    </span>
                 ) : null}
             </>
         ) : (
-            <span class="text-base font-semibold tracking-tight text-zinc-900">{title}</span>
+            <span class="wb:text-base wb:font-semibold wb:tracking-tight wb:text-zinc-900">{title}</span>
         )}
     </a>
 );
 
 const iconButton =
-    'inline-flex size-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-500';
+    'wb:inline-flex wb:size-7 wb:items-center wb:justify-center wb:rounded-md wb:text-zinc-500 wb:transition-colors wb:hover:bg-zinc-100 wb:hover:text-zinc-900 wb:focus-visible:outline-2 wb:focus-visible:outline-offset-1 wb:focus-visible:outline-orange-500';
 
 /** The configured links and the theme switch, which cycles through the options of the `theme` global. */
 export const HeaderLinks = ({
@@ -82,7 +84,7 @@ export const HeaderLinks = ({
     const next = options[(options.findIndex((option) => option.value === theme) + 1) % (options.length || 1)];
     const themeLabel = `Theme: ${options.find((option) => option.value === theme)?.label ?? theme}. Switch to ${next?.label}`;
     return (
-        <ul class="m-0 flex shrink-0 list-none items-center gap-0.5 p-0">
+        <ul class="wb:m-0 wb:flex wb:shrink-0 wb:list-none wb:items-center wb:gap-0.5 wb:p-0">
             {links.map((item) => (
                 <li>
                     <a
@@ -91,7 +93,7 @@ export const HeaderLinks = ({
                         rel="noopener noreferrer"
                         title={item.label}
                         aria-label={item.label}
-                        class={item.icon ? iconButton : `${iconButton} w-auto px-1.5 text-xs`}>
+                        class={item.icon ? iconButton : `${iconButton} wb:w-auto wb:px-1.5 wb:text-xs`}>
                         {item.icon ? iconElement(item.icon) : item.label}
                     </a>
                 </li>
@@ -100,7 +102,7 @@ export const HeaderLinks = ({
                 <li>
                     <button
                         type="button"
-                        class={`${iconButton} cursor-pointer`}
+                        class={`${iconButton} wb:cursor-pointer`}
                         title={themeLabel}
                         aria-label={themeLabel}
                         onclick={() => onTheme(next.value)}>
@@ -135,12 +137,12 @@ export const Link = ({
     // Only stories can be isolated: a docs page is not meant to be seen alone.
     const isolate = entry.type !== 'docs';
     return (
-        <div class="group/item relative">
+        <div class="wb:group/item wb:relative">
             <a
                 href={entryPath(entry)}
                 data-route=""
                 aria-current={current ? 'page' : undefined}
-                class={`block truncate rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${isolate ? 'group-focus-within/item:pr-8 group-hover/item:pr-8' : ''} ${current ? 'bg-zinc-200/70 font-medium text-zinc-900' : 'text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-900'}`}>
+                class={`wb:block wb:truncate wb:rounded-md wb:px-2.5 wb:py-1.5 wb:text-[13px] wb:transition-colors ${isolate ? 'wb:group-focus-within/item:pr-8 wb:group-hover/item:pr-8' : ''} ${current ? 'wb:bg-zinc-200/70 wb:font-medium wb:text-zinc-900' : 'wb:text-zinc-600 wb:hover:bg-zinc-200/60 wb:hover:text-zinc-900'}`}>
                 <Label
                     text={label}
                     search={toc.search}
@@ -154,7 +156,7 @@ export const Link = ({
                     data-isolate=""
                     title="Isolate: open alone in a new tab"
                     aria-label={`Isolate ${label}`}
-                    class="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-zinc-500 opacity-0 transition-opacity group-focus-within/item:opacity-100 group-hover/item:opacity-100 hover:bg-zinc-300/60 hover:text-zinc-900 focus-visible:opacity-100">
+                    class="wb:absolute wb:top-1/2 wb:right-1.5 wb:inline-flex wb:size-6 wb:-translate-y-1/2 wb:items-center wb:justify-center wb:rounded wb:text-zinc-500 wb:opacity-0 wb:transition-opacity wb:group-focus-within/item:opacity-100 wb:group-hover/item:opacity-100 wb:hover:bg-zinc-300/60 wb:hover:text-zinc-900 wb:focus-visible:opacity-100">
                     {iconElement('isolate')}
                 </a>
             ) : null}
@@ -178,8 +180,8 @@ const Component = ({
                 event.preventDefault();
                 onToggle(component);
             }}
-            class="flex cursor-pointer list-none items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-zinc-800 transition-colors select-none hover:bg-zinc-200/60 [&::-webkit-details-marker]:hidden">
-            <span class="flex-1 truncate">
+            class="wb:flex wb:cursor-pointer wb:list-none wb:items-center wb:gap-2 wb:rounded-md wb:px-2.5 wb:py-1.5 wb:text-sm wb:font-medium wb:text-zinc-800 wb:transition-colors wb:select-none wb:hover:bg-zinc-200/60 wb:[&::-webkit-details-marker]:hidden">
+            <span class="wb:flex-1 wb:truncate">
                 <Label
                     text={component.label}
                     search={toc.search}
@@ -190,12 +192,12 @@ const Component = ({
                 .filter((style) => style?.label)
                 .map((style) => (
                     <span
-                        class={`rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${TAG_COLORS[style?.color ?? 'zinc']}`}>
+                        class={`wb:rounded-full wb:px-1.5 wb:py-px wb:text-[10px] wb:font-medium wb:ring-1 wb:ring-inset ${TAG_COLORS[style?.color ?? 'zinc']}`}>
                         {style?.label}
                     </span>
                 ))}
         </summary>
-        <ul class="mt-0.5 mb-1 ml-3.5 flex flex-col gap-px border-l border-zinc-300/70 pl-2">
+        <ul class="wb:mt-0.5 wb:mb-1 wb:ml-3.5 wb:flex wb:flex-col wb:gap-px wb:border-l wb:border-zinc-300/70 wb:pl-2">
             {component.stories.map((story) => (
                 <li>
                     <Link
@@ -229,13 +231,13 @@ export const Toc = ({
     return (
         <nav
             aria-label="Stories"
-            class="flex flex-col gap-1 p-3 pb-8">
+            class="wb:flex wb:flex-col wb:gap-1 wb:p-3 wb:pb-8">
             <input
                 ref={searchField}
                 type="search"
                 placeholder="Find stories (press / to search)"
                 aria-label="Find stories"
-                class={`${field} mb-2`}
+                class={`${field} wb:mb-2`}
                 value={toc.search}
                 oninput={(event) => onSearch((event.target as HTMLInputElement).value)}
                 onkeydown={(event: KeyboardEvent) => {
@@ -258,7 +260,7 @@ export const Toc = ({
                     }
                 }}
             />
-            {sections.length ? null : <p class="text-sm text-zinc-500">No stories found.</p>}
+            {sections.length ? null : <p class="wb:text-sm wb:text-zinc-500">No stories found.</p>}
             {sections.map((section) => {
                 // Pages with only a docs entry (Home, Theming, ...) are plain links, without a section of their own.
                 const pages = section.components.every(
@@ -267,11 +269,11 @@ export const Toc = ({
                 return (
                     <section>
                         {pages ? null : (
-                            <h2 class="px-2.5 pt-5 pb-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+                            <h2 class="wb:px-2.5 wb:pt-5 wb:pb-1.5 wb:text-[11px] wb:font-semibold wb:tracking-wider wb:text-zinc-400 wb:uppercase">
                                 {section.label}
                             </h2>
                         )}
-                        <ul class="flex flex-col gap-px">
+                        <ul class="wb:flex wb:flex-col wb:gap-px">
                             {section.components.map((component) => (
                                 <li>
                                     {pages && component.stories[0] ? (
@@ -294,7 +296,7 @@ export const Toc = ({
                 );
             })}
             <p
-                class="mt-4 px-2 font-mono text-xs text-zinc-400 select-none"
+                class="wb:mt-4 wb:px-2 wb:font-mono wb:text-xs wb:text-zinc-400 wb:select-none"
                 title={commit ? `${version} (${commit.slice(0, 7)})` : undefined}>
                 {version === '0.0.0' ? 'dev' : `v${version}`}
             </p>

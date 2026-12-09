@@ -1,4 +1,4 @@
-@import 'tailwindcss' source(none);
+@import 'tailwindcss' prefix(wb) source(none);
 @import './ui.css';
 @import '../scheme.css';
 @source './';
@@ -11,8 +11,8 @@ body {
 }
 
 wb-app {
-    font-family: var(--font-sans);
-    color: var(--color-zinc-900);
+    font-family: var(--wb-font-sans);
+    color: var(--wb-color-zinc-900);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
@@ -20,11 +20,11 @@ wb-app {
 wb-app,
 wb-app * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-zinc-300) transparent;
+    scrollbar-color: var(--wb-color-zinc-300) transparent;
 }
 
 wb-app :focus-visible {
-    outline: 2px solid var(--color-orange-500);
+    outline: 2px solid var(--wb-color-orange-500);
     outline-offset: 2px;
 }
 
@@ -47,7 +47,7 @@ wb-splitter {
     z-index: 10;
     width: 1px;
     flex-shrink: 0;
-    background: var(--color-zinc-200);
+    background: var(--wb-color-zinc-200);
     cursor: col-resize;
     touch-action: none;
 }
@@ -62,6 +62,6 @@ wb-splitter::before {
 wb-splitter:hover,
 wb-splitter:focus-visible,
 wb-app[data-resizing] wb-splitter {
-    background: var(--color-orange-500);
+    background: var(--wb-color-orange-500);
     outline: none;
 }

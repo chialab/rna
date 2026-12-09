@@ -21,20 +21,20 @@ export const Section = ({
     children?: Template;
 }): Template => (
     <details
-        class="group shrink-0 border-b border-zinc-200 last:border-b-0"
+        class="wb:group wb:shrink-0 wb:border-b wb:border-zinc-200 wb:last:border-b-0"
         open={!closed.has(id)}
         ontoggle={(event) => {
             closed[(event.currentTarget as HTMLDetailsElement).open ? 'delete' : 'add'](id);
             writeStored('wb:closed', [...closed]);
         }}>
-        <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase select-none hover:text-zinc-900 [&::-webkit-details-marker]:hidden">
+        <summary class="wb:flex wb:cursor-pointer wb:list-none wb:items-center wb:gap-2 wb:px-4 wb:py-3 wb:text-[11px] wb:font-semibold wb:tracking-wider wb:text-zinc-500 wb:uppercase wb:select-none wb:hover:text-zinc-900 wb:[&::-webkit-details-marker]:hidden">
             <span
                 aria-hidden="true"
-                class="transition-transform group-open:rotate-90">
+                class="wb:transition-transform wb:group-open:rotate-90">
                 ›
             </span>
             {label}
-            {actions ? <span class="ml-auto flex items-center gap-1.5">{actions}</span> : null}
+            {actions ? <span class="wb:ml-auto wb:flex wb:items-center wb:gap-1.5">{actions}</span> : null}
         </summary>
         {children}
     </details>

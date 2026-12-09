@@ -3,7 +3,31 @@ import type { GlobalType } from '@chialab/vite-plugin-csf';
 export type { GlobalType };
 
 /**
- * Configuration of the workbench: what the shell and the preview show. It is plain data, passed to the Vite plugin and
+ * Renders a compiled MDX page in the docs page: `Content` is the default export of the page (a component of the JSX
+ * runtime it was compiled with), `props` are its props (`components`). When it resolves, the content is in `root`.
+ */
+export type MdxRenderer = (
+    Content: unknown,
+    props: { components: Record<string, unknown> },
+    root: HTMLElement
+) => void | Promise<void>;
+
+/** How the MDX pages are compiled and rendered. */
+export interface MdxOptions {
+    /**
+     * The JSX runtime of the pages (default `@chialab/dna`), for the components of the project that a page uses. The
+     * blocks of `@chialab/workbench/blocks` are custom elements and work with any runtime.
+     */
+    jsxImportSource?: string;
+    /**
+     * Module whose default export is the {@link MdxRenderer} of the pages. Required with a `jsxImportSource` other than
+     * DNA, e.g. with React: `(Content, props, root) => flushSync(() => createRoot(root).render(createElement(Content, props)))`.
+     */
+    render?: string;
+}
+
+/**
+ * Configuration of the workbench: what the shell, the preview and the docs show. It is plain data, passed to the Vite plugin and
  * exposed to the pages as `virtual:workbench/config` (see `config-plugin.ts`).
  * The sidebar order is data, not a `storySort` function: sections and pages not listed come last, alphabetically.
  */
@@ -22,7 +46,8 @@ export interface WorkbenchConfig {
     links?: BrandLink[];
     /**
      * Typography. `stylesheet` is loaded as a `<link>` (omit it for system fonts or self-hosted fonts declared in CSS);
-     * `sans` and `mono` replace the Tailwind `font-sans` and `font-mono` families, in the shell and in the preview.
+     * `sans` and `mono` replace the `--wb-font-sans` and `--wb-font-mono` families, in the shell, in the preview and in
+     * the docs.
      */
     fonts?: { stylesheet?: string; sans: string; mono: string };
     /** Order of the sections and pages of the sidebar, by title (`Section` or `Section/Page`). */

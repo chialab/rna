@@ -111,4 +111,10 @@ describe('iframeTarget', () => {
     test('goes to the preview, with the query', () => {
         expect(iframeTarget('?id=a--b&args=x:1', '/w/')).toBe('/w/workbench/preview/preview.html?id=a--b&args=x:1');
     });
+
+    test('goes to the docs page for the docs', () => {
+        expect(iframeTarget('?id=a--docs&viewMode=docs', '/w/')).toBe(
+            '/w/workbench/docs/docs.html?id=a--docs&viewMode=docs'
+        );
+    });
 });

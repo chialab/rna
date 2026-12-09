@@ -4,10 +4,10 @@ import type { AxeResultMessage } from '../protocol.ts';
 import { Section, SectionAction } from '../section.tsx';
 
 const IMPACT: Record<string, string> = {
-    critical: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-    serious: 'bg-orange-50 text-orange-700 ring-orange-600/20',
-    moderate: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-    minor: 'bg-zinc-100 text-zinc-600 ring-zinc-500/20',
+    critical: 'wb:bg-rose-50 wb:text-rose-700 wb:ring-rose-600/20',
+    serious: 'wb:bg-orange-50 wb:text-orange-700 wb:ring-orange-600/20',
+    moderate: 'wb:bg-amber-50 wb:text-amber-700 wb:ring-amber-600/20',
+    minor: 'wb:bg-zinc-100 wb:text-zinc-600 wb:ring-zinc-500/20',
 };
 
 /** The violations found by axe on the story. */
@@ -20,36 +20,36 @@ export const AxeViolations = ({
 }): Template => (
     <ul
         aria-label="Accessibility violations"
-        class={`mt-1 flex flex-col gap-1.5 ${indent ? 'ml-5' : ''}`}>
+        class={`wb:mt-1 wb:flex wb:flex-col wb:gap-1.5 ${indent ? 'wb:ml-5' : ''}`}>
         {violations.map((violation) => (
-            <li class="rounded-lg border border-zinc-200 bg-zinc-50 p-2">
-                <div class="flex items-center gap-2">
+            <li class="wb:rounded-lg wb:border wb:border-zinc-200 wb:bg-zinc-50 wb:p-2">
+                <div class="wb:flex wb:items-center wb:gap-2">
                     <span
-                        class={`rounded-full px-1.5 py-px text-[10px] font-medium capitalize ring-1 ring-inset ${IMPACT[violation.impact] ?? IMPACT.minor}`}>
+                        class={`wb:rounded-full wb:px-1.5 wb:py-px wb:text-[10px] wb:font-medium wb:capitalize wb:ring-1 wb:ring-inset ${IMPACT[violation.impact] ?? IMPACT.minor}`}>
                         {violation.impact}
                     </span>
                     <a
                         href={violation.helpUrl}
                         target="_blank"
                         rel="noreferrer"
-                        class="font-mono text-[11px] font-medium text-zinc-900 underline underline-offset-2">
+                        class="wb:font-mono wb:text-[11px] wb:font-medium wb:text-zinc-900 wb:underline wb:underline-offset-2">
                         {violation.id}
                     </a>
                 </div>
-                <p class="mt-1 text-zinc-600">{violation.description}</p>
+                <p class="wb:mt-1 wb:text-zinc-600">{violation.description}</p>
                 {violation.nodes?.length ? (
-                    <ul class="mt-1.5 flex flex-col gap-1">
+                    <ul class="wb:mt-1.5 wb:flex wb:flex-col wb:gap-1">
                         {violation.nodes.slice(0, 3).map((node) => (
                             <li>
                                 <code
-                                    class="block truncate font-mono text-[11px] text-zinc-500"
+                                    class="wb:block wb:truncate wb:font-mono wb:text-[11px] wb:text-zinc-500"
                                     title={node.html}>
                                     {node.target}
                                 </code>
                             </li>
                         ))}
                         {violation.nodes.length > 3 ? (
-                            <li class="text-[11px] text-zinc-400">+{violation.nodes.length - 3} more</li>
+                            <li class="wb:text-[11px] wb:text-zinc-400">+{violation.nodes.length - 3} more</li>
                         ) : null}
                     </ul>
                 ) : null}
@@ -76,7 +76,7 @@ export const AccessibilityPanel = ({
                     Accessibility
                     {done && !done.error ? (
                         <span
-                            class={`rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${count ? 'bg-rose-50 text-rose-700 ring-rose-600/20' : 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'}`}>
+                            class={`wb:rounded-full wb:px-1.5 wb:py-px wb:text-[10px] wb:font-medium wb:ring-1 wb:ring-inset ${count ? 'wb:bg-rose-50 wb:text-rose-700 wb:ring-rose-600/20' : 'wb:bg-emerald-50 wb:text-emerald-700 wb:ring-emerald-600/20'}`}>
                             {count ? count : 'ok'}
                         </span>
                     ) : null}
@@ -89,14 +89,16 @@ export const AccessibilityPanel = ({
                     disabled={result === 'running'}
                 />
             }>
-            <div class="flex flex-col gap-2 px-3 pb-3">
-                <p class="text-xs text-zinc-500">
+            <div class="wb:flex wb:flex-col wb:gap-2 wb:px-3 wb:pb-3">
+                <p class="wb:text-xs wb:text-zinc-500">
                     {done && !done.error
                         ? `${done.passes} rules passed${done.incomplete ? `, ${done.incomplete} need review` : ''}.`
                         : 'Check the story with axe.'}
                 </p>
-                {done?.error ? <p class="text-xs text-rose-700">{done.error}</p> : null}
-                {done && !done.error && !count ? <p class="text-xs text-emerald-700">No violations found.</p> : null}
+                {done?.error ? <p class="wb:text-xs wb:text-rose-700">{done.error}</p> : null}
+                {done && !done.error && !count ? (
+                    <p class="wb:text-xs wb:text-emerald-700">No violations found.</p>
+                ) : null}
                 {count ? (
                     <AxeViolations
                         violations={done?.violations ?? []}

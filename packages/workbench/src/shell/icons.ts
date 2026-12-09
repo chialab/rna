@@ -15,7 +15,7 @@ export const icons: Record<string, string> = {
 /** An element with the icon: a configured key or inline SVG. */
 export function iconElement(icon: string): HTMLElement {
     const element = document.createElement('span');
-    element.className = 'inline-flex size-4 shrink-0 [&>svg]:size-full';
+    element.className = 'wb:inline-flex wb:size-4 wb:shrink-0 wb:[&>svg]:size-full';
     element.innerHTML = icons[icon] ?? icon;
     return element;
 }

@@ -1,0 +1,152 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+    filesOfModule,
+    REQUEST_EVENT,
+    SNAPSHOT_EVENT,
+    summarize,
+    type TestFileReport,
+    type TestsSnapshot,
+} from '../src/core/tests.ts';
+import testsPlugin from '../src/tests.ts';
+
+const file = (
+    state: TestFileReport['state'],
+    ...tests: TestFileReport['tests'][number]['state'][]
+): TestFileReport => ({
+    file: 'packages/a/src/a.test.ts',
+    package: 'packages/a',
+    state,
+    tests: tests.map((s, i) => ({ name: `t${i}`, state: s })),
+});
+
+describe('summarize', () => {
+    test('is idle when nothing was run', () => {
+        expect(summarize([file('idle')])).toMatchObject({ state: 'idle', idle: 1 });
+        expect(summarize([]).state).toBe('idle');
+    });
+
+    test('passed once every file ran without failures', () => {
+        expect(summarize([file('passed', 'passed', 'skipped')])).toMatchObject({
+            state: 'passed',
+            passed: 1,
+            skipped: 1,
+        });
+    });
+
+    test('failed wins over passed, running over failed', () => {
+        expect(summarize([file('failed', 'passed', 'failed')])).toMatchObject({ state: 'failed', failed: 1 });
+        expect(summarize([file('failed', 'failed'), file('running')]).state).toBe('running');
+    });
+
+    test('a file error is a failure', () => {
+        expect(summarize([{ ...file('failed'), error: 'boom' }]).state).toBe('failed');
+    });
+});
+
+describe('filesOfModule', () => {
+    const snapshot: TestsSnapshot = {
+        status: 'idle',
+        files: {
+            a: file('idle'),
+            b: { ...file('idle'), file: 'packages/ab/src/b.test.ts', package: 'packages/ab' },
+            root: { ...file('idle'), file: 'test/root.test.ts', package: '' },
+        },
+    };
+
+    test('gives the tests of the closest package of a module', () => {
+        expect(filesOfModule(snapshot, '/packages/a/src/a.stories.ts').map((item) => item.file)).toEqual([
+            'packages/a/src/a.test.ts',
+        ]);
+        expect(filesOfModule(snapshot, '/packages/ab/src/b.stories.ts').map((item) => item.file)).toEqual([
+            'packages/ab/src/b.test.ts',
+        ]);
+    });
+
+    test('falls back to the tests of the root', () => {
+        expect(filesOfModule(snapshot, '/docs/home.mdx').map((item) => item.file)).toEqual(['test/root.test.ts']);
+        expect(filesOfModule({ status: 'idle', files: { a: file('idle') } }, '/docs/home.mdx')).toEqual([]);
+    });
+});
+
+describe('testsPlugin', () => {
+    const root = fileURLToPath(new URL('./fixture', import.meta.url));
+    let server: ViteDevServer;
+    let socket: WebSocket;
+    const snapshots: TestsSnapshot[] = [];
+
+    /** The first snapshot, from now on, that passes the check. */
+    const next = (check: (snapshot: TestsSnapshot) => boolean) =>
+        new Promise<TestsSnapshot>((resolve) => {
+            const listener = (event: MessageEvent) => {
+                const message = JSON.parse(String(event.data));
+                if (message.type === 'custom' && message.event === SNAPSHOT_EVENT && check(message.data)) {
+                    socket.removeEventListener('message', listener);
+                    resolve(message.data);
+                }
+            };
+            socket.addEventListener('message', listener);
+        });
+    const send = (data: unknown) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
+
+    beforeAll(async () => {
+        server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            cacheDir: join(tmpdir(), 'workbench-tests-spec'),
+            server: { port: 0 },
+            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/vitest.config.js' })],
+        });
+        await server.listen();
+        const address = server.httpServer?.address();
+        const port = typeof address === 'object' ? address?.port : undefined;
+        socket = new WebSocket(`ws://localhost:${port}/?token=${server.config.webSocketToken}`, 'vite-hmr');
+        socket.addEventListener('message', (event) => {
+            const message = JSON.parse(String(event.data));
+            if (message.event === SNAPSHOT_EVENT) {
+                snapshots.push(message.data);
+            }
+        });
+        await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+    });
+
+    afterAll(async () => {
+        socket.close();
+        await server.close();
+    });
+
+    test('lists the test files with their package', async () => {
+        const answer = next(() => true);
+        send({ type: 'init' });
+        const snapshot = await answer;
+        expect(snapshot.status).toBe('idle');
+        expect(Object.values(snapshot.files)).toEqual(
+            expect.arrayContaining([
+                { file: 'tests/pkg/math.check.js', package: 'tests/pkg', state: 'idle', tests: [] },
+                { file: 'tests/root.check.js', package: '', state: 'idle', tests: [] },
+            ])
+        );
+    });
+
+    test('runs the files and reports their tests', async () => {
+        const done = next((snapshot) => snapshot.status === 'idle');
+        send({ type: 'run', files: ['tests/pkg/math.check.js'] });
+        const snapshot = await done;
+        expect(snapshots.some((item) => item.status === 'running')).toBe(true);
+        expect(snapshot.error).toBeUndefined();
+        const math = snapshot.files['tests/pkg/math.check.js'];
+        expect(math?.state).toBe('failed');
+        expect(math?.tests.map(({ name, state }) => ({ name, state }))).toEqual([
+            { name: 'math > adds', state: 'passed' },
+            { name: 'math > fails', state: 'failed' },
+            { name: 'math > skips', state: 'skipped' },
+        ]);
+        expect(math?.tests[1]?.error).toContain('expected 2 to be 3');
+        // Only the asked files run.
+        expect(snapshot.files['tests/root.check.js']?.state).toBe('idle');
+    }, 60000);
+});

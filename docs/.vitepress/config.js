@@ -82,6 +82,10 @@ export default defineConfig({
                         link: '/guide/vite-plugin-csf',
                     },
                     {
+                        text: 'vite-plugin-csf-markdown',
+                        link: '/guide/vite-plugin-csf-markdown',
+                    },
+                    {
                         text: 'vite-plugin-css-modules',
                         link: '/guide/vite-plugin-css-modules',
                     },

@@ -141,12 +141,30 @@ export function defaultTagNames(code) {
 }
 
 /**
+ * Characters of a JSON string that are not safe in the code of a module: `<` and `>` (a `</script>` when the code ends up
+ * in a page) and the separators of lines and paragraphs.
+ */
+const UNSAFE_CHARS = /[<>\u2028\u2029]/g;
+
+/**
+ * A value as a literal of the code of a module: `JSON.stringify`, with the unsafe characters escaped.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function literal(value) {
+    return (JSON.stringify(value) ?? 'undefined').replace(
+        UNSAFE_CHARS,
+        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+    );
+}
+
+/**
  * Large data as `JSON.parse` of a string: much cheaper to parse, for the browser and for Vite, than an object literal.
  * @param {unknown} value
  * @returns {string}
  */
 function jsonValue(value) {
-    return `JSON.parse(${JSON.stringify(JSON.stringify(value))})`;
+    return `JSON.parse(${literal(JSON.stringify(value))})`;
 }
 
 /**
@@ -426,11 +444,11 @@ export default function cemPlugin({
             const tags = [...analysis().scan.tags.keys()];
             const loaders = tags.map(
                 (item) =>
-                    `    ${JSON.stringify(item)}: () => import(${JSON.stringify(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
+                    `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
             );
             return [
                 `const loaders = {\n${loaders.join('\n')}\n};`,
-                `export const keys = ${JSON.stringify(tags)};`,
+                `export const keys = ${literal(tags)};`,
                 'export const load = (key) =>',
                 '    Object.hasOwn(loaders, key) ? loaders[key]().then((module) => module.default) : Promise.resolve(undefined);',
                 '',

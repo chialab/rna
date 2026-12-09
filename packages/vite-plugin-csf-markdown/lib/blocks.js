@@ -71,6 +71,21 @@ const reference = Object.fromEntries(
 const storyExports = new WeakMap();
 
 /**
+ * A string as a YAML value: as it is when YAML reads it as the same string, quoted otherwise (a `: ` or a ` #` in it,
+ * an indicator at the start, a value that YAML reads as a number, a boolean or null). A JSON string is a valid YAML
+ * string.
+ * @param {string} value
+ * @returns {string}
+ */
+function yamlString(value) {
+    const plain =
+        /^[^\s\-?:,[\]{}#&*!|>'"%@`][^\n]*$/.test(value) &&
+        !/:(\s|$)|\s#|\s$/.test(value) &&
+        !/^(?:[-+.]?\d|(?:true|false|yes|no|on|off|y|n|null|~)$|\.(?:inf|nan)$)/i.test(value);
+    return plain ? value : JSON.stringify(value);
+}
+
+/**
  * The front matter of the page, from the meta of its stories (`<Meta of>`) or from its props.
  * @type {FC<MetaProps>}
  */
@@ -84,25 +99,27 @@ export const Meta = (props = {}) => {
     /** @type {string[]} */
     const metadata = [];
     if (data.title) {
-        const [category, title] = data.title
+        // The last part of the title is the page, the parts before are its category (nested with `/`).
+        const parts = data.title
             .split('/')
             .map((part) => part.trim())
             .filter(Boolean);
+        const title = parts.pop();
         if (title) {
-            metadata.push(`title: ${title}`);
-            metadata.push(`category: ${category}`);
-        } else {
-            metadata.push(`title: ${category}`);
+            metadata.push(`title: ${yamlString(title)}`);
+        }
+        if (parts.length) {
+            metadata.push(`category: ${yamlString(parts.join('/'))}`);
         }
     }
     if (data.description) {
-        metadata.push(`description: ${data.description}`);
+        metadata.push(`description: ${yamlString(data.description)}`);
     }
     if (data.component) {
-        metadata.push(`component: ${data.component}`);
+        metadata.push(`component: ${yamlString(data.component)}`);
     }
     if (data.tags) {
-        metadata.push(`tags: ${Array.isArray(data.tags) ? data.tags.join(', ') : data.tags}`);
+        metadata.push(`tags: ${yamlString(Array.isArray(data.tags) ? data.tags.join(', ') : data.tags)}`);
     }
     if (!metadata.length) {
         return null;

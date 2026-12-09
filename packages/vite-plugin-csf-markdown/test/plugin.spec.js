@@ -89,6 +89,20 @@ describe('blocks of the project', async () => {
     });
 });
 
+describe('front matter', () => {
+    it('quotes the values that YAML does not read as the same string', async () => {
+        const markdown = await build({}, [], 'meta');
+        expect(markdown).toContain(
+            '---\ntitle: "@scope: Input"\ncategory: Components/Forms\ndescription: "Inputs: text, numbers # and more"\ntags: "true"\n---'
+        );
+    });
+
+    it('writes the last part of the title as the title, the others as the category', async () => {
+        const markdown = await build();
+        expect(markdown).toContain('---\ntitle: Button\ncategory: Fixture\n---');
+    });
+});
+
 describe('without the project annotations', () => {
     it('writes the stories without their source', async () => {
         const markdown = await build({}, []);

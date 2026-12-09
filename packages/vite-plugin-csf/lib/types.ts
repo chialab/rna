@@ -51,6 +51,10 @@ export interface ComponentAnnotations<TRendered = unknown> extends Annotations<T
     title?: string;
     id?: string;
     component?: string;
+    /** The named exports that are stories: their names, or a pattern of them. */
+    includeStories?: string[] | RegExp;
+    /** The named exports that are not stories (helpers, data): their names, or a pattern of them. */
+    excludeStories?: string[] | RegExp;
 }
 
 export interface StoryAnnotations<TRendered = unknown> extends Annotations<TRendered> {

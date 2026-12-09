@@ -40,7 +40,15 @@ export const Primary: StoryObj = {
 };
 ```
 
-`composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, loaders, `play`) and return a story ready to run in a canvas element. The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`defaultGlobals`, `normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
+The stories are the named exports of the module, but the ones that start with `__`. As in Storybook, the `includeStories` and `excludeStories` of the meta (names, or a regular expression) leave out the other exports (helpers, data), and `__namedExportsOrder` sorts the stories. The index reads them from the source, so they must be static there.
+
+```ts
+export default { title: 'Forms/Button', excludeStories: /.*Data$/ } satisfies Meta;
+
+export const itemsData = ['a', 'b'];
+```
+
+`composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, loaders, `play`) and return a story ready to run in a canvas element. `composeStories` returns the stories in the order of `__namedExportsOrder` when the module has it, in the order of the keys of the module otherwise: alphabetical for a module namespace (the index has the order of the source). The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`defaultGlobals`, `normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
 
 A project adds its own fields to the stories with a declaration of `StoryExtensions`:
 

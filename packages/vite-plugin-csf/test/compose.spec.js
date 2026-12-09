@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStories, composeStory, mergeParameters } from '../lib/compose.js';
+import { composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -127,6 +127,37 @@ describe('composeStories', () => {
         const meta = { title: 'T' };
         const stories = composeStories({ default: meta, meta, Story: {}, __helper: {} }, create());
         expect(Object.keys(stories)).toEqual(['Story']);
+    });
+
+    test('composes the stories allowed by includeStories and excludeStories', () => {
+        const module = (meta) => ({ default: { title: 'T', ...meta }, Story: {}, helper: {}, itemsData: [] });
+        expect(Object.keys(composeStories(module({}), create()))).toEqual(['Story', 'helper', 'itemsData']);
+        expect(Object.keys(composeStories(module({ excludeStories: ['helper'] }), create()))).toEqual([
+            'Story',
+            'itemsData',
+        ]);
+        expect(Object.keys(composeStories(module({ excludeStories: /Data$/ }), create()))).toEqual(['Story', 'helper']);
+        expect(Object.keys(composeStories(module({ includeStories: /^[A-Z]/ }), create()))).toEqual(['Story']);
+        expect(Object.keys(composeStories(module({ includeStories: ['helper'] }), create()))).toEqual(['helper']);
+    });
+
+    test('sorts the stories by __namedExportsOrder', () => {
+        const stories = composeStories(
+            { default: { title: 'T' }, A: {}, B: {}, C: {}, __namedExportsOrder: ['C', 'A'] },
+            create()
+        );
+        expect(Object.keys(stories)).toEqual(['C', 'A', 'B']);
+    });
+});
+
+describe('isExportStory', () => {
+    test('follows includeStories and excludeStories, never the default and __ exports', () => {
+        expect(isExportStory('Story', {})).toBe(true);
+        expect(isExportStory('default', {})).toBe(false);
+        expect(isExportStory('__namedExportsOrder', {})).toBe(false);
+        expect(isExportStory('Story', { includeStories: ['Story'], excludeStories: ['Story'] })).toBe(false);
+        expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
+        expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
     });
 });
 

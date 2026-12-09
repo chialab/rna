@@ -13,8 +13,8 @@ export function sanitize(value) {
             // eslint-disable-next-line no-useless-escape
             .replace(/[ ’–—―′¿'`~!@#$%^&*()_|+\-=?;:'",.<>{}[\]\\/]/gi, '-')
             .replace(/-+/g, '-')
-            .replace(/^-+/, '')
-            .replace(/-+$/, '')
+            // The runs of dashes are one dash now: no quantifier, so no backtracking on long runs.
+            .replace(/^-|-$/g, '')
     );
 }
 

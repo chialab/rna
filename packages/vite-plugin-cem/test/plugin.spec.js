@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, normalizePath } from 'vite';
@@ -22,7 +22,8 @@ const hook = (plugin, name) => /** @type {Hook} */ (plugin[name]);
  * @returns {string}
  */
 function fixture() {
-    const root = mkdtempSync(join(tmpdir(), 'vite-plugin-cem-'));
+    // The real path: on Windows the temporary directory can be a short 8.3 path (`RUNNER~1`), not the one Vite resolves.
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vite-plugin-cem-')));
     for (const name of ['base', 'tabs']) {
         mkdirSync(join(root, name));
     }

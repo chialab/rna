@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { extractSources, parseCsf } from '../lib/indexer.js';
+import { buildStoriesIndex, extractSources, parseCsf } from '../lib/indexer.js';
 
 describe('parseCsf', () => {
     test('reads the meta through an identifier and the exported stories', () => {
@@ -60,5 +63,27 @@ export const Plain = { args: { a: 1 } };
         );
         expect(sources.WithRender).toBe('(args) => (\n    <dna-foo {...args} />\n)');
         expect(sources.Plain).toBe('{ args: { a: 1 } }');
+    });
+});
+
+describe('buildStoriesIndex', () => {
+    test('combines the tags of the meta and of the stories, with the negated ones', () => {
+        const root = mkdtempSync(join(tmpdir(), 'csf-index-'));
+        try {
+            writeFileSync(
+                join(root, 'foo.stories.ts'),
+                `export default { title: 'A/B', tags: ['stable', 'beta'] };
+export const Released = { tags: ['!beta', 'new'] };
+export const Plain = {};
+`
+            );
+            const { entries } = buildStoriesIndex(root, ['*.stories.ts']);
+            expect(entries.map(({ exportName, tags }) => ({ exportName, tags }))).toEqual([
+                { exportName: 'Released', tags: ['stable', 'new'] },
+                { exportName: 'Plain', tags: ['stable', 'beta'] },
+            ]);
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
     });
 });

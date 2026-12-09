@@ -40,7 +40,7 @@ export const Primary: StoryObj = {
 };
 ```
 
-`composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, loaders, `play`) and return a story ready to run in a canvas element. The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`defaultGlobals`, `normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
+`composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, loaders, `play`) and return a story ready to run in a canvas element. The tags of a story are the ones of the project, of the meta and of the story (`combineTags`): as in Storybook, a `!tag` removes a `tag` that comes before it. The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`defaultGlobals`, `normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
 
 A project adds its own fields to the stories with a declaration of `StoryExtensions`:
 

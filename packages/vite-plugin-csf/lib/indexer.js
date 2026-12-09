@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { parseSync } from 'rolldown/utils';
 import { globSync } from 'tinyglobby';
+import { combineTags } from './compose.js';
 import { storyNameFromExport, toId } from './ids.js';
 
 /**
@@ -291,7 +292,7 @@ export function buildStoriesIndex(root, stories) {
                 name: story.name,
                 importPath,
                 exportName: story.exportName,
-                tags: [...new Set([...parsed.tags, ...story.tags])],
+                tags: combineTags(parsed.tags, story.tags),
             });
         }
     }

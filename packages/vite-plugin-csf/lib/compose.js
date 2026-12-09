@@ -68,6 +68,25 @@ function mergeArgTypes(...sources) {
 }
 
 /**
+ * The tags of a story, from the ones of the project, of the meta and of the story, in this order (same as Storybook's
+ * `combineTags`): a `!tag` removes the `tag` that comes before it, and it is not a tag itself.
+ * @param {(string[] | undefined)[]} sources
+ * @returns {string[]}
+ */
+export function combineTags(...sources) {
+    /** @type {Set<string>} */
+    const tags = new Set();
+    for (const tag of sources.flatMap((source) => source ?? [])) {
+        if (tag.startsWith('!')) {
+            tags.delete(tag.slice(1));
+        } else {
+            tags.add(tag);
+        }
+    }
+    return [...tags];
+}
+
+/**
  * Compose a story with its meta and the project annotations.
  * @template [TRendered=unknown]
  * @param {string} exportName
@@ -80,7 +99,7 @@ export function composeStory(exportName, story, meta, project) {
     const title = meta.title ?? 'Untitled';
     const name = story.name ?? storyNameFromExport(exportName);
     const id = toId(meta.id ?? title, storyNameFromExport(exportName));
-    const tags = [...new Set([...(project.tags ?? []), ...(meta.tags ?? []), ...(story.tags ?? [])])];
+    const tags = combineTags(project.tags, meta.tags, story.tags);
     /** @type {Args} */
     const args = { ...project.args, ...meta.args, ...story.args };
     const argTypes = mergeArgTypes(

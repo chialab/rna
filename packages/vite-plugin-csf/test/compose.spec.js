@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStory, mergeParameters } from '../lib/compose.js';
+import { combineTags, composeStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -91,6 +91,26 @@ describe('composeStory', () => {
         const cleanup = await composed.run({ canvasElement, onRendered: () => calls.push('rendered') });
         await cleanup();
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
+    });
+});
+
+describe('combineTags', () => {
+    test('removes the tags negated after them, and the negations', () => {
+        expect(combineTags(['dev', 'test'], ['beta', '!test'], ['!beta', 'new', 'dev'])).toEqual(['dev', 'new']);
+        expect(combineTags(['!a'], undefined, ['a'])).toEqual(['a']);
+    });
+
+    test('are the tags of a composed story', () => {
+        const composed = composeStory(
+            'S',
+            { tags: ['!autodocs'] },
+            { title: 'T', tags: ['autodocs'] },
+            {
+                ...create(),
+                tags: ['dev'],
+            }
+        );
+        expect(composed.tags).toEqual(['dev']);
     });
 });
 

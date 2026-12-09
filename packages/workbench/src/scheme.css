@@ -1,39 +1,40 @@
 /**
- * Dark color scheme of the shell. The shell is styled with the Tailwind palette:
- * flipping the scale (zinc 50 <-> 900, white <-> 950...) darkens every utility at once, with no `dark:` variants.
+ * Dark color scheme of the shell. The shell is styled with the Tailwind palette, with the `wb` prefix: flipping the
+ * scale of its variables (`--wb-color-zinc-50` <-> 900, white <-> 950...) darkens every utility at once, with no `dark:`
+ * variants.
  * `data-theme` on the app is set by `shell/scheme.ts` from the Theme global (`auto` follows the system).
  */
 wb-app[data-theme='dark'] {
     color-scheme: dark;
-    --color-white: #09090b;
-    --color-zinc-50: #18181b;
-    --color-zinc-100: #27272a;
-    --color-zinc-200: #3f3f46;
-    --color-zinc-300: #52525b;
-    --color-zinc-400: #71717a;
-    --color-zinc-500: #a1a1aa;
-    --color-zinc-600: #d4d4d8;
-    --color-zinc-700: #e4e4e7;
-    --color-zinc-800: #f4f4f5;
-    --color-zinc-900: #fafafa;
-    --color-zinc-950: #fff;
-    --color-amber-50: #2b1d05;
-    --color-amber-600: #fbbf24;
-    --color-amber-700: #fcd34d;
-    --color-violet-50: #1e1033;
-    --color-violet-600: #a78bfa;
-    --color-violet-700: #c4b5fd;
-    --color-sky-50: #082433;
-    --color-sky-600: #38bdf8;
-    --color-sky-700: #7dd3fc;
-    --color-rose-50: #2b0a12;
-    --color-rose-600: #fb7185;
-    --color-rose-700: #fda4af;
-    --color-rose-900: #fecdd3;
-    --color-emerald-50: #052e22;
-    --color-emerald-600: #34d399;
-    --color-emerald-700: #6ee7b7;
-    --color-orange-50: #2e1708;
-    --color-orange-600: #fb923c;
-    --color-orange-700: #fdba74;
+    --wb-color-white: #09090b;
+    --wb-color-zinc-50: #18181b;
+    --wb-color-zinc-100: #27272a;
+    --wb-color-zinc-200: #3f3f46;
+    --wb-color-zinc-300: #52525b;
+    --wb-color-zinc-400: #71717a;
+    --wb-color-zinc-500: #a1a1aa;
+    --wb-color-zinc-600: #d4d4d8;
+    --wb-color-zinc-700: #e4e4e7;
+    --wb-color-zinc-800: #f4f4f5;
+    --wb-color-zinc-900: #fafafa;
+    --wb-color-zinc-950: #fff;
+    --wb-color-amber-50: #2b1d05;
+    --wb-color-amber-600: #fbbf24;
+    --wb-color-amber-700: #fcd34d;
+    --wb-color-violet-50: #1e1033;
+    --wb-color-violet-600: #a78bfa;
+    --wb-color-violet-700: #c4b5fd;
+    --wb-color-sky-50: #082433;
+    --wb-color-sky-600: #38bdf8;
+    --wb-color-sky-700: #7dd3fc;
+    --wb-color-rose-50: #2b0a12;
+    --wb-color-rose-600: #fb7185;
+    --wb-color-rose-700: #fda4af;
+    --wb-color-rose-900: #fecdd3;
+    --wb-color-emerald-50: #052e22;
+    --wb-color-emerald-600: #34d399;
+    --wb-color-emerald-700: #6ee7b7;
+    --wb-color-orange-50: #2e1708;
+    --wb-color-orange-600: #fb923c;
+    --wb-color-orange-700: #fdba74;
 }

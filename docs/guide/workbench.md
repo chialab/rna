@@ -227,7 +227,7 @@ export default class MyDocsPage extends DocsPage {
 
 The content of the page is rendered in its `content` element, the "On this page" list in its `toc` element: the template of the page places them, and does not render their children.
 
-The docs page has the `theme` of the project on its document, and Tailwind with the `wb` prefix: its classes are `wb:*` utilities (`wb:flex`), its variables `--wb-*` (`--wb-color-zinc-200`) and it adds no preflight, so the stories in the page keep the styles of the project, Tailwind or not. The prose of the page stops at the stories and at the tokens.
+The docs page has the `theme` of the project on its document, and Tailwind with the `wb` prefix, like the shell: its classes are `wb:*` utilities (`wb:flex`), its variables `--wb-*` (`--wb-color-zinc-200`) and it adds no preflight, so the stories in the page keep the styles of the project, Tailwind or not. The prose of the page stops at the stories and at the tokens.
 
 ### Export
 

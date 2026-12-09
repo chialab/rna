@@ -1,14 +1,14 @@
 /** Tailwind class sets shared by the native form elements of the shell. */
 
 export const field =
-    '[font-family:inherit] w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[13px] text-zinc-900 shadow-xs transition-colors placeholder:text-zinc-400 hover:border-zinc-400 focus:border-orange-500 focus:outline-none focus:ring-3 focus:ring-orange-500/20 disabled:opacity-50';
+    'wb:[font-family:inherit] wb:w-full wb:rounded-lg wb:border wb:border-zinc-300 wb:bg-white wb:px-2.5 wb:py-1.5 wb:text-[13px] wb:text-zinc-900 wb:shadow-xs wb:transition-colors wb:placeholder:text-zinc-400 wb:hover:border-zinc-400 wb:focus:border-orange-500 wb:focus:outline-none wb:focus:ring-3 wb:focus:ring-orange-500/20 wb:disabled:opacity-50';
 
 /** Native `<select>`: the chevron is drawn by `.wb-select` in shell.css. */
-export const select: string = `wb-select ${field} appearance-none pr-8`;
+export const select: string = `wb-select ${field} wb:appearance-none wb:pr-8`;
 
 export const button =
-    'inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50 aria-pressed:border-orange-300 aria-pressed:bg-orange-50 aria-pressed:text-orange-900';
+    'wb:inline-flex wb:items-center wb:justify-center wb:rounded-lg wb:border wb:border-zinc-300 wb:bg-white wb:px-2.5 wb:py-1 wb:text-xs wb:font-medium wb:text-zinc-700 wb:shadow-xs wb:transition-colors wb:hover:bg-zinc-50 wb:hover:text-zinc-900 wb:disabled:opacity-50 wb:aria-pressed:border-orange-300 wb:aria-pressed:bg-orange-50 wb:aria-pressed:text-orange-900';
 
 /** Compact button for the title of an accordion section (Run, Cancel, Reset). */
 export const summaryButton =
-    'inline-flex cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium tracking-normal text-zinc-700 normal-case shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:cursor-default disabled:opacity-50';
+    'wb:inline-flex wb:cursor-pointer wb:items-center wb:justify-center wb:rounded-md wb:border wb:border-zinc-300 wb:bg-white wb:px-2 wb:py-0.5 wb:text-[11px] wb:font-medium wb:tracking-normal wb:text-zinc-700 wb:normal-case wb:shadow-xs wb:transition-colors wb:hover:bg-zinc-50 wb:hover:text-zinc-900 wb:disabled:cursor-default wb:disabled:opacity-50';

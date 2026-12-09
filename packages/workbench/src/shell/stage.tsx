@@ -13,14 +13,14 @@ const NotFound = ({ id, toc }: { id: string; toc: TocActions }): Template => {
         .flatMap((component) => component.stories)
         .slice(0, 5);
     return (
-        <div class="m-auto max-w-md p-8 text-center">
-            <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">404</p>
-            <h1 class="mt-2 text-xl font-semibold text-zinc-900">Page not found</h1>
-            <p class="mt-2 text-sm text-zinc-600">
-                There is no story or docs page at <code class="font-mono text-xs">{id}</code>.
+        <div class="wb:m-auto wb:max-w-md wb:p-8 wb:text-center">
+            <p class="wb:text-xs wb:font-semibold wb:tracking-wider wb:text-zinc-400 wb:uppercase">404</p>
+            <h1 class="wb:mt-2 wb:text-xl wb:font-semibold wb:text-zinc-900">Page not found</h1>
+            <p class="wb:mt-2 wb:text-sm wb:text-zinc-600">
+                There is no story or docs page at <code class="wb:font-mono wb:text-xs">{id}</code>.
             </p>
             {suggestions.length ? (
-                <ul class="mt-4 flex flex-col gap-1 text-sm">
+                <ul class="wb:mt-4 wb:flex wb:flex-col wb:gap-1 wb:text-sm">
                     {suggestions.map((entry) => (
                         <li>
                             <Link
@@ -35,7 +35,7 @@ const NotFound = ({ id, toc }: { id: string; toc: TocActions }): Template => {
             <a
                 href={homeHref}
                 data-route=""
-                class={`${button} mt-6`}>
+                class={`${button} wb:mt-6`}>
                 Go to the home page
             </a>
         </div>
@@ -73,7 +73,7 @@ export const Stage = ({
     const filter = vision?.matrix ? `url(#wb-${vision.id})` : (vision?.css ?? 'none');
 
     return (
-        <div class="relative flex min-h-0 min-w-0 flex-1 overflow-auto bg-zinc-100">
+        <div class="wb:relative wb:flex wb:min-h-0 wb:min-w-0 wb:flex-1 wb:overflow-auto wb:bg-zinc-100">
             {selected ? (
                 <iframe
                     // A new frame for every address (`frame`): changing the src of the same frame would add an entry
@@ -81,7 +81,7 @@ export const Stage = ({
                     ref={frame}
                     title={`Preview of ${selected.title} / ${selected.name}`}
                     src={src}
-                    class={`mx-auto block max-w-none shrink-0 border-0 bg-white ${fixed ? 'self-start' : 'self-stretch'}`}
+                    class={`wb:mx-auto wb:block wb:max-w-none wb:shrink-0 wb:border-0 wb:bg-white ${fixed ? 'wb:self-start' : 'wb:self-stretch'}`}
                     style={{
                         width: width ? `${width}px` : '100%',
                         height: height ? `${height}px` : undefined,
@@ -94,7 +94,7 @@ export const Stage = ({
                     toc={toc}
                 />
             ) : (
-                <p class="p-6 text-sm text-zinc-600">Select a story.</p>
+                <p class="wb:p-6 wb:text-sm wb:text-zinc-600">Select a story.</p>
             )}
         </div>
     );

@@ -68,7 +68,7 @@ export class Preview extends Component {
         this.story ??= params.get('id') ?? undefined;
         this.embed ||= params.has('embed');
         // The fonts of the workbench, on the element: the variables of the document are the project's.
-        applyFonts(this, 'wb-');
+        applyFonts(this);
         this.applyGlobals();
         window.addEventListener('message', this.onMessage);
         // With the automatic theme the story follows the shell and the system.

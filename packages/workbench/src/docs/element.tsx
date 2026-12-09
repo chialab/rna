@@ -102,7 +102,7 @@ export class Docs extends Component {
         // From the query string, unless it is set; set here, so that the attribute reflects it.
         this.page ??= params.get('id') ?? undefined;
         // The fonts and the scheme of the workbench, on the element: the variables of the document are the project's.
-        applyFonts(this, 'wb-');
+        applyFonts(this);
         this.unfollowScheme = followScheme(this);
         applyGlobals(this.globals);
         this.started = true;

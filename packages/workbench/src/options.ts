@@ -46,7 +46,7 @@ export interface WorkbenchConfig {
     links?: BrandLink[];
     /**
      * Typography. `stylesheet` is loaded as a `<link>` (omit it for system fonts or self-hosted fonts declared in CSS);
-     * `sans` and `mono` replace the Tailwind `font-sans` and `font-mono` families, in the shell, in the preview and in
+     * `sans` and `mono` replace the `--wb-font-sans` and `--wb-font-mono` families, in the shell, in the preview and in
      * the docs.
      */
     fonts?: { stylesheet?: string; sans: string; mono: string };

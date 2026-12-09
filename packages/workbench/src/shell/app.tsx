@@ -325,12 +325,12 @@ export class App extends RoutedApp {
             />
         );
         return (
-            <div class="flex h-full flex-col bg-white text-zinc-900 md:flex-row">
+            <div class="wb:flex wb:h-full wb:flex-col wb:bg-white wb:text-zinc-900 wb:md:flex-row">
                 <svg
                     width="0"
                     height="0"
                     aria-hidden="true"
-                    class="absolute">
+                    class="wb:absolute">
                     {visions
                         .filter((item) => item.matrix)
                         .map((item) => (
@@ -342,36 +342,36 @@ export class App extends RoutedApp {
                             </filter>
                         ))}
                 </svg>
-                <header class="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-zinc-50 px-2 py-2 md:hidden">
+                <header class="wb:flex wb:shrink-0 wb:items-center wb:gap-2 wb:border-b wb:border-zinc-200 wb:bg-zinc-50 wb:px-2 wb:py-2 wb:md:hidden">
                     <button
                         type="button"
-                        class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-500"
+                        class="wb:inline-flex wb:size-9 wb:shrink-0 wb:cursor-pointer wb:items-center wb:justify-center wb:rounded-md wb:text-zinc-700 wb:transition-colors wb:hover:bg-zinc-100 wb:hover:text-zinc-900 wb:focus-visible:outline-2 wb:focus-visible:outline-offset-1 wb:focus-visible:outline-orange-500"
                         aria-label="Open the menu"
                         aria-haspopup="dialog"
                         aria-expanded={this.menuOpen ? 'true' : 'false'}
                         onclick={() => this.assign({ menuOpen: true })}>
                         {iconElement('menu')}
                     </button>
-                    <div class="min-w-0 flex-1">{logo}</div>
+                    <div class="wb:min-w-0 wb:flex-1">{logo}</div>
                     {links}
                 </header>
                 {this.menuOpen ? (
                     <button
                         type="button"
                         aria-label="Close menu"
-                        class="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+                        class="wb:fixed wb:inset-0 wb:z-40 wb:bg-black/40 wb:backdrop-blur-xs wb:md:hidden"
                         onclick={() => this.assign({ menuOpen: false })}
                     />
                 ) : null}
                 {/* A drawer on small screens, opened from the header; a resizable column from `md`. */}
                 {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: `aria-modal` is only set with the dialog role. */}
                 <aside
-                    class={`fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] overflow-y-auto bg-zinc-50 shadow-xl md:static md:block md:w-(--wb-toc) md:max-w-none md:shrink-0 md:shadow-none ${this.menuOpen ? 'block' : 'hidden'}`}
+                    class={`wb:fixed wb:inset-y-0 wb:left-0 wb:z-50 wb:w-80 wb:max-w-[85vw] wb:overflow-y-auto wb:bg-zinc-50 wb:shadow-xl wb:md:static wb:md:block wb:md:w-(--wb-toc) wb:md:max-w-none wb:md:shrink-0 wb:md:shadow-none ${this.menuOpen ? 'wb:block' : 'wb:hidden'}`}
                     style={{ '--wb-toc': `${this.tocWidth}px` }}
                     role={this.menuOpen ? 'dialog' : undefined}
                     aria-modal={this.menuOpen ? 'true' : undefined}
                     aria-label="Stories">
-                    <div class="hidden items-center justify-between gap-2 px-5 pt-6 pb-2 md:flex">
+                    <div class="wb:hidden wb:items-center wb:justify-between wb:gap-2 wb:px-5 wb:pt-6 wb:pb-2 wb:md:flex">
                         {logo}
                         {links}
                     </div>
@@ -384,7 +384,7 @@ export class App extends RoutedApp {
                     />
                 </aside>
                 <wb-splitter
-                    class="hidden md:block"
+                    class="wb:hidden wb:md:block"
                     aria-label="Resize the stories list"
                     value={this.tocWidth}
                     min={layout.toc.min}
@@ -392,7 +392,7 @@ export class App extends RoutedApp {
                     direction={1}
                     onsizechange={(event: CustomEvent<{ size: number }>) => this.setWidth('toc', event.detail.size)}
                 />
-                <main class="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+                <main class="wb:flex wb:min-h-0 wb:min-w-0 wb:flex-1 wb:flex-col wb:lg:flex-row">
                     <Stage
                         selected={this.selected}
                         src={this.frameSrc}
@@ -406,7 +406,7 @@ export class App extends RoutedApp {
                     {this.selected?.type === 'docs' ? null : (
                         <>
                             <wb-splitter
-                                class="hidden lg:block"
+                                class="wb:hidden wb:lg:block"
                                 aria-label="Resize the side panel"
                                 value={this.panelWidth}
                                 min={layout.panel.min}
@@ -417,7 +417,7 @@ export class App extends RoutedApp {
                                 }
                             />
                             <div
-                                class="flex max-h-72 shrink-0 flex-col border-t border-zinc-200 lg:border-t-0 overflow-y-auto bg-white lg:max-h-none lg:w-(--wb-panel)"
+                                class="wb:flex wb:max-h-72 wb:shrink-0 wb:flex-col wb:border-t wb:border-zinc-200 wb:lg:border-t-0 wb:overflow-y-auto wb:bg-white wb:lg:max-h-none wb:lg:w-(--wb-panel)"
                                 style={{ '--wb-panel': `${this.panelWidth}px` }}>
                                 <Section
                                     id="preview"
@@ -454,7 +454,7 @@ export class App extends RoutedApp {
                                     <Section
                                         id="source"
                                         label="Source">
-                                        <pre class="m-3 mt-0 overflow-auto rounded-md border border-(--wb-code-border) bg-(--wb-code-bg) p-3 text-xs leading-5 text-(--wb-code-fg)">
+                                        <pre class="wb:m-3 wb:mt-0 wb:overflow-auto wb:rounded-md wb:border wb:border-(--wb-code-border) wb:bg-(--wb-code-bg) wb:p-3 wb:text-xs wb:leading-5 wb:text-(--wb-code-fg)">
                                             {codeElement(source, this.info?.source ? 'markup' : 'tsx')}
                                         </pre>
                                     </Section>

@@ -30,6 +30,8 @@ const reference = Object.fromEntries(
 
 /**
  * @typedef {Object} MetaProps
+ * @property {(args: object, context: StoryContext) => unknown} [render]
+ * @property {object} [args]
  * @property {string} [title]
  * @property {string} [id]
  * @property {string} [description]
@@ -41,7 +43,8 @@ const reference = Object.fromEntries(
 /**
  * A story given to `<Canvas of>`.
  * @typedef {Object} CanvasStory
- * @property {(args: object) => unknown} render
+ * @property {(args: object, context: StoryContext) => unknown} [render] Without it, the one of the meta or of the adapter
+ * of the project.
  * @property {object} [args]
  * @property {string} [name]
  */
@@ -117,9 +120,13 @@ export function storyOf(story) {
     const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
     const title = known?.meta?.id ?? known?.meta?.title;
     const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
-    const vnode = story.render(story.args || {});
+    const meta = known?.meta;
+    const args = { ...project.args, ...meta?.args, ...story.args };
+    const context = /** @type {StoryContext} */ ({ name: name ?? '', args, component: meta?.component });
+    // The render of the story, of its meta, or of the adapter of the project, as when the story is composed.
+    const render = story.render ?? meta?.render ?? project.adapter?.render;
+    const vnode = render?.(args, context);
     // The source as the adapter of the project writes it, like the source panel of the workbench.
-    const context = /** @type {StoryContext} */ ({ name: name ?? '' });
     const source = (project.adapter?.toSource?.(vnode, context) ?? '')
         // The paths of the modules: only their names.
         .replace(/file:\/\/\/?(?:[^/"']+\/)+/g, '')

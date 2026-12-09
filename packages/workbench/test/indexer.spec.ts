@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { buildDocsIndex, parseMdx } from '../src/indexer.ts';
@@ -66,5 +69,24 @@ describe('buildDocsIndex', () => {
                 related: [],
             },
         ]);
+    });
+
+    test('gives a page of stories the tags of their meta, then the ones of its Meta', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'workbench-indexer-'));
+        try {
+            writeFileSync(
+                join(dir, 'button.stories.js'),
+                "export default { title: 'Button', tags: ['deprecated', 'beta'] };\nexport const A = {};\n"
+            );
+            writeFileSync(
+                join(dir, 'button.mdx'),
+                "import * as Stories from './button.stories.js';\n\n<Meta of={Stories} tags={['beta', 'new']} />\n"
+            );
+            expect(buildDocsIndex(dir, ['*.mdx'])).toMatchObject([
+                { id: 'button--docs', title: 'Button', tags: ['deprecated', 'beta', 'new'] },
+            ]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

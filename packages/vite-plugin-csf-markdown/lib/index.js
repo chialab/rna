@@ -5,7 +5,7 @@ import { globSync } from 'tinyglobby';
 import { createRunnableDevEnvironment, normalizePath } from 'vite';
 import mdxPlugin from './compile.js';
 import remarkDocs from './remark-docs.js';
-import { escapeRegExp, literal } from './utils.js';
+import { literal } from './utils.js';
 
 /**
  * @import { Plugin, RunnableDevEnvironment } from 'vite'
@@ -28,9 +28,7 @@ export { remarkDocs };
  * `Canvas` that writes a live story of the site that shows the pages (`<Story of="…" />`, with the id of
  * `storyOf(story)`), or a `CodeGroup` that keeps the `::: code-group` of VitePress.
  * @property {string[]} [noExternal] Packages bundled with the pages, because they need the plugins of the environment
- * (JSX, sub-imports, …). The stubbed packages are always bundled.
- * @property {Record<string, string>} [stubs] Packages never needed to write markdown (native modules, heavy
- * libraries), replaced by the given code.
+ * (JSX, sub-imports, …). In dev, also the packages that a plugin of the environment replaces (`plugins`).
  * @property {Plugin[]} [plugins] More plugins of the markdown environment only.
  */
 
@@ -79,7 +77,10 @@ const NO_EXTERNAL = ['@chialab/vite-plugin-csf-markdown'];
  */
 const REACT = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
 
-/** Logs of the build that are expected: the stubs miss exports, and the bundle is not meant for a browser. */
+/**
+ * Logs of the build that are expected: the modules that replace packages may miss exports, and the bundle is not meant
+ * for a browser.
+ */
 const QUIET = new Set(['SHIMMED_EXPORT', 'MODULE_LEVEL_DIRECTIVE', 'EVAL']);
 
 /**
@@ -101,36 +102,6 @@ function pagesOfBuild() {
     // Nobody may be waiting (a build of the markdown alone): the error is reported by the build anyway.
     pages.promise.catch(() => undefined);
     return pages;
-}
-
-/**
- * Replace the given packages (and their subpaths) with the given code.
- * @param {Record<string, string>} stubs
- * @returns {Plugin}
- */
-function stubsPlugin(stubs) {
-    const names = Object.keys(stubs);
-    if (!names.length) {
-        return { name: 'csf-markdown-stubs' };
-    }
-    const pattern = new RegExp(`^(${names.map(escapeRegExp).join('|')})(\\/.*)?$`);
-    return {
-        name: 'csf-markdown-stubs',
-        enforce: 'pre',
-        resolveId: {
-            filter: { id: pattern },
-            handler(id) {
-                return `\0csf-markdown-stub:${id}`;
-            },
-        },
-        load: {
-            filter: { id: /^\0csf-markdown-stub:/ },
-            handler(id) {
-                const name = id.slice('\0csf-markdown-stub:'.length).match(pattern)?.[1] ?? '';
-                return stubs[name] ?? '';
-            },
-        },
-    };
 }
 
 /**
@@ -273,7 +244,7 @@ function virtualPlugin(options) {
  * @returns {{ plugins: Plugin[]; api: MarkdownApi }}
  */
 export default function markdownPlugin(options) {
-    const noExternal = [...NO_EXTERNAL, ...(options.noExternal ?? []), ...Object.keys(options.stubs ?? {})];
+    const noExternal = [...NO_EXTERNAL, ...(options.noExternal ?? [])];
     /** @type {'serve' | 'build'} */
     let command = 'serve';
     /** @type {string | undefined} */
@@ -338,7 +309,7 @@ export default function markdownPlugin(options) {
                             reportCompressedSize: false,
                             rolldownOptions: {
                                 input,
-                                // The stubs do not export what the real modules do: like in dev, it is undefined.
+                                // A module that replaces a package may not export all of it: like in dev, what is missing is undefined.
                                 shimMissingExports: true,
                                 onLog(level, log, handler) {
                                     if (!QUIET.has(log.code ?? '')) {
@@ -437,7 +408,6 @@ export default function markdownPlugin(options) {
             coordinator,
             ...[
                 externalsPlugin(noExternal),
-                stubsPlugin(options.stubs ?? {}),
                 virtualPlugin(options),
                 mdxPlugin({
                     remarkPlugins: [remarkDocs],

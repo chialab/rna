@@ -22,11 +22,11 @@ const cem = () => cemPlugin({ sources: ['button-element.js'], fileName: false })
  * @param {import('vite').Plugin[]} [plugins] The other plugins of the config.
  * @returns {Promise<string>}
  */
-async function build(options = {}, plugins = [csf()]) {
+async function build(options = {}, plugins = [csf()], page = 'button') {
     const tmp = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
     try {
         const plugin = markdownPlugin({
-            input: { button: 'button.mdx' },
+            input: { [page]: `${page}.mdx` },
             outDir: join(tmp, 'out'),
             blocks: ['fixture/blocks'],
             ...options,
@@ -43,7 +43,7 @@ async function build(options = {}, plugins = [csf()]) {
         await builder.build(
             /** @type {import('vite').BuildEnvironment} */ (builder.environments[MARKDOWN_ENVIRONMENT])
         );
-        return await readFile(join(tmp, 'out/button.md'), 'utf-8');
+        return await readFile(join(tmp, `out/${page}.md`), 'utf-8');
     } finally {
         await rm(tmp, { recursive: true, force: true });
     }
@@ -127,6 +127,42 @@ describe('dev', () => {
             expect(markdown).toContain('```tsx [Primary Action]\n<button>Save</button>\n```');
             expect(markdown).toContain('### Element: `<fixture-button>`');
             expect(missing).toBeUndefined();
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('a package replaced by a plugin of the environment', () => {
+    /** @type {import('vite').Plugin} */
+    const stub = {
+        name: 'stub-tinyglobby',
+        // Before the resolution of Vite, which would find the package.
+        enforce: 'pre',
+        resolveId: (id) => (id === 'tinyglobby' ? '\0stub:tinyglobby' : null),
+        load: (id) => (id === '\0stub:tinyglobby' ? "export const globSync = () => ['stubbed'];" : null),
+    };
+
+    it('is replaced in a build', async () => {
+        expect(await build({ plugins: [stub] }, [], 'stub')).toContain('Files: stubbed');
+    });
+
+    it('is replaced in dev, when it is not external', async () => {
+        const plugin = markdownPlugin({ input: [], noExternal: ['tinyglobby'], plugins: [stub] });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            const [markdown] = await plugin.api.render([join(fixture, 'stub.mdx')]);
+            expect(markdown).toContain('Files: stubbed');
         } finally {
             await server.close();
             await rm(cacheDir, { recursive: true, force: true });

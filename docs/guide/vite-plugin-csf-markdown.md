@@ -93,13 +93,30 @@ export const Canvas = ({ of }) => {
 };
 ```
 
-### `noExternal` and `stubs`
+### `noExternal`
 
-`noExternal` lists the packages bundled with the pages, because they need the plugins of the environment (JSX, sub-imports, …). `stubs` replaces the packages never needed to write markdown (native modules, heavy libraries) with the given code.
+The packages bundled with the pages, because they need the plugins of the environment (JSX, sub-imports, …). In a build, the other packages are external and imported by their absolute paths.
 
 ### `plugins`
 
-More plugins, of the `markdown` environment only.
+More plugins, of the `markdown` environment only. For example, a plugin that replaces a package never needed to write markdown (a native module, a heavy library) with an empty module:
+
+```ts
+const markdown = markdownPlugin({
+    input: ['src/**/*.mdx'],
+    // In dev, a package is replaced only when it is not external.
+    noExternal: ['pdfjs-dist'],
+    plugins: [
+        {
+            name: 'stub-pdfjs',
+            // Before the resolution of Vite, which would find the package.
+            enforce: 'pre',
+            resolveId: (id) => (id === 'pdfjs-dist' ? '\0stub:pdfjs-dist' : null),
+            load: (id) => (id === '\0stub:pdfjs-dist' ? 'export const GlobalWorkerOptions = {};' : null),
+        },
+    ],
+});
+```
 
 ## Blocks
 

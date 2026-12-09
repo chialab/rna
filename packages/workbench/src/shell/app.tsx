@@ -60,8 +60,11 @@ export class App extends RoutedApp {
     @state() private menuOpen = false;
     @state() private tocWidth = readStored('wb:toc', layout.toc.default);
     @state() private panelWidth = readStored('wb:panel', layout.panel.default);
-    /** Not rendered: the controls show the args the preview reports. */
-    private overrides: Args = {};
+    /**
+     * The args set in the controls: the controls show them over the args the preview reports, which can be older than
+     * what the user typed (the preview renders the story again asynchronously).
+     */
+    @state() private overrides: Args = {};
     /** Mutated in place: the changes call `forceUpdate`. */
     private expanded = new Set<string>();
     private unfollowScheme?: () => void;
@@ -320,7 +323,8 @@ export class App extends RoutedApp {
     }
 
     render(): Template {
-        const specs = this.info ? resolveControls(this.info.argTypes, this.info.args) : [];
+        const args = { ...this.info?.args, ...this.overrides };
+        const specs = this.info ? resolveControls(this.info.argTypes, args) : [];
         const source = this.info?.source ?? this.source;
         const logo = <Logo />;
         const links = (
@@ -451,9 +455,7 @@ export class App extends RoutedApp {
                                             />
                                         ) : undefined
                                     }>
-                                    {renderControls(specs, this.info?.args ?? {}, (name, value) =>
-                                        this.setArg(name, value)
-                                    )}
+                                    {renderControls(specs, args, (name, value) => this.setArg(name, value))}
                                 </Section>
                                 {source ? (
                                     <Section

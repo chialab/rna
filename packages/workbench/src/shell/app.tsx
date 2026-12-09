@@ -19,6 +19,7 @@ import { iconElement } from './icons.ts';
 import { AccessibilityPanel } from './panels/accessibility.tsx';
 import { renderControls } from './panels/controls.tsx';
 import { PreviewTools } from './panels/preview-tools.tsx';
+import { TestsPanel } from './panels/tests.tsx';
 import { type AxeResultMessage, isMessage, type RenderedMessage, type ShellToPreview } from './protocol.ts';
 import { applyScheme, followScheme } from './scheme.ts';
 import { Section, SectionAction } from './section.tsx';
@@ -26,6 +27,7 @@ import { BASE_URL, HeaderLinks, Logo, Toc, type TocActions } from './sidebar.tsx
 import { Stage } from './stage.tsx';
 import './splitter.ts';
 import { readStored, writeStored } from './storage.ts';
+import { tests } from './tests.ts';
 import { home, sidebarEntries, type TocComponent } from './toc.ts';
 
 /** The pages the shell frames (the preview of a story, a docs page), from the base URL. */
@@ -63,6 +65,7 @@ export class App extends RoutedApp {
     /** Mutated in place: the changes call `forceUpdate`. */
     private expanded = new Set<string>();
     private unfollowScheme?: () => void;
+    private unsubscribeTests?: () => void;
     private navigation = keyboardNavigationBehavior(this, {
         include: [TOC_ITEMS],
         prevKeys: ['ArrowUp'],
@@ -88,6 +91,7 @@ export class App extends RoutedApp {
         this.unfollowScheme = followScheme(this);
         window.addEventListener('message', this.onMessage);
         window.addEventListener('keydown', this.onKeyDown);
+        this.unsubscribeTests = tests.subscribe(() => this.forceUpdate());
         this.navigation.connect();
         this.start().catch((error: unknown) => console.error(error));
     }
@@ -98,6 +102,7 @@ export class App extends RoutedApp {
         this.unfollowScheme?.();
         window.removeEventListener('message', this.onMessage);
         window.removeEventListener('keydown', this.onKeyDown);
+        this.unsubscribeTests?.();
         this.navigation.disconnect();
     }
 
@@ -462,6 +467,11 @@ export class App extends RoutedApp {
                                 <AccessibilityPanel
                                     result={this.axe}
                                     onRun={() => this.runAxe()}
+                                />
+                                <TestsPanel
+                                    path={this.selected?.importPath}
+                                    onRun={tests.run}
+                                    onCancel={tests.cancel}
                                 />
                             </div>
                         </>

@@ -15,6 +15,7 @@ import exportPlugin, { type ExportOptions } from './export.ts';
 import indexerPlugin from './indexer.ts';
 import type { MdxOptions } from './options.ts';
 import pagesPlugin, { APP_DIR } from './pages.ts';
+import testsPlugin, { type TestsOptions } from './tests.ts';
 
 export type { ExportOptions } from './export.ts';
 export type {
@@ -29,6 +30,7 @@ export type {
 } from './options.ts';
 export { defineConfig } from './options.ts';
 export { APP_DIR, WORKBENCH_PATH } from './pages.ts';
+export type { TestsOptions } from './tests.ts';
 export { MARKDOWN_ENVIRONMENT };
 
 const DNA = '@chialab/dna';
@@ -63,6 +65,11 @@ export interface WorkbenchOptions extends ConfigPluginOptions, CsfOptions {
     markdown?: Omit<MarkdownOptions, 'input' | 'blocks'>;
     /** The export of the docs: `llms.txt`, `llms-full.txt`, the markdown of the pages and the prerendered pages. */
     export?: ExportOptions;
+    /**
+     * The tests panel, in dev: the shell lists the Vitest tests of the package of the story and runs them on the dev
+     * server. It needs `vitest` (an optional peer dependency).
+     */
+    tests?: TestsOptions;
 }
 
 /** Plugins of the pages in the browser, not of the markdown environment, which renders the MDX pages in Node. */
@@ -175,6 +182,7 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
         ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title, docs })] : []),
+        ...(options.tests ? [testsPlugin(options.tests)] : []),
         {
             name: 'workbench-deps',
             config(config) {

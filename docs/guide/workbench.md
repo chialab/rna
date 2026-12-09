@@ -1,6 +1,6 @@
 # workbench
 
-A [Vite](https://vite.dev/) workbench for the [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components: a shell with the stories, their controls and an accessibility check, and the pages of the docs, built as a static site.
+A [Vite](https://vite.dev/) workbench for the [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components: a shell with the stories, their controls, an accessibility check and their unit tests, and the pages of the docs, built as a static site.
 
 The stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), rendered by the adapter of the project annotations; their controls, and the API of the elements in the docs, come from the analysis of the custom elements of [`vite-plugin-cem`](./vite-plugin-cem.md). The docs are MDX pages, also exported as markdown with [`vite-plugin-csf-markdown`](./vite-plugin-csf-markdown.md).
 
@@ -123,6 +123,12 @@ Type: `{ site?: string; summary?: string; sections?: (url: (path: string) => str
 
 The export of the docs (see [Export](#export)): the origin of the published site, for the absolute URLs of `llms.txt`, a summary of the site, and markdown sections of `llms.txt` before the list of the pages.
 
+#### `tests`
+
+Type: `{ include: string[]; config?: string; projects?: string[]; browser?: string }`
+
+The tests panel (see [Tests](#tests)): the globs of the test files, relative to the Vite root, and the Vitest options of the runs: the config (default: the one Vitest finds from the root), the projects to run and the browser of the browser mode, among the instances of the config.
+
 #### `theme`
 
 Type: `string`
@@ -239,3 +245,19 @@ The build exports the docs for the machines and for the clients without JavaScri
 
 The dev server serves the same files, rendering a page when it is asked for.
 
+## Tests
+
+With the `tests` option, the dev server runs the [Vitest](https://vitest.dev) tests of the project for the shell, which shows them in the Tests panel of a story: the test files of the package of the story, the one of the closest `package.json` (the tests of the root for a project of one package). "Run" runs them, and their results come as they run, test by test; "Cancel" stops the run.
+
+Vitest is an optional peer dependency of the workbench: it is created on the first run, with its own server (and, in browser mode, its own browser), and it runs the tests with their own config, not with the one of the workbench. The panel is not in the static build, which has no server to run the tests.
+
+```ts[vite.config.workbench.ts]
+workbench({
+    stories: ['packages/*/src/**/*.stories.ts'],
+    tests: {
+        include: ['packages/*/src/**/*.test.ts'],
+        projects: ['unit'],
+        browser: 'chromium',
+    },
+});
+```

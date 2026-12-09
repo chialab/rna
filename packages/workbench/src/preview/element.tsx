@@ -10,6 +10,7 @@ import {
     normalizeGlobals,
     type ProjectAnnotations,
 } from '@chialab/vite-plugin-csf';
+import { docsAutoplay } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
@@ -25,7 +26,7 @@ const params = new URLSearchParams(location.search);
  * visual regression and by embeds. It renders a story with the adapter of the project annotations, and talks to the
  * shell with `postMessage`.
  *
- * Its properties start from the query string of the page (`id`, `args`, `globals`, `embed`), and a change of the story,
+ * Its properties start from the query string of the page (`id`, `args`, `globals`, `embed`, `viewMode`), and a change of the story,
  * of the args or of the globals renders the story again. The state of the story is in properties too, reflected to
  * attributes for the styles and for the tools that take screenshots: `layout` (the `layout` parameter), `ready` once the
  * story is rendered and `played` once its `play` function ran.
@@ -43,6 +44,11 @@ export class Preview extends Component {
     );
     /** The page is embedded in another site, which can host it from another origin. */
     @property({ type: Boolean }) embed = false;
+    /**
+     * The story is shown in a page of the docs (`viewMode=docs`, the framed canvases): its `play` function runs only if
+     * it declares `parameters.docs.story.autoplay: true`, as in Storybook.
+     */
+    @property({ type: String }) viewMode: 'story' | 'docs' = params.get('viewMode') === 'docs' ? 'docs' : 'story';
     /** The layout of the story on show: `padded`, `centered` or `fullscreen`. */
     @property({ type: String }) layout?: string;
     /** The story is rendered. */
@@ -177,6 +183,8 @@ export class Preview extends Component {
             canvasElement: this.canvas,
             args,
             globals: this.globals,
+            viewMode: this.viewMode,
+            play: this.viewMode !== 'docs' || docsAutoplay(composed.parameters),
             onRendered: ({ source }) => {
                 this.ready = true;
                 this.postToShell({

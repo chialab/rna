@@ -233,9 +233,10 @@ export default function cemPlugin({
     tagNames = defaultTagNames,
 } = {}) {
     /**
-     * @type {Set<SourceFile>}
+     * The files of the build of every environment: the instance of the plugin is shared by the environments.
+     * @type {Map<string, Set<SourceFile>>}
      */
-    const sourceFiles = new Set();
+    const sourceFiles = new Map();
     const filter = createFilter(include, exclude);
     let root = process.cwd();
     let command = 'build';
@@ -424,6 +425,9 @@ export default function cemPlugin({
 
         enforce: 'pre',
 
+        // The environments of a build share the analysis of the sources.
+        sharedDuringBuild: true,
+
         api: { manifest },
 
         configResolved(config) {
@@ -432,7 +436,7 @@ export default function cemPlugin({
         },
 
         buildStart() {
-            sourceFiles.clear();
+            sourceFiles.set(this.environment?.name ?? '', new Set());
         },
 
         resolveId(id) {
@@ -472,7 +476,7 @@ export default function cemPlugin({
                 if (command !== 'build' || fileName === false || sourceGlobs || !filter(id) || id.match(/\.d\.ts$/)) {
                     return null;
                 }
-                sourceFiles.add(await createSourceFile(id, code));
+                sourceFiles.get(this.environment?.name ?? '')?.add(await createSourceFile(id, code));
             },
         },
 
@@ -483,10 +487,19 @@ export default function cemPlugin({
             /** @type {Package} */
             let customElementsManifest;
             if (sourceGlobs) {
+                // The manifest of the sources is the same for every environment: emit it once, with the client.
+                const config = this.environment?.config;
+                if (config?.builder) {
+                    const names = Object.keys(config.environments);
+                    if (this.environment.name !== (names.includes('client') ? 'client' : names[0])) {
+                        return;
+                    }
+                }
                 customElementsManifest = await manifest();
             } else {
-                const sourceFilesArr = Array.from(sourceFiles);
-                sourceFiles.clear();
+                const name = this.environment?.name ?? '';
+                const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
+                sourceFiles.delete(name);
                 const grouped = groupSourceFiles(sourceFilesArr, modulePath);
                 customElementsManifest = await bundle(grouped, {
                     plugins: [...plugins],

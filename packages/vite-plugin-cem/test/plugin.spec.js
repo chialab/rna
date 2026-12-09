@@ -225,6 +225,70 @@ describe('build', () => {
         expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
     });
 
+    test('analyzes the sources again after a change in watch mode, also outside the module graph', async () => {
+        const root = fixture();
+        // The build imports `base` only: `tabs` is not in its module graph.
+        writeFileSync(join(root, 'main.ts'), `import './base/index.ts';\n`);
+        const watcher = /** @type {import('rolldown').RolldownWatcher} */ (
+            await build({
+                root,
+                logLevel: 'silent',
+                plugins: [
+                    cemPlugin({ sources: ['*/index.ts'], modulePath: (sourceFile) => modulePath(sourceFile.fileName) }),
+                ],
+                build: {
+                    outDir: 'dist',
+                    lib: { entry: 'main.ts', formats: ['es'], fileName: 'main' },
+                    rolldownOptions: { external: ['base'] },
+                    watch: {},
+                },
+            })
+        );
+        /** @returns {Promise<void>} */
+        const built = () =>
+            new Promise((resolve, reject) => {
+                /** @param {import('rolldown').RolldownWatcherEvent} event */
+                const listener = (event) => {
+                    if (event.code === 'END' || event.code === 'ERROR') {
+                        watcher.off('event', listener);
+                        if (event.code === 'ERROR') {
+                            reject(event.error);
+                        } else {
+                            resolve();
+                        }
+                    }
+                };
+                watcher.on('event', listener);
+            });
+        /** The tags of the manifest of the last build. */
+        const tags = () =>
+            JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8')).modules.flatMap(
+                (/** @type {import('custom-elements-manifest').Module} */ module) =>
+                    module.declarations?.map((declaration) => ('tagName' in declaration ? declaration.tagName : ''))
+            );
+        try {
+            await built();
+            expect(tags()).toEqual(['x-button', 'x-tab']);
+            const file = join(root, 'tabs/index.ts');
+            writeFileSync(
+                file,
+                `${readFileSync(file, 'utf8')}export class Menu extends HTMLElement {}\ncustomElements.define('x-menu', Menu);\n`
+            );
+            await built();
+            expect(tags().sort()).toEqual(['x-button', 'x-menu', 'x-tab']);
+            // A source of the module graph.
+            const base = join(root, 'base/index.ts');
+            writeFileSync(
+                base,
+                `${readFileSync(base, 'utf8')}customElements.define('x-link', class extends HTMLElement {});\n`
+            );
+            await built();
+            expect(tags().sort()).toEqual(['x-button', 'x-link', 'x-menu', 'x-tab']);
+        } finally {
+            await watcher.close();
+        }
+    });
+
     test('emits no manifest with `fileName: false`', async () => {
         const root = fixture();
         await buildFixture(root, { fileName: false });

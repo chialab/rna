@@ -424,6 +424,27 @@ export default function cemPlugin({
 
         buildStart() {
             sourceFiles.clear();
+            if (sourceGlobs && this.meta.watchMode) {
+                // The sources may not be in the module graph of the build: watch them all for `vite build --watch`.
+                for (const source of sources()) {
+                    this.addWatchFile(source);
+                }
+            }
+        },
+
+        watchChange(id) {
+            // A change of a source in `vite build --watch` (a new or removed one too): the next build analyzes the
+            // sources again.
+            if (!sourceGlobs || !current) {
+                return;
+            }
+            const file = normalizePath(id);
+            const scanned = [...current.scan.modules.values()].some((module) =>
+                module.files.some((item) => item.fileName === file)
+            );
+            if (scanned || sources().includes(file)) {
+                current = undefined;
+            }
         },
 
         resolveId(id) {

@@ -1,0 +1,2 @@
+/* The variables of the theme of Tailwind (colors, fonts…), for the pages that do not use its utilities: the preview. */
+@import 'tailwindcss/theme.css' theme(static);

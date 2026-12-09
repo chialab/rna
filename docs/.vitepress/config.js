@@ -113,6 +113,10 @@ export default defineConfig({
                         text: 'vitest-provider-browserstack',
                         link: '/guide/vitest-provider-browserstack',
                     },
+                    {
+                        text: 'workbench',
+                        link: '/guide/workbench',
+                    },
                 ],
             },
             {

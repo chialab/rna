@@ -1,0 +1,72 @@
+/* The palette of the workbench, below the theme of the project. */
+@import '../tailwind-theme.css' layer(tailwind);
+@import 'virtual:workbench/theme.css';
+@import '../scheme.css';
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+html {
+    height: 100%;
+}
+body {
+    min-height: 100%;
+    margin: 0;
+    /* The same background as the docs pages (darker than the surface of the theme in the dark scheme). */
+    background: var(--color-white);
+    color: var(--color-zinc-900);
+    font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Layouts, from the `layout` story parameter. */
+body[data-layout='padded'] #workbench-root {
+    padding: 1rem;
+}
+body[data-layout='centered'] {
+    display: grid;
+    place-items: center;
+}
+body[data-layout='centered'] #workbench-root {
+    padding: 1rem;
+}
+/* Fullscreen: the story is the page. The root is a column as large as the viewport, and the elements of the story fill
+   it, whatever their own size: the full width, and at least the full height. They are the children of the root, or of
+   the wrapper of the renderer when it has `display: contents`. Content taller than the viewport still scrolls the
+   document (parallax and scroller stories rely on it), hence `min-height` and no `overflow: hidden`. */
+body[data-layout='fullscreen'] {
+    width: 100%;
+    height: 100%;
+}
+body[data-layout='fullscreen'] #workbench-root {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100%;
+    padding: 0;
+}
+body[data-layout='fullscreen'] #workbench-root > *,
+body[data-layout='fullscreen'] #workbench-root > * > * {
+    flex: 1 0 auto;
+    width: 100%;
+    /* Also when the story sets a larger width of its own (an inline style). */
+    max-width: 100%;
+}
+
+#workbench-error {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    overflow: auto;
+    padding: 2rem;
+    background: #fff1f2;
+    color: #881337;
+    font:
+        14px / 1.5 ui-monospace,
+        monospace;
+    white-space: pre-wrap;
+}
+#workbench-error[hidden] {
+    display: none;
+}

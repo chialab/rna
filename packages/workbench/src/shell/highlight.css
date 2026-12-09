@@ -1,0 +1,69 @@
+/* Code theme: light, and dark with the dark scheme. Shared by the docs and the shell. */
+:root {
+    --wb-code-bg: #fafafa;
+    --wb-code-fg: #27272a;
+    --wb-code-border: #e4e4e7;
+    --wb-code-muted: #71717a;
+    --wb-token-comment: #71717a;
+    --wb-token-string: #15803d;
+    --wb-token-keyword: #1d4ed8;
+    --wb-token-function: #b45309;
+    --wb-token-number: #be185d;
+    --wb-token-punctuation: #71717a;
+    --wb-token-property: #7e22ce;
+}
+:root[data-theme='dark'] {
+    --wb-code-bg: #18181b;
+    --wb-code-fg: #e4e4e7;
+    --wb-code-border: #3f3f46;
+    --wb-code-muted: #a1a1aa;
+    --wb-token-comment: #71717a;
+    --wb-token-string: #86efac;
+    --wb-token-keyword: #93c5fd;
+    --wb-token-function: #fcd34d;
+    --wb-token-number: #f9a8d4;
+    --wb-token-punctuation: #a1a1aa;
+    --wb-token-property: #d8b4fe;
+}
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+    color: var(--wb-token-comment);
+}
+.token.string,
+.token.attr-value,
+.token.url,
+.token.regex,
+.token.entity {
+    color: var(--wb-token-string);
+}
+.token.keyword,
+.token.tag,
+.token.selector,
+.token.atrule,
+.token.important {
+    color: var(--wb-token-keyword);
+}
+.token.function,
+.token.class-name,
+.token.builtin {
+    color: var(--wb-token-function);
+}
+.token.number,
+.token.boolean,
+.token.constant,
+.token.hexcode {
+    color: var(--wb-token-number);
+}
+.token.punctuation,
+.token.operator {
+    color: var(--wb-token-punctuation);
+}
+.token.property,
+.token.attr-name,
+.token.variable,
+.token.parameter {
+    color: var(--wb-token-property);
+}

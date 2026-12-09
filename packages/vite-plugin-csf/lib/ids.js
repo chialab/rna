@@ -28,15 +28,19 @@ export function toId(title, name) {
 }
 
 /**
- * `ButtonWithIcon` → `Button With Icon` (same as Storybook's `storyNameFromExport`).
+ * `ButtonWithIcon` → `Button With Icon`, `Story1` → `Story 1`, `with_icon` → `With Icon`: a port of Storybook's
+ * `storyNameFromExport` (`toStartCaseStr`), which the ids of the stories are made from.
  * @param {string} exportName
  * @returns {string}
  */
 export function storyNameFromExport(exportName) {
     return exportName
-        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-        .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-        .replace(/_/g, ' ')
-        .replace(/^./, (c) => c.toUpperCase())
+        .replace(/[_.-]/g, ' ')
+        .replace(/([^\n])([A-Z])([a-z])/g, '$1 $2$3')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/([a-z])([0-9])/gi, '$1 $2')
+        .replace(/([0-9])([a-z])/gi, '$1 $2')
+        .replace(/(\s|^)(\w)/g, (_, space, char) => `${space}${char.toUpperCase()}`)
+        .replace(/ +/g, ' ')
         .trim();
 }

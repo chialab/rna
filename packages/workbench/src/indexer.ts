@@ -71,7 +71,13 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
         let title = parsed.title;
         if (!title && parsed.of) {
             const target = resolveModule(file, parsed.of);
-            title = target ? parseCsf(target, readFileSync(target, 'utf8'))?.title : undefined;
+            try {
+                title = target ? parseCsf(target, readFileSync(target, 'utf8'))?.title : undefined;
+            } catch (error) {
+                // A stories module with a syntax error (while it is edited): the page comes back once it is fixed.
+                console.warn(`[workbench] ${importPath}: ${(error as Error).message}, skipped.`);
+                continue;
+            }
         }
         if (!title) {
             console.warn(`[workbench] ${importPath}: the page has no title (\`<Meta title="…" />\`), skipped.`);

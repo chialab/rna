@@ -92,6 +92,34 @@ describe('composeStory', () => {
         await cleanup();
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
     });
+
+    test('runs the cleanups registered by the decorators when the story unmounts or fails to mount', async () => {
+        const calls = [];
+        const decorator = (storyFn, context) => {
+            context.onCleanup(() => calls.push('cleanup'));
+            return storyFn();
+        };
+        const project = {
+            adapter: {
+                mount: (result) => {
+                    if (result === 'fail') {
+                        throw new Error('mount');
+                    }
+                    return () => calls.push('unmount');
+                },
+            },
+            render: (args) => args.result,
+            decorators: [decorator],
+        };
+        const composed = composeStory('S', {}, { title: 'T' }, project);
+        const cleanup = await composed.run({ canvasElement, args: { result: 'ok' } });
+        expect(calls).toEqual([]);
+        await cleanup();
+        expect(calls).toEqual(['unmount', 'cleanup']);
+
+        await expect(composed.run({ canvasElement, args: { result: 'fail' } })).rejects.toThrow('mount');
+        expect(calls).toEqual(['unmount', 'cleanup', 'cleanup']);
+    });
 });
 
 describe('mergeParameters', () => {

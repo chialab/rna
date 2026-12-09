@@ -124,6 +124,13 @@ export function composeStory(exportName, story, meta, project) {
         parameters,
         story,
         async run({ canvasElement, args: overrides, globals = {}, viewMode = 'story', play = true, onRendered }) {
+            /** @type {(() => void | Promise<void>)[]} */
+            const cleanups = [];
+            const cleanup = async () => {
+                for (const fn of cleanups.splice(0).reverse()) {
+                    await fn();
+                }
+            };
             /** @type {StoryContext<TRendered>} */
             const context = {
                 id,
@@ -137,6 +144,9 @@ export function composeStory(exportName, story, meta, project) {
                 globals,
                 canvasElement,
                 viewMode,
+                onUnmount: (fn) => {
+                    cleanups.push(fn);
+                },
             };
 
             if (!render) {
@@ -157,15 +167,23 @@ export function composeStory(exportName, story, meta, project) {
                 base
             );
 
-            const result = decorated();
             /** @type {string | undefined} */
             let source;
+            /** @type {ReturnType<typeof project.adapter.mount>} */
+            let unmount;
             try {
-                source = project.adapter.toSource?.(result, context) || undefined;
+                const result = decorated();
+                try {
+                    source = project.adapter.toSource?.(result, context) || undefined;
+                } catch (error) {
+                    console.error(error);
+                }
+                unmount = project.adapter.mount(result, canvasElement, context);
             } catch (error) {
-                console.error(error);
+                // What the decorators registered is cleaned up when the story does not get mounted, too.
+                await cleanup();
+                throw error;
             }
-            const unmount = project.adapter.mount(result, canvasElement, context);
             onRendered?.({ source });
             if (play && story.play) {
                 await story.play(context);
@@ -173,6 +191,7 @@ export function composeStory(exportName, story, meta, project) {
 
             return async () => {
                 await unmount?.();
+                await cleanup();
             };
         },
     };
@@ -193,7 +212,8 @@ export function composeStories(module, project) {
         return result;
     }
     for (const [exportName, value] of Object.entries(module)) {
-        if (exportName !== 'default' && !exportName.startsWith('__')) {
+        // The meta is not a story, also when it is a named export too (`export const meta = {}; export default meta;`).
+        if (exportName !== 'default' && !exportName.startsWith('__') && value !== meta) {
             result[exportName] = composeStory(
                 exportName,
                 /** @type {StoryAnnotations<TRendered>} */ (value ?? {}),

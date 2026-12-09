@@ -42,6 +42,87 @@ describe('parseCsf', () => {
         expect(parsed?.stories.map((story) => story.exportName)).toEqual(['Yes']);
     });
 
+    test('reads the stories exported before their declaration', () => {
+        const code = `
+            const meta = { title: 'A/B' };
+            export default meta;
+            export { B as Primary };
+            const B = { tags: ['new'], render: () => null };
+            `;
+        expect(parseCsf('order.stories.ts', code)?.stories).toEqual([
+            { exportName: 'Primary', name: 'Primary', tags: ['new'] },
+        ]);
+        expect(extractSources('order.stories.ts', code)).toEqual({ Primary: '() => null' });
+    });
+
+    test('reads the meta exported as default with a specifier', () => {
+        const parsed = parseCsf(
+            'spec.stories.ts',
+            `
+            const meta = { title: 'A/B' };
+            export { meta as default };
+            export const Story = {};
+            `
+        );
+        expect(parsed?.title).toBe('A/B');
+        expect(parsed?.stories.map((story) => story.exportName)).toEqual(['Story']);
+    });
+
+    test('reads the meta through an identifier with satisfies', () => {
+        const parsed = parseCsf(
+            'satisfies.stories.ts',
+            `
+            const meta = { title: 'A/B', tags: ['stable'] };
+            export default meta satisfies Meta;
+            export const Story = {};
+            `
+        );
+        expect(parsed?.title).toBe('A/B');
+        expect(parsed?.tags).toEqual(['stable']);
+    });
+
+    test('resolves the shorthand and identifier values of constants', () => {
+        const parsed = parseCsf(
+            'shorthand.stories.ts',
+            `
+            const title = 'A/B';
+            const TAGS = ['stable'];
+            const NAME = 'Custom';
+            export default { title, tags: TAGS };
+            export const Story = { name: NAME, tags: [NAME] };
+            `
+        );
+        expect(parsed).toEqual({
+            title: 'A/B',
+            id: undefined,
+            tags: ['stable'],
+            stories: [{ exportName: 'Story', name: 'Custom', tags: ['Custom'] }],
+        });
+    });
+
+    test('does not read the meta exported by name too as a story', () => {
+        const code = `
+            export const meta = { title: 'A/B' };
+            export default meta;
+            export const Story = {};
+            `;
+        expect(parseCsf('meta.stories.ts', code)?.stories.map((story) => story.exportName)).toEqual(['Story']);
+        expect(Object.keys(extractSources('meta.stories.ts', code))).toEqual(['Story']);
+    });
+
+    test('skips the exports of other modules', () => {
+        const parsed = parseCsf(
+            'reexport.stories.ts',
+            `
+            export default { title: 'A/B' };
+            export { Other } from './other.stories';
+            export * from './more.stories';
+            export const Story = {};
+            `
+        );
+        expect(parsed?.stories.map((story) => story.exportName)).toEqual(['Story']);
+    });
+
     test('returns undefined without a default export and throws on syntax errors', () => {
         expect(parseCsf('x.stories.ts', 'export const A = {};')).toBeUndefined();
         expect(() => parseCsf('x.stories.ts', 'export default {')).toThrow();

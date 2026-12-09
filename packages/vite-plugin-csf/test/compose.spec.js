@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStories, composeStory, mergeParameters } from '../lib/compose.js';
+import { composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -128,6 +128,82 @@ describe('composeStory', () => {
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
     });
 
+    test('updates the args in place with the update of the adapter, without play', async () => {
+        const calls = [];
+        const project = {
+            adapter: {
+                mount: (result) => {
+                    calls.push(`mount ${result}`);
+                    return () => calls.push('unmount');
+                },
+                update: (result, _canvas, context) => calls.push(`update ${result} ${context.args.label}`),
+            },
+            render: (args) => args.label,
+        };
+        const composed = composeStory(
+            'S',
+            { args: { label: 'a', size: 1 }, play: () => calls.push('play') },
+            { title: 'T' },
+            project
+        );
+        const rendered = [];
+        const run = await composed.run({ canvasElement, onRendered: ({ args }) => rendered.push(args) });
+        await run.update({ label: 'b' });
+        await run();
+        expect(calls).toEqual(['mount a', 'play', 'update b b', 'unmount']);
+        expect(rendered).toEqual([
+            { label: 'a', size: 1 },
+            { label: 'b', size: 1 },
+        ]);
+    });
+
+    test('without the update of the adapter, the story is mounted again, without play', async () => {
+        const calls = [];
+        let count = 0;
+        const project = {
+            adapter: {
+                mount: (result) => {
+                    const mount = ++count;
+                    calls.push(`mount ${result}`);
+                    return () => calls.push(`unmount ${mount}`);
+                },
+            },
+            render: (args) => args.label,
+        };
+        const composed = composeStory(
+            'S',
+            { args: { label: 'a' }, play: () => calls.push('play') },
+            { title: 'T' },
+            project
+        );
+        const run = await composed.run({ canvasElement });
+        await run.update({ label: 'b' });
+        await run();
+        expect(calls).toEqual(['mount a', 'play', 'unmount 1', 'mount b', 'unmount 2']);
+    });
+
+    test('cleans up what the previous render registered when the args are updated', async () => {
+        const calls = [];
+        const decorator = (storyFn, context) => {
+            context.onUnmount(() => calls.push(`cleanup ${context.args.label}`));
+            return storyFn();
+        };
+        const project = {
+            adapter: {
+                mount: () => () => calls.push('unmount'),
+                update: (result) => calls.push(`update ${result}`),
+            },
+            render: (args) => args.label,
+            decorators: [decorator],
+        };
+        const composed = composeStory('S', { args: { label: 'a' } }, { title: 'T' }, project);
+        const run = await composed.run({ canvasElement });
+        await run.update({ label: 'b' });
+        expect(calls).toEqual(['update b', 'cleanup a']);
+        await run();
+        expect(calls).toEqual(['update b', 'cleanup a', 'unmount', 'cleanup b']);
+    });
+
     test('runs the cleanups registered by the decorators when the story unmounts or fails to mount', async () => {
         const calls = [];
         const decorator = (storyFn, context) => {
@@ -162,6 +238,37 @@ describe('composeStories', () => {
         const meta = { title: 'T' };
         const stories = composeStories({ default: meta, meta, Story: {}, __helper: {} }, create());
         expect(Object.keys(stories)).toEqual(['Story']);
+    });
+
+    test('composes the stories allowed by includeStories and excludeStories', () => {
+        const module = (meta) => ({ default: { title: 'T', ...meta }, Story: {}, helper: {}, itemsData: [] });
+        expect(Object.keys(composeStories(module({}), create()))).toEqual(['Story', 'helper', 'itemsData']);
+        expect(Object.keys(composeStories(module({ excludeStories: ['helper'] }), create()))).toEqual([
+            'Story',
+            'itemsData',
+        ]);
+        expect(Object.keys(composeStories(module({ excludeStories: /Data$/ }), create()))).toEqual(['Story', 'helper']);
+        expect(Object.keys(composeStories(module({ includeStories: /^[A-Z]/ }), create()))).toEqual(['Story']);
+        expect(Object.keys(composeStories(module({ includeStories: ['helper'] }), create()))).toEqual(['helper']);
+    });
+
+    test('sorts the stories by __namedExportsOrder', () => {
+        const stories = composeStories(
+            { default: { title: 'T' }, A: {}, B: {}, C: {}, __namedExportsOrder: ['C', 'A'] },
+            create()
+        );
+        expect(Object.keys(stories)).toEqual(['C', 'A', 'B']);
+    });
+});
+
+describe('isExportStory', () => {
+    test('follows includeStories and excludeStories, never the default and __ exports', () => {
+        expect(isExportStory('Story', {})).toBe(true);
+        expect(isExportStory('default', {})).toBe(false);
+        expect(isExportStory('__namedExportsOrder', {})).toBe(false);
+        expect(isExportStory('Story', { includeStories: ['Story'], excludeStories: ['Story'] })).toBe(false);
+        expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
+        expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
     });
 });
 

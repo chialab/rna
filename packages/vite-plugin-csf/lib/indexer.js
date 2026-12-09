@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { parseSync } from 'rolldown/utils';
 import { globSync } from 'tinyglobby';
+import { isExportStory, sortExports } from './compose.js';
 import { storyNameFromExport, toId } from './ids.js';
 
 /**
- * @import { IndexEntry } from './types.js'
+ * @import { ComponentAnnotations, IndexEntry } from './types.js'
  */
 
 /**
@@ -64,7 +65,7 @@ function resolve(input, declarations) {
 }
 
 /**
- * Statically evaluate string literals, template literals without expressions and arrays of them, also through the
+ * Statically evaluate string literals, regular expressions, template literals without expressions and arrays of them, also through the
  * identifiers of constants.
  * @param {Node} input
  * @param {Map<string, Node>} declarations
@@ -74,7 +75,7 @@ function literal(input, declarations) {
     const node = resolve(input, declarations);
     switch (node?.type) {
         case 'Literal':
-            return node.value;
+            return node.regex ? new RegExp(node.regex.pattern, node.regex.flags) : node.value;
         case 'TemplateLiteral':
             return node.expressions.length
                 ? UNRESOLVED
@@ -232,15 +233,19 @@ function parseCsfCode(fileName, code) {
     if (!defaultNode) {
         return undefined;
     }
-    const meta = /** @type {{ title?: string; id?: string; tags?: string[] }} */ (readProps(defaultNode, declarations));
+    const meta =
+        /** @type {Pick<ComponentAnnotations, 'title' | 'id' | 'tags' | 'includeStories' | 'excludeStories'>} */ (
+            readProps(defaultNode, declarations)
+        );
+    const order = literal(exportsMap.get('__namedExportsOrder'), declarations);
 
     /** @type {ParsedCsf['stories']} */
     const stories = [];
-    for (const [exportName, init] of exportsMap) {
-        if (exportName === 'default' || exportName.startsWith('__')) {
+    for (const exportName of sortExports([...exportsMap.keys()], order)) {
+        if (!isExportStory(exportName, meta)) {
             continue;
         }
-        const props = readProps(init, declarations);
+        const props = readProps(exportsMap.get(exportName), declarations);
         stories.push({
             exportName,
             name: typeof props.name === 'string' ? props.name : storyNameFromExport(exportName),

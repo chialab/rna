@@ -121,6 +121,8 @@ export interface PreviewOptions {
     globalParams: Record<string, string>;
     /** The preview is embedded in a page (`embed`): it tells the host how tall the story is. */
     embed?: boolean;
+    /** The view mode of the story: `docs` for the framed canvases of the docs pages, which do not run `play`. */
+    viewMode?: 'story' | 'docs';
 }
 
 /**
@@ -130,7 +132,7 @@ export interface PreviewOptions {
 export function previewUrl(
     base: string,
     entry: Pick<IndexEntry, 'id' | 'type'>,
-    { args = {}, globals, globalTypes, globalParams, embed = false }: PreviewOptions
+    { args = {}, globals, globalTypes, globalParams, embed = false, viewMode }: PreviewOptions
 ): string {
     // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.
     const params = Object.fromEntries(Object.entries(globalParams).map(([id, param]) => [param, globals[id]]));
@@ -140,6 +142,7 @@ export function previewUrl(
             ? withQuery(`${base}${WORKBENCH_PATH}docs/docs.html`, { id: entry.id, globals: changed, ...params })
             : withQuery(`${base}${WORKBENCH_PATH}preview/preview.html`, {
                   id: entry.id,
+                  viewMode: viewMode === 'docs' ? viewMode : undefined,
                   args,
                   globals: changed,
                   ...params,

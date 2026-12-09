@@ -20,7 +20,7 @@ import {
     type ReferenceItem,
     type ReferenceSection,
 } from '@chialab/vite-plugin-csf/reference';
-import { docsHeight, docsInline } from '../core/docs-story.ts';
+import { docsAutoplay, docsHeight, docsInline } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { idUrl, previewUrl } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
@@ -60,6 +60,8 @@ interface DocsStory {
     height?: string;
     /** `false` for the stories that declare `parameters.docs.story.inline: false`: they are framed. */
     inline: boolean;
+    /** `true` for the stories that declare `parameters.docs.story.autoplay: true`: their `play` function runs. */
+    autoplay: boolean;
 }
 
 const project = withElementArgTypes(baseProject);
@@ -83,6 +85,7 @@ export async function loadStories(paths: string[]): Promise<void> {
                         composed,
                         height: docsHeight(composed.parameters),
                         inline: docsInline(composed.parameters),
+                        autoplay: docsAutoplay(composed.parameters),
                     });
                 }
             }
@@ -180,6 +183,7 @@ export class CanvasElement extends Component {
                             globalTypes,
                             globalParams,
                             embed: true,
+                            viewMode: 'docs',
                         }
                     )}
                     loading="lazy"
@@ -216,7 +220,13 @@ export class CanvasElement extends Component {
     }
 
     private async mount(story: DocsStory): Promise<void> {
-        this.cleanup = await story.composed.run({ canvasElement: this.canvas, globals: this.globals });
+        // The `play` functions do not run in the docs, as in Storybook, unless the story asks for it.
+        this.cleanup = await story.composed.run({
+            canvasElement: this.canvas,
+            globals: this.globals,
+            viewMode: 'docs',
+            play: story.autoplay,
+        });
     }
 
     /** The preview of a framed story tells how tall the story is (`embed`): the frame follows it. */

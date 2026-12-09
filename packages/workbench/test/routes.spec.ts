@@ -159,6 +159,9 @@ describe('previewUrl', () => {
         expect(previewUrl('/_/', story, { globals, globalTypes, globalParams: {}, embed: true })).toBe(
             `/_/workbench/preview/preview.html?id=a--b&globals=${encodeURIComponent('{"theme":"dark"}')}&embed`
         );
+        expect(previewUrl('/', story, { globals, globalTypes, globalParams: {}, embed: true, viewMode: 'docs' })).toBe(
+            `/workbench/preview/preview.html?id=a--b&viewMode=docs&globals=${encodeURIComponent('{"theme":"dark"}')}&embed`
+        );
     });
 
     test('the docs page, without args', () => {

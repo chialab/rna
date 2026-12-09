@@ -70,6 +70,10 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
     });
 
+    it('writes a source with a code fence in a longer fence', () => {
+        expect(markdown).toContain('````tsx [Markdown]\n```js\nconsole.log(1);\n```\n````');
+    });
+
     it('writes a code group as a heading for every tab', () => {
         expect(markdown).toContain('#### npm\n\n```sh\nnpm install button\n```');
     });
@@ -103,6 +107,8 @@ describe('API of the elements', () => {
         expect(markdown).toContain('### Element: `<fixture-button>`');
         expect(markdown).toContain('A button of the fixture.');
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
+        // The default value has backticks: the inline code has more.
+        expect(markdown).toContain('- **icon** (default: `` `<svg></svg>` ``) — The template of the icon.');
     });
 
     it('is not written without the analysis', async () => {

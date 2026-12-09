@@ -3,6 +3,7 @@ import { keys, load } from 'virtual:custom-elements';
 import { storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
 import { createElement, renderToString } from './render.js';
+import { codeBlock, inlineCode } from './utils.js';
 
 /**
  * @import { StoryContext } from '@chialab/vite-plugin-csf'
@@ -146,9 +147,7 @@ export const Canvas = (props) => {
         return null;
     }
     const { name, source } = storyOf(props.of);
-    return `
-\`\`\`tsx${name ? ` [${name}]` : ''}\n${source}\n\`\`\`
-`;
+    return `\n${codeBlock(source, `tsx${name ? ` [${name}]` : ''}`)}\n`;
 };
 
 const METHODS = new Set(['methods', 'static-methods']);
@@ -164,12 +163,12 @@ function bullet(section, item) {
         item.deprecated === true ? 'deprecated' : item.deprecated ? `deprecated: ${item.deprecated}` : '';
     const description = item.description ? ` — ${item.description}` : '';
     if (METHODS.has(section.id)) {
-        return `- **${item.name}\`${item.type}\`**${deprecated ? ` (${deprecated})` : ''}${description}`;
+        return `- **${item.name}${item.type ? inlineCode(item.type) : ''}**${deprecated ? ` (${deprecated})` : ''}${description}`;
     }
-    const meta = [item.default !== undefined ? `default: \`${item.default}\`` : '', deprecated]
+    const meta = [item.default !== undefined ? `default: ${inlineCode(item.default)}` : '', deprecated]
         .filter(Boolean)
         .join(', ');
-    return `- **${item.name}**${item.type ? ` \`${item.type}\`` : ''}${meta ? ` (${meta})` : ''}${description}`;
+    return `- **${item.name}**${item.type ? ` ${inlineCode(item.type)}` : ''}${meta ? ` (${meta})` : ''}${description}`;
 }
 
 /**
@@ -200,7 +199,7 @@ export const ArgTypes = ({ of }) => {
  */
 export const CodeGroup = ({ items }) => {
     const list = /** @type {{ label: string; lang: string; code: string }[]} */ (JSON.parse(items));
-    return `\n${list.map(({ label, lang, code }) => `#### ${label}\n\n\`\`\`${lang}\n${code}\n\`\`\``).join('\n\n')}\n`;
+    return `\n${list.map(({ label, lang, code }) => `#### ${label}\n\n${codeBlock(code, lang)}`).join('\n\n')}\n`;
 };
 
 /**

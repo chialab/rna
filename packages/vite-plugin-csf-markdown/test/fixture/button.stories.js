@@ -12,3 +12,6 @@ export const Secondary = { name: 'Second button', render: () => '<button>Cancel<
 
 /** No render: the one of the meta, with the args of the meta. */
 export const Danger = {};
+
+/** A source with a code fence. */
+export const Markdown = { render: () => '```js\nconsole.log(1);\n```' };

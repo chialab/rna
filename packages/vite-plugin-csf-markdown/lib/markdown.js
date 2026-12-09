@@ -1,4 +1,3 @@
-import './custom-elements.js';
 import { isValidElement } from 'react';
 
 /**

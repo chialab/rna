@@ -48,10 +48,11 @@ import { createFilter } from 'vite';
 
 /**
  * @typedef {Object} PluginOptions
- * @property {string} [framework='@storybook/react'] - The Storybook framework to use
+ * @property {string} [project] - The module of the project annotations of `@chialab/vite-plugin-csf` (its default export): the stories are composed with them and rendered by their adapter, without Storybook. `framework` is ignored.
+ * @property {string} [framework='@storybook/react'] - The Storybook framework to use, without `project`
  * @property {FilterPattern} [include=['**\/*.stories.{js,jsx,ts,tsx}']] - Files to include
  * @property {FilterPattern} [exclude] - Files to exclude
- * @property {string} [previewFile] - Preview file path
+ * @property {string} [previewFile] - Preview file path: with `project`, more project annotations (its default export or its named exports), whose decorators come after the ones of the project
  * @property {number} [networkIdleTimeout=10000] - Network idle timeout in milliseconds
  * @property {string | number} [padding='10px'] - Default padding for canvas element
  */
@@ -62,6 +63,7 @@ import { createFilter } from 'vite';
  * @returns {Plugin} Vite plugin
  */
 export default function csfVisualRegressionPlugin({
+    project,
     framework = '@storybook/react',
     include = ['**/*.stories.{js,jsx,ts,tsx}'],
     exclude,
@@ -80,16 +82,15 @@ export default function csfVisualRegressionPlugin({
             config.optimizeDeps.include ??= [];
             config.optimizeDeps.include.push(
                 '@chialab/vitest-csf-visual-regression/client',
-                'react/jsx-dev-runtime',
-                framework
+                ...(project ? ['@chialab/vite-plugin-csf'] : ['react/jsx-dev-runtime', framework])
             );
-            if (previewFile) {
+            if (project || previewFile) {
                 config.optimizeDeps.entries ??= [];
                 config.optimizeDeps.entries = [
                     ...(Array.isArray(config.optimizeDeps.entries)
                         ? config.optimizeDeps.entries
                         : [config.optimizeDeps.entries]),
-                    previewFile,
+                    ...[project, previewFile].filter((file) => file !== undefined),
                 ];
             }
 
@@ -161,27 +162,78 @@ export default function csfVisualRegressionPlugin({
                 return null;
             }
 
-            const fileName = id.split('/').pop();
+            const fileName = /** @type {string} */ (id.split('/').pop());
             const magic = new MagicString(code);
-            magic.append(`
-if (import.meta.vitest && import.meta.url?.includes('browserv')) {
-    const { afterEach, beforeEach, beforeAll, describe, expect, test } = import.meta.vitest;
-    const { vi } = await import('@chialab/vitest-csf-visual-regression/client');
-    const { renderStory, setProjectAnnotations } = await import('${framework}');
-    const { commands, page, userEvent } = await import('vitest/browser');
-    const stories = await import('./${fileName}');
-    ${previewFile ? `const previewAnnotations = await import('${previewFile}');` : ''}
+            magic.append(testCode({ fileName, project, framework, previewFile, networkIdleTimeout, padding }));
+
+            return {
+                code: magic.toString(),
+                map: magic.generateMap({ hires: true }),
+            };
+        },
+    };
+}
+
+/**
+ * The imports of the test code that prepare the rendering of the stories, and the `renderStory(exportName, story,
+ * canvasElement)` function that renders one of them.
+ * @param {{ project?: string, framework: string, previewFile?: string }} options
+ * @returns {string}
+ */
+function renderCode({ project, framework, previewFile }) {
+    const preview = previewFile ? `const previewAnnotations = await import(${JSON.stringify(previewFile)});` : '';
+    if (project) {
+        // The stories of @chialab/vite-plugin-csf: composed with their meta and the project annotations, rendered by
+        // the adapter of the project.
+        return `
+    const { composeStory } = await import('@chialab/vite-plugin-csf');
+    const { default: projectAnnotations } = await import(${JSON.stringify(project)});
+    ${preview}
+    const { default: previewDefault, ...previewExports } = ${previewFile ? 'previewAnnotations' : '{}'};
+    const preview = previewDefault ?? previewExports;
+    const annotations = {
+        ...projectAnnotations,
+        ...preview,
+        decorators: [...(projectAnnotations.decorators ?? []), ...(preview.decorators ?? [])],
+    };
+    const isStory = (exportName, story) => exportName !== 'default' && !exportName.startsWith('__') && !!story && typeof story === 'object';
+    const renderStory = (exportName, story, canvasElement) =>
+        composeStory(exportName, story, stories.default ?? {}, annotations).run({ canvasElement });
+    const setup = async () => {};`;
+    }
+    return `
+    const framework = await import(${JSON.stringify(framework)});
+    ${preview}
 
     // Restore original expect in globalThis after storybook patches it.
     Object.defineProperty(globalThis, Symbol.for('expect-global'), {
         value: expect,
     });
 
+    const isStory = (exportName, story) => exportName !== 'default' && !!story && typeof story === 'object' && typeof story.render === 'function';
+    const renderStory = (exportName, story, canvasElement) => framework.renderStory(story, canvasElement);
+    const setup = () => framework.setProjectAnnotations(${previewFile ? '[previewAnnotations]' : '[]'}).beforeAll();`;
+}
+
+/**
+ * The test code appended to a stories module: a test for every story, which renders it and matches its screenshot.
+ * @param {{ fileName: string, project?: string, framework: string, previewFile?: string, networkIdleTimeout: number, padding: string | number }} options
+ * @returns {string}
+ */
+function testCode({ fileName, project, framework, previewFile, networkIdleTimeout, padding }) {
+    return `
+if (import.meta.vitest && import.meta.url?.includes('browserv')) {
+    const { afterEach, beforeEach, beforeAll, describe, expect, test } = import.meta.vitest;
+    const { vi } = await import('@chialab/vitest-csf-visual-regression/client');
+    const { commands, page, userEvent } = await import('vitest/browser');
+    const stories = await import(${JSON.stringify(`./${fileName}`)});
+    ${renderCode({ project, framework, previewFile })}
+
     beforeAll(async () => {
-        await setProjectAnnotations(previewAnnotations ? [previewAnnotations] : []).beforeAll();
+        await setup();
     });
 
-    describe(stories.default?.component ?? '${fileName}', () => {
+    describe(stories.default?.component ?? ${JSON.stringify(fileName)}, () => {
         let canvasElement;
         beforeEach(() => {
             canvasElement = document.createElement('div');
@@ -202,7 +254,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
 
         for (const storyName in stories) {
             const story = stories[storyName];
-            if (storyName === 'default' || !story || typeof story !== 'object' || typeof story.render !== 'function') {
+            if (!isStory(storyName, story)) {
                 continue;
             }
 
@@ -232,7 +284,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                 }
 
                 await story.visualRegression?.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
-                await renderStory(story, canvasElement);
+                await renderStory(storyName, story, canvasElement);
                 await commands._csfVisualRegressionWaitLoad({ timeout: ${networkIdleTimeout} });
                 await story.visualRegression?.afterRender?.({ canvasElement, page, commands, userEvent, vi });
                 await commands._csfVisualRegressionSetSize();
@@ -241,12 +293,5 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
         }
     });
 }
-`);
-
-            return {
-                code: magic.toString(),
-                map: magic.generateMap({ hires: true }),
-            };
-        },
-    };
+`;
 }

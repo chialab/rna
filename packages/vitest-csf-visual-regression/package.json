@@ -2,7 +2,7 @@
   "name": "@chialab/vitest-csf-visual-regression",
   "type": "module",
   "version": "4.0.3",
-  "description": "A Vitest plugin to perform visual regression testing on Storybook stories.",
+  "description": "A Vitest plugin to perform visual regression testing on CSF stories, of Storybook or of @chialab/vite-plugin-csf.",
   "main": "lib/index.js",
   "typings": "types/index.d.ts",
   "exports": {
@@ -13,6 +13,9 @@
     "./client": {
       "types": "./types/client.d.ts",
       "default": "./lib/client.js"
+    },
+    "./csf": {
+      "types": "./types/csf.d.ts"
     },
     "./storybook": {
       "types": "./types/storybook.d.ts",
@@ -30,6 +33,7 @@
     "vitest",
     "visual regression",
     "storybook",
+    "vite-plugin-csf",
     "csf",
     "component story format"
   ],
@@ -44,10 +48,17 @@
     "magic-string": "^1.0.0"
   },
   "peerDependencies": {
+    "@chialab/vite-plugin-csf": "^0.1.0",
     "vite": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0",
     "vitest": "^4.0.0 || ^5.0.0"
   },
+  "peerDependenciesMeta": {
+    "@chialab/vite-plugin-csf": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@chialab/vite-plugin-csf": "^0.0.0",
     "@vitest/browser-playwright": "^4.1.11",
     "playwright": "^1.62.1",
     "storybook": "^10.5.10",

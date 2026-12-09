@@ -7,5 +7,5 @@
     "rootDir": "./lib"
   },
   "include": ["lib/**/*"],
-  "references": []
+  "references": [{ "path": "../vite-plugin-csf" }]
 }

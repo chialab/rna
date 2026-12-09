@@ -138,7 +138,7 @@ describe('dev', () => {
             modulePath: (sourceFile) => modulePath(sourceFile.fileName),
         });
         hook(plugin, 'configResolved')({ root, command: 'serve' });
-        const watcher = new EventEmitter();
+        const watcher = Object.assign(new EventEmitter(), { add: () => {} });
         /** @type {unknown[]} */
         const invalidated = [];
         const mod = {};
@@ -163,6 +163,45 @@ describe('dev', () => {
         watcher.emit('change', file);
         expect(invalidated).toEqual([mod]);
         expect(await load()).toContain('export const keys = ["x-button","x-link","x-tab"];');
+    });
+    test('watches the sources outside the root, and matches the new and removed ones with the globs', async () => {
+        const root = fixture();
+        const app = join(root, 'app');
+        mkdirSync(app);
+        const plugin = cemPlugin({
+            sources: ['../*/index.ts', '!../tabs/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+        });
+        hook(plugin, 'configResolved')({ root: app, command: 'serve' });
+        /** @type {string[]} */
+        const added = [];
+        const watcher = Object.assign(new EventEmitter(), {
+            add: (/** @type {string} */ path) => added.push(path),
+        });
+        let invalidated = 0;
+        hook(
+            plugin,
+            'configureServer'
+        )({
+            watcher,
+            moduleGraph: {
+                idToModuleMap: new Map([[`\0${ELEMENTS_ID}`, {}]]),
+                invalidateModule: () => invalidated++,
+            },
+        });
+        expect(added).toEqual([normalizePath(root)]);
+        const load = async () => /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
+        expect(await load()).toContain('export const keys = ["x-button"];');
+
+        watcher.emit('change', join(root, 'main.ts'));
+        watcher.emit('change', join(root, 'tabs/index.ts'));
+        expect(invalidated).toBe(0);
+
+        mkdirSync(join(root, 'menu'));
+        writeFileSync(join(root, 'menu/index.ts'), `customElements.define('x-menu', class extends HTMLElement {});\n`);
+        watcher.emit('add', join(root, 'menu/index.ts'));
+        expect(invalidated).toBe(1);
+        expect(await load()).toContain('export const keys = ["x-button","x-menu"];');
     });
 });
 

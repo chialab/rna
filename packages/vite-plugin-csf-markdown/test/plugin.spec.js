@@ -105,6 +105,32 @@ describe('API of the elements', () => {
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
     });
 
+    it('is loaded only for the elements of the page', async () => {
+        /** The elements of the project: their API is loaded (analyzed) only when asked. */
+        /** @type {import('vite').Plugin} */
+        const elements = {
+            name: 'elements',
+            resolveId: (id) => (id === 'virtual:custom-elements' ? '\0elements' : null),
+            load: (id) =>
+                id === '\0elements'
+                    ? `export const keys = ['fixture-button', 'other-element'];
+export const load = async (tag) => {
+    (globalThis.__csfMarkdownLoaded ??= []).push(tag);
+};`
+                    : null,
+        };
+        try {
+            globalThis.__csfMarkdownLoaded = [];
+            await build({ plugins: [elements] });
+            expect(globalThis.__csfMarkdownLoaded).toEqual(['fixture-button']);
+            globalThis.__csfMarkdownLoaded = [];
+            await build({ plugins: [elements] }, [], 'stub');
+            expect(globalThis.__csfMarkdownLoaded).toEqual([]);
+        } finally {
+            Reflect.deleteProperty(globalThis, '__csfMarkdownLoaded');
+        }
+    });
+
     it('is not written without the analysis', async () => {
         expect(await build()).not.toContain('Element:');
     });

@@ -17,7 +17,7 @@ const render = (parameters, canvasElement = {}) =>
     withFetchMock(() => 'story', {
         parameters,
         canvasElement,
-        onCleanup: (cleanup) => {
+        onUnmount: (cleanup) => {
             cleanups.push(cleanup);
         },
     });

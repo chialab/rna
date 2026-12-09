@@ -96,7 +96,7 @@ describe('composeStory', () => {
     test('runs the cleanups registered by the decorators when the story unmounts or fails to mount', async () => {
         const calls = [];
         const decorator = (storyFn, context) => {
-            context.onCleanup(() => calls.push('cleanup'));
+            context.onUnmount(() => calls.push('cleanup'));
             return storyFn();
         };
         const project = {

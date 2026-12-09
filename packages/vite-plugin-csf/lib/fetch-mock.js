@@ -109,7 +109,7 @@ export const withFetchMock = (storyFn, context) => {
             originalFetch = globalThis.fetch;
             globalThis.fetch = mockedFetch;
         }
-        context.onCleanup?.(() => release(key, routes));
+        context.onUnmount?.(() => release(key, routes));
     } else {
         release(key);
     }

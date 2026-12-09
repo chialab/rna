@@ -125,7 +125,7 @@ export function composeStory(exportName, story, meta, project) {
                 globals,
                 canvasElement,
                 viewMode,
-                onCleanup: (fn) => {
+                onUnmount: (fn) => {
                     cleanups.push(fn);
                 },
             };

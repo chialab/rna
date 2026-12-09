@@ -26,11 +26,7 @@ export interface StoryContext<TRendered = unknown> {
     globals: Globals;
     canvasElement?: HTMLElement;
     viewMode: 'story' | 'docs';
-    /**
-     * Register a function to call when the story is unmounted: a decorator that changes something global (`fetch`,
-     * timers…) puts it back there.
-     */
-    onCleanup?: (cleanup: () => void | Promise<void>) => void;
+    onUnmount?: (callback: () => void | Promise<void>) => void;
     /** Brand to keep `TRendered` in the type. */
     readonly __rendered?: TRendered;
 }

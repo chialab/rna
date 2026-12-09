@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, normalizePath } from 'vite';
+import { build, createBuilder, normalizePath } from 'vite';
 import { describe, expect, test } from 'vitest';
 import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
 
@@ -120,6 +120,11 @@ describe('elements modules', () => {
 
     test('an unknown element has no module data', async () => {
         expect(await exported(`${ELEMENTS_ID}/x-other`)).toBeUndefined();
+    });
+
+    test('a malformed element id is an unknown element, not an error', async () => {
+        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/%E0`)).toBe(`\0${ELEMENTS_ID}/%E0`);
+        expect(await exported(`${ELEMENTS_ID}/%`)).toBeUndefined();
     });
 
     test('the api gives the manifest of all the sources, with the inherited members', async () => {
@@ -287,6 +292,45 @@ describe('build', () => {
         } finally {
             await watcher.close();
         }
+    });
+
+    test('analyzes the sources once for all the environments, and emits their manifest with the client', async () => {
+        const root = fixture();
+        // A config file: every environment resolves it again, with new instances of the plugins.
+        writeFileSync(
+            join(root, 'vite.config.js'),
+            `import { appendFileSync } from 'node:fs';
+import cemPlugin from ${JSON.stringify(new URL('../lib/index.js', import.meta.url).href)};
+
+const build = { emitAssets: true, rolldownOptions: { input: 'main.ts', external: ['base'] } };
+
+export default {
+    plugins: [
+        cemPlugin({
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => sourceFile.fileName.match(/\\/(base|tabs)\\//)?.[1],
+            filter: (fileName) => {
+                appendFileSync(${JSON.stringify(join(root, 'analyzed.txt'))}, \`\${fileName}\\n\`);
+                return true;
+            },
+        }),
+    ],
+    build,
+    environments: { ssr: { build: { ...build, outDir: 'dist/server' } } },
+    builder: {
+        async buildApp(builder) {
+            await Promise.all(Object.values(builder.environments).map((env) => builder.build(env)));
+        },
+    },
+};
+`
+        );
+        const builder = await createBuilder({ root, logLevel: 'silent' });
+        await builder.buildApp();
+        expect(readFileSync(join(root, 'analyzed.txt'), 'utf8').trim().split('\n')).toHaveLength(2);
+        const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+        expect(existsSync(join(root, 'dist/server/custom-elements.json'))).toBe(false);
     });
 
     test('emits no manifest with `fileName: false`', async () => {

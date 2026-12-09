@@ -26,7 +26,7 @@ export interface PagesOptions {
 
 /** The shell with the title of an entry, as the shell sets it once loaded. */
 export const shellPage = (html: string, title: string): string =>
-    html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
+    html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
 
 /** The URL of a file of the package for Vite, wherever the package is installed: `/@fs/` and its absolute path. */
 const fsUrl = (file: string) => `/@fs/${normalizePath(file).replace(/^\//, '')}`;

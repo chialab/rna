@@ -285,6 +285,18 @@ describe('dev', () => {
         );
         expect((await fetch(`${origin}/docs/docs/unknown--docs.md`)).status).toBe(404);
     });
+
+    it('lets Vite answer the malformed URLs', async () => {
+        for (const path of ['/docs/foo%', '/docs/docs/%E0.md', '//[']) {
+            for (const accept of ['text/html', '*/*']) {
+                const response = await fetch(`${origin}${path}`, {
+                    headers: { accept },
+                    signal: AbortSignal.timeout(5000),
+                });
+                expect(response.status).toBeLessThan(500);
+            }
+        }
+    });
 });
 
 describe('DNA', () => {

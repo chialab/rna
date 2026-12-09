@@ -82,3 +82,11 @@ wb-preview[layout='fullscreen'] > .wb-preview-canvas > * > * {
         monospace;
     white-space: pre-wrap;
 }
+
+/* Embedded: the host sizes its frame to the story (`workbench:resize`), so the page does not scroll. Things that
+   components leave below their box (a visually hidden table…) would add a scrollbar. A fullscreen story fills the
+   frame, and may scroll. */
+:root:has(> body > wb-preview[embed]:not([layout='fullscreen'])),
+body:has(> wb-preview[embed]:not([layout='fullscreen'])) {
+    overflow: hidden;
+}

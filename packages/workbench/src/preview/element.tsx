@@ -14,7 +14,7 @@ import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from '../shell/brand.ts';
-import { isMessage, type PreviewToShell, toCloneable } from '../shell/protocol.ts';
+import { isMessage, type PreviewToShell, type ResizeMessage, toCloneable } from '../shell/protocol.ts';
 import { applyGlobals } from './globals.ts';
 
 /** The query string of the page: the initial values of the properties of the preview. */
@@ -77,10 +77,12 @@ export class Preview extends Component {
         if (this.embed && window.parent !== window) {
             // Embedded in a page of another origin: tell the host how tall the story is.
             this.resizeObserver = new ResizeObserver(() => {
-                window.parent.postMessage(
-                    { type: 'workbench:resize', height: this.getBoundingClientRect().height },
-                    '*'
-                );
+                const message: ResizeMessage = {
+                    type: 'workbench:resize',
+                    height: this.getBoundingClientRect().height,
+                    layout: this.layout,
+                };
+                window.parent.postMessage(message, '*');
             });
             this.resizeObserver.observe(this);
         }

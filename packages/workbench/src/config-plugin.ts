@@ -5,11 +5,11 @@ import { type ResolvedConfig, resolveConfig, type WorkbenchConfig } from './opti
 import { escapeHtml, literal } from './utils.ts';
 
 export interface ConfigPluginOptions {
-    /** The configuration of the shell and the preview. */
+    /** The configuration of the shell, of the preview and of the docs. */
     config?: WorkbenchConfig;
     /**
-     * Stylesheet of the pages that render the stories (the preview), relative to the Vite root: the design tokens of
-     * the project.
+     * Stylesheet of the pages that render the stories (the preview, the docs), relative to the Vite root: the design
+     * tokens of the project.
      */
     theme?: string;
     /** Markup added to the `<head>` of the shell (favicon, manifest, …). */
@@ -35,7 +35,7 @@ export function configModule(config: ResolvedConfig): string {
 /**
  * The project side of the workbench, as modules of the pages:
  * - `virtual:workbench/config`: the configuration, with its defaults, as named exports;
- * - `virtual:workbench/theme.css`: the stylesheet of the project, imported by the preview.
+ * - `virtual:workbench/theme.css`: the stylesheet of the project, imported by the preview and by the docs.
  */
 export default function configPlugin(options: ConfigPluginOptions): Plugin {
     const config = resolveConfig(options.config);

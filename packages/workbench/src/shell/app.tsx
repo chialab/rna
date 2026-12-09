@@ -1,5 +1,5 @@
-import { entries, sources } from 'virtual:csf/index';
 import { globalParams, globalTypes, layout, title, visions } from 'virtual:workbench/config';
+import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
@@ -28,7 +28,7 @@ import './splitter.ts';
 import { readStored, writeStored } from './storage.ts';
 import { home, sidebarEntries, type TocComponent } from './toc.ts';
 
-/** The pages the shell frames (the preview of a story), from the base URL. */
+/** The pages the shell frames (the preview of a story, a docs page), from the base URL. */
 const APP_URL = `${BASE_URL}${WORKBENCH_PATH}`;
 
 /** The search field, the links and the component headers of the sidebar, that the arrow keys move through. */
@@ -212,10 +212,15 @@ export class App extends RoutedApp {
         }
     }
 
+    /** The page the frame shows for an entry: the preview of a story, or the docs page. */
     private previewUrl(entry: IndexEntry, args: Args) {
         const globals = changedGlobals(globalTypes, this.globals);
         // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.
         const params = Object.fromEntries(Object.entries(globalParams).map(([id, param]) => [param, this.globals[id]]));
+        if (entry.type === 'docs') {
+            // The hash of the page, opened with this URL, is a heading of the docs.
+            return `${withQuery(`${APP_URL}docs/docs.html`, { id: entry.id, globals, ...params })}${location.hash}`;
+        }
         return withQuery(`${APP_URL}preview/preview.html`, { id: entry.id, args, globals, ...params });
     }
 

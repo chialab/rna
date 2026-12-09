@@ -1,11 +1,18 @@
-/** Project annotations of the fixture: the stories render the element of their component, with their args. */
+/**
+ * Project annotations of the fixture: a story renders the element of its component with its args. The result is a
+ * description of the element, so that the markdown of the docs writes its source in Node, where there is no DOM.
+ */
 export default {
     adapter: {
-        render: (args, { component }) => Object.assign(document.createElement(component), args),
-        mount: (element, canvasElement) => {
+        render: (args, { component }) => ({ component, args }),
+        mount: ({ component, args }, canvasElement) => {
+            const element = Object.assign(document.createElement(component), args);
             canvasElement.append(element);
             return () => element.remove();
         },
-        toSource: (element) => element.outerHTML,
+        toSource: ({ component, args }) =>
+            `<${component}${Object.entries(args)
+                .map(([name, value]) => ` ${name}="${value}"`)
+                .join('')}></${component}>`,
     },
 };

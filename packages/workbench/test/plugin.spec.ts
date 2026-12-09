@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, createServer, normalizePath, type Plugin } from 'vite';
+import { build, createBuilder, createServer, normalizePath, type Plugin } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // The compiled package (`pnpm build`): the pages of the workbench are its files.
 import workbench, { APP_DIR, hasProjectDna, type WorkbenchOptions } from '../dist/plugin.js';
@@ -12,15 +12,26 @@ const root = fileURLToPath(new URL('./fixture', import.meta.url));
 /** The URL of the files of the package in dev, with the base URL of the tests. */
 const files = `/docs/@fs/${normalizePath(APP_DIR).replace(/^\//, '')}`;
 
-const plugins = (options: Partial<WorkbenchOptions> = {}): Plugin[] =>
-    workbench({
+/** The blocks of the pages: the compiled ones of the package (a project resolves them from its dependencies). */
+const blocks: Plugin = {
+    name: 'blocks',
+    resolveId: (id) =>
+        id === '@chialab/workbench/blocks' ? fileURLToPath(new URL('../dist/docs/blocks.js', import.meta.url)) : null,
+};
+
+const plugins = (options: Partial<WorkbenchOptions> = {}): Plugin[] => [
+    blocks,
+    ...workbench({
         stories: ['*.stories.js'],
         project: './project.js',
+        docs: ['*.mdx'],
         cem: { sources: ['button-element.js'] },
         config: { title: 'Fixture <3' },
         theme: './theme.css',
+        export: { site: 'https://example.com', summary: 'The fixture.' },
         ...options,
-    });
+    }),
+];
 
 describe('build', () => {
     let tmp = '';
@@ -28,7 +39,8 @@ describe('build', () => {
 
     beforeAll(async () => {
         tmp = await mkdtemp(join(tmpdir(), 'workbench-'));
-        await build({
+        // All the environments, as `vite build` does: the markdown of the docs too.
+        const builder = await createBuilder({
             root,
             base: '/docs/',
             configFile: false,
@@ -37,6 +49,7 @@ describe('build', () => {
             build: { outDir: join(tmp, 'out') },
             plugins: plugins(),
         });
+        await builder.buildApp();
     });
 
     afterAll(async () => {
@@ -73,10 +86,66 @@ describe('build', () => {
         expect(await read(css ?? '')).toContain('--fixture-theme:1');
     });
 
-    it('sends the Storybook preview URL to the preview', async () => {
+    it('sends the Storybook preview URL to the preview or to the docs page', async () => {
         expect(await read('iframe.html')).toContain(
-            `location.replace("./workbench/preview/preview.html" + location.search)`
+            `location.replace((new URLSearchParams(location.search).get('viewMode') === 'docs' ? "./workbench/docs/docs.html" : "./workbench/preview/preview.html") + location.search)`
         );
+    });
+
+    it('emits the shell at the route of every docs page, with the title of the page', async () => {
+        expect(await read('fixture/button/index.html')).toContain(
+            '<title>Button Docs | Fixture | Fixture &#60;3</title>'
+        );
+        expect(await read('home/index.html')).toContain('<title>Home | Fixture &#60;3</title>');
+    });
+
+    it('emits the docs page at the path of the workbench', async () => {
+        const html = await read('workbench/docs/docs.html');
+        expect(html).toContain('<wb-docs></wb-docs>');
+        expect(html).toMatch(/src="\/docs\/assets\/docs-[\w-]+\.js"/);
+        expect(await read(html.match(/href="\/docs\/(assets\/docs-[\w-]+\.css)"/)?.[1] ?? '')).toContain(
+            '--fixture-theme:1'
+        );
+    });
+
+    it('compiles the MDX pages with the JSX of DNA', async () => {
+        const page = (await readdir(join(tmp, 'out', 'assets'))).find((file) => /^home-[\w-]+\.js$/.test(file));
+        const code = await read(`assets/${page}`);
+        expect(code).toMatch(/\bclass:`note`/);
+        expect(code).not.toContain('className');
+    });
+
+    it('exports the markdown of every docs page', async () => {
+        expect(await read('docs/home--docs.md')).toBe(
+            '# Home\n\nThe home page of the fixture, with a [link](https://example.com/) and a note.\n'
+        );
+        const button = await read('docs/fixture-button--docs.md');
+        expect(button).toContain('```tsx [Primary]\n<fixture-button label="Save"></fixture-button>\n```');
+        expect(button).toContain("- **label** `string` (default: `'Save'`) — The label of the button.");
+    });
+
+    it('exports llms.txt and llms-full.txt', async () => {
+        const llms = await read('llms.txt');
+        expect(llms).toContain('# Fixture <3\n\n> The fixture.\n');
+        expect(llms).toContain(
+            '## Fixture\n\n- [Button](https://example.com/docs/docs/fixture-button--docs.md): A button of the fixture.'
+        );
+        expect(llms).toContain(
+            '## Guide\n\n- [Getting started](https://example.com/docs/docs/guide-getting-started--docs.md)'
+        );
+        const full = await read('llms-full.txt');
+        expect(full).toContain('<!-- Home · https://example.com/docs/docs/home--docs.md -->\n\n# Home');
+    });
+
+    it('prerenders the docs pages in the shell, for the clients without JavaScript', async () => {
+        const html = await read('fixture/button/index.html');
+        expect(html).toContain('<meta name="description" content="A button of the fixture.">');
+        expect(html).toContain(
+            '<link rel="alternate" type="text/markdown" href="https://example.com/docs/docs/fixture-button--docs.md">'
+        );
+        expect(html).toMatch(/<div class="wb-prerender"><article><h1>Button<\/h1>[\s\S]*<\/article><\/div>\s*<wb-app>/);
+        // The stories are not docs pages.
+        expect(await read('fixture/button/primary/index.html')).not.toContain('wb-prerender');
     });
 
     it('emits a 404 page', async () => {
@@ -172,6 +241,30 @@ describe('dev', () => {
         expect(response.headers.get('location')).toBe(
             '/docs/workbench/preview/preview.html?id=fixture-button--primary&viewMode=story'
         );
+    });
+
+    it('sends the Storybook preview URL of a docs page to the docs page', async () => {
+        const response = await page('/docs/iframe.html?id=fixture-button--docs&viewMode=docs');
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe(
+            '/docs/workbench/docs/docs.html?id=fixture-button--docs&viewMode=docs'
+        );
+    });
+
+    it('serves the docs page at the path of the workbench', async () => {
+        const html = await (await page('/docs/workbench/docs/docs.html?id=fixture-button--docs')).text();
+        expect(html).toContain('<wb-docs></wb-docs>');
+        expect(html).toContain(`src="${files}/docs/docs.js"`);
+    });
+
+    it('serves the markdown of a docs page and llms.txt', async () => {
+        const markdown = await fetch(`${origin}/docs/docs/home--docs.md`);
+        expect(markdown.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+        expect(await markdown.text()).toContain('# Home');
+        expect(await (await fetch(`${origin}/docs/llms.txt`)).text()).toContain(
+            '- [Home](https://example.com/docs/docs/home--docs.md)'
+        );
+        expect((await fetch(`${origin}/docs/docs/unknown--docs.md`)).status).toBe(404);
     });
 });
 

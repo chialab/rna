@@ -95,9 +95,11 @@ export function findEntry<T extends IndexEntry>(entries: T[], location: Location
         : entries.find((entry) => entry.id === id);
 }
 
-/** Path of the pages of the workbench (the shell, the preview) from the base URL. */
+/** Path of the pages of the workbench (the shell, the preview, the docs) from the base URL. */
 export const WORKBENCH_PATH = 'workbench/';
 
-/** Where `iframe.html?...` (the preview URL of Storybook) goes: the preview, with the same query. */
-export const iframeTarget = (search: string, base: string): string =>
-    `${base}${WORKBENCH_PATH}preview/preview.html${search}`;
+/** Where `iframe.html?...` (the preview URL of Storybook) goes: the docs page or the preview, with the same query. */
+export function iframeTarget(search: string, base: string): string {
+    const docs = new URLSearchParams(search).get('viewMode') === 'docs';
+    return `${base}${WORKBENCH_PATH}${docs ? 'docs/docs.html' : 'preview/preview.html'}${search}`;
+}

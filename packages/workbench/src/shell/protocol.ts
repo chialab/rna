@@ -24,7 +24,15 @@ export type AxeResultMessage = {
     error?: string;
 };
 
-export type PreviewToShell = RenderedMessage | AxeResultMessage;
+/** How tall the story of an embedded preview is (`embed`), for the frame of the host to follow it. */
+export type ResizeMessage = {
+    type: 'workbench:resize';
+    height: number;
+    /** The layout of the story: a fullscreen one fills the frame, it has no height of its own. */
+    layout?: string;
+};
+
+export type PreviewToShell = RenderedMessage | AxeResultMessage | ResizeMessage;
 
 export type UpdateArgsMessage = {
     type: 'workbench:update-args';

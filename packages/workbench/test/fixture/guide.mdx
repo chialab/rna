@@ -1,0 +1,33 @@
+import { Canvas, DesignToken, LinkTo, Meta, TokenGrid } from '@chialab/workbench/blocks';
+import * as ButtonStories from './button.stories.js';
+
+<Meta title="Guide/Getting started" />
+
+# Getting started
+
+Read the docs of the <LinkTo kind="Fixture/Button">button</LinkTo>, or its <LinkTo kind="Fixture/Button" story="Primary">primary story</LinkTo>.
+
+## Install
+
+::: code-group
+
+```sh [npm]
+npm install fixture
+```
+
+```sh [pnpm]
+pnpm add fixture
+```
+
+:::
+
+## Framed
+
+<Canvas of={ButtonStories.Framed} />
+
+## Tokens
+
+<TokenGrid>
+    <DesignToken name="--fixture-color" type="background" />
+    <DesignToken name="--fixture-radius" type="radius" />
+</TokenGrid>

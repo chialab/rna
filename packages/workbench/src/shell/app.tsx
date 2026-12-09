@@ -101,8 +101,21 @@ export class App extends RoutedApp {
         this.navigation.disconnect();
     }
 
-    private get frame(): HTMLIFrameElement | null {
-        return this.querySelector('iframe');
+    /** The search field of the sidebar. */
+    private readonly searchField = document.createElement('input');
+    /** The frame of the preview, with the address it was made for: a new one for every address (see `Stage`). */
+    private frameRef?: { src: string; element: HTMLIFrameElement };
+
+    private get frame(): HTMLIFrameElement | undefined {
+        return this.frameRef?.src === this.frameSrc ? this.frameRef.element : undefined;
+    }
+
+    /** The frame of the address on show, made when the address changes. */
+    private frameOf(src: string): HTMLIFrameElement {
+        if (this.frameRef?.src !== src) {
+            this.frameRef = { src, element: document.createElement('iframe') };
+        }
+        return this.frameRef.element;
     }
 
     private onKeyDown = (event: KeyboardEvent): void => {
@@ -123,11 +136,10 @@ export class App extends RoutedApp {
         } else if ((event.key === '/' && !typing && !command) || (command && event.key.toLowerCase() === 'k')) {
             // `/` and Ctrl/Cmd+K jump to the search, unless the user is typing somewhere.
             event.preventDefault();
-            const search = this.querySelector<HTMLInputElement>('nav input[type=search]');
             // Small screens: the search is in the drawer.
-            this.menuOpen ||= !search?.checkVisibility();
-            search?.focus();
-            search?.select();
+            this.menuOpen ||= !this.searchField.checkVisibility();
+            this.searchField.focus();
+            this.searchField.select();
         }
     };
 
@@ -360,7 +372,9 @@ export class App extends RoutedApp {
                     </div>
                     <Toc
                         toc={this.toc}
+                        searchField={this.searchField}
                         onSearch={(value) => this.assign({ search: value })}
+                        onOpen={(entry) => this.open(entry)}
                         onToggle={(component) => this.toggleComponent(component)}
                     />
                 </aside>
@@ -377,6 +391,7 @@ export class App extends RoutedApp {
                     <Stage
                         selected={this.selected}
                         src={this.frameSrc}
+                        frame={this.frameOf(this.frameSrc)}
                         notFound={this.notFound}
                         viewport={this.viewport}
                         rotated={this.rotated}

@@ -33,7 +33,7 @@ const params = new URLSearchParams(location.search);
 @customElement('wb-preview')
 export class Preview extends Component {
     /** The id of the story (`interaction-button--button-story`). */
-    @property({ type: String, attribute: 'story' }) story?: string;
+    @property({ type: String }) story?: string;
     /** The args that override the ones of the story. */
     @property({ type: Object }) args: Args = parseJsonObject(params.get('args'));
     /** The globals of the story. */
@@ -42,21 +42,18 @@ export class Preview extends Component {
         parseJsonObject(params.get('globals'))
     );
     /** The page is embedded in another site, which can host it from another origin. */
-    @property({ type: Boolean, attribute: 'embed' }) embed = false;
+    @property({ type: Boolean }) embed = false;
     /** The layout of the story on show: `padded`, `centered` or `fullscreen`. */
-    @property({ type: String, attribute: 'layout' }) layout?: string;
+    @property({ type: String }) layout?: string;
     /** The story is rendered. */
-    @property({ type: Boolean, attribute: 'ready' }) ready = false;
+    @property({ type: Boolean }) ready = false;
     /** The `play` function of the story ran. */
-    @property({ type: Boolean, attribute: 'played' }) played = false;
+    @property({ type: Boolean }) played = false;
 
     @state() private error?: string;
 
-    /**
-     * The container of the story, made once: the adapter of the project renders in it, the template of the element only
-     * places it.
-     */
-    private readonly canvas = Object.assign(document.createElement('div'), { className: 'wb-preview-canvas' });
+    /** The container of the story: the adapter of the project renders in it, the template does not touch its children. */
+    private readonly canvas = document.createElement('div');
     private readonly project: ProjectAnnotations = withElementArgTypes(baseProject);
     private cleanup?: () => Promise<void>;
     /** Loads are serialized: a render must finish (and clean up) before the next one starts. */
@@ -123,7 +120,10 @@ export class Preview extends Component {
     render(): Template {
         return (
             <>
-                {this.canvas}
+                <div
+                    ref={this.canvas}
+                    class="wb-preview-canvas"
+                />
                 {this.error ? <pre class="wb-preview-error">{this.error}</pre> : null}
             </>
         );

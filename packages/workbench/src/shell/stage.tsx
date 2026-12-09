@@ -51,9 +51,12 @@ export const Stage = ({
     rotated,
     vision: visionId,
     toc,
+    frame,
 }: {
     selected?: IndexEntry;
     src: string;
+    /** The element of the frame: a new one for every address. */
+    frame: HTMLIFrameElement;
     notFound?: string;
     viewport: string;
     rotated: boolean;
@@ -73,9 +76,9 @@ export const Stage = ({
         <div class="relative flex min-h-0 min-w-0 flex-1 overflow-auto bg-zinc-100">
             {selected ? (
                 <iframe
-                    // A new frame for every address: changing the src of the same frame would add an entry to the
-                    // browser history, and Back would navigate the frame instead of the workbench.
-                    key={src}
+                    // A new frame for every address (`frame`): changing the src of the same frame would add an entry
+                    // to the browser history, and Back would navigate the frame instead of the workbench.
+                    ref={frame}
                     title={`Preview of ${selected.title} / ${selected.name}`}
                     src={src}
                     class={`mx-auto block max-w-none shrink-0 border-0 bg-white ${fixed ? 'self-start' : 'self-stretch'}`}

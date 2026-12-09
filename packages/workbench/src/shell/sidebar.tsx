@@ -211,11 +211,17 @@ const Component = ({
 /** Search field and tree of the stories, plus the version of the build. */
 export const Toc = ({
     toc,
+    searchField,
     onSearch,
+    onOpen,
     onToggle,
 }: {
     toc: TocActions;
+    /** The element of the search field. */
+    searchField: HTMLInputElement;
     onSearch: (value: string) => void;
+    /** Open an entry: the best match of the search, on Enter. */
+    onOpen: (entry: IndexEntry) => void;
     /** Click on the header of a component. */
     onToggle: (component: TocComponent) => void;
 }): Template => {
@@ -225,6 +231,7 @@ export const Toc = ({
             aria-label="Stories"
             class="flex flex-col gap-1 p-3 pb-8">
             <input
+                ref={searchField}
                 type="search"
                 placeholder="Find stories (press / to search)"
                 aria-label="Find stories"
@@ -244,7 +251,10 @@ export const Toc = ({
                     } else if (event.key === 'Enter') {
                         // Open the best match.
                         event.preventDefault();
-                        input.closest('nav')?.querySelector<HTMLElement>('a[data-route]')?.click();
+                        const best = sections[0]?.components[0]?.stories[0];
+                        if (best) {
+                            onOpen(best);
+                        }
                     }
                 }}
             />

@@ -4,11 +4,10 @@
  * @import { Plugin, FilterPattern } from 'vite';
  */
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/cem-analyzer';
 import { applyInheritance } from '@chialab/cem-analyzer/helpers';
 import { globSync } from 'tinyglobby';
-import { createFilter } from 'vite';
+import { createFilter, normalizePath } from 'vite';
 
 /**
  * @typedef {((sourceFile: SourceFile) => string | null | void) | Record<string, string> | string} ModulePath
@@ -497,6 +496,7 @@ export default function cemPlugin({
             if (!sourceGlobs) {
                 return;
             }
+            // The paths of the watcher are native, the ones of the globs always have `/` (on Windows too).
             const watched = new Set(sources());
             const invalidate = () => {
                 current = undefined;
@@ -507,14 +507,14 @@ export default function cemPlugin({
                 }
             };
             server.watcher.on('change', (file) => {
-                if (watched.has(resolve(file))) {
+                if (watched.has(normalizePath(file))) {
                     invalidate();
                 }
             });
             for (const event of /** @type {const} */ (['add', 'unlink'])) {
                 server.watcher.on(event, (file) => {
                     const files = sources();
-                    if (watched.has(resolve(file)) || files.includes(resolve(file))) {
+                    if (watched.has(normalizePath(file)) || files.includes(normalizePath(file))) {
                         watched.clear();
                         for (const source of files) {
                             watched.add(source);

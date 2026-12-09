@@ -9,7 +9,7 @@ import { pageTitle } from '../core/title.ts';
 import { applyGlobals } from '../preview/globals.ts';
 import { applyFonts } from '../shell/brand.ts';
 import { highlightAll } from '../shell/highlight.ts';
-import { followScheme } from '../shell/scheme.ts';
+import { applyScheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
 import { buildToc, decorateCode, decorateLinks, markdownButton } from './chrome.ts';
 import type { DocsPage as BaseDocsPage } from './page.tsx';
@@ -93,7 +93,6 @@ export class Docs extends Component {
     /** The page of the docs: the one of the project (`docsPage`) or the one of the workbench. */
     private readonly view = new DocsPage() as BaseDocsPage;
     private readonly ghost = document.createElement('div');
-    private unfollowScheme?: () => void;
     /** The page is rendered on changes once the element is connected. */
     private started = false;
 
@@ -101,10 +100,12 @@ export class Docs extends Component {
         super.connectedCallback();
         // From the query string, unless it is set; set here, so that the attribute reflects it.
         this.page ??= params.get('id') ?? undefined;
-        // The fonts and the scheme of the workbench, on the element: the variables of the document are the project's.
+        // The fonts of the workbench, on the element: the variables of the document are the project's.
         applyFonts(this);
-        this.unfollowScheme = followScheme(this);
-        applyGlobals(this.globals);
+        this.applyGlobals();
+        // With the automatic theme the page follows the shell and the system.
+        window.addEventListener('storage', this.applyGlobals);
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', this.applyGlobals);
         this.started = true;
         this.load().catch((error: unknown) => this.showError(error));
     }
@@ -112,14 +113,15 @@ export class Docs extends Component {
     disconnectedCallback(): void {
         super.disconnectedCallback();
         this.started = false;
-        this.unfollowScheme?.();
+        window.removeEventListener('storage', this.applyGlobals);
+        matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
     }
 
     @observe('page')
     @observe('globals')
     protected pageChanged(): void {
         if (this.started) {
-            applyGlobals(this.globals);
+            this.applyGlobals();
             this.load().catch((error: unknown) => this.showError(error));
         }
     }
@@ -133,6 +135,16 @@ export class Docs extends Component {
             </>
         );
     }
+
+    /**
+     * Apply the globals to the document, and its scheme to the element too (the variables of the workbench,
+     * `tailwind.css`): the background of the page and its text always have the same scheme. The page has a scheme even
+     * if the project has no theme global: the one of the shell.
+     */
+    private applyGlobals = (): void => {
+        applyGlobals({ ...this.globals, theme: this.globals.theme ?? 'auto' });
+        applyScheme(document.documentElement.dataset.theme ?? 'auto', this);
+    };
 
     private showError(error: unknown): void {
         console.error(error);

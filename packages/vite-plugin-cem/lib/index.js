@@ -395,7 +395,16 @@ export default function cemPlugin({
         if (id === ELEMENTS_ID) {
             return '';
         }
-        return id.startsWith(`${ELEMENTS_ID}/`) ? decodeURIComponent(id.slice(ELEMENTS_ID.length + 1)) : undefined;
+        if (!id.startsWith(`${ELEMENTS_ID}/`)) {
+            return undefined;
+        }
+        const encoded = id.slice(ELEMENTS_ID.length + 1);
+        try {
+            return decodeURIComponent(encoded);
+        } catch {
+            // A malformed escape (`%`) is the module of no element, like the one of an unknown tag.
+            return encoded;
+        }
     };
 
     /**

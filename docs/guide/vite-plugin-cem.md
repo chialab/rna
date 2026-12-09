@@ -2,7 +2,7 @@
 
 Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) with [Vite](https://vite.dev/).
 
-It generates a manifest by analyzing the source code of your project, extracting information about custom elements, their properties, methods, events, and slot, and outputs a bundled JSON file. With [`sources`](#sources), it also analyzes the sources in dev and exposes the manifest to the app, as [virtual modules](#split) or to other plugins.
+It generates a manifest by analyzing the source code of your project, extracting information about custom elements, their properties, methods, events, and slot, and outputs a bundled JSON file. With [`sources`](#sources), it also analyzes the sources in dev and gives the manifest to the pages, [one element at a time](#elements-in-the-pages), and to other plugins.
 
 ## Install
 
@@ -100,7 +100,7 @@ A list of [`@chialab/cem-analyzer`](./cem-analyzer) plugins to run during the an
 Type: `string | false`  
 Default: `custom-elements.json`
 
-The name of the generated manifest file. The manifest is emitted as a Vite asset, so it will be available in the `dist` folder after the build. Set it to `false` to emit no file, for example when the manifest is only used through [`split`](#split) modules.
+The name of the generated manifest file. The manifest is emitted as a Vite asset, so it will be available in the `dist` folder after the build. Set it to `false` to emit no file, for example when the manifest is only used by the pages ([`virtual:custom-elements`](#elements-in-the-pages)).
 
 #### `modulePath`
 
@@ -162,12 +162,11 @@ Default: the names in `@customElement('…')`, `customElements.define('…')` an
 
 With `sources`: the tag names that a source file defines, read from its text without analyzing it. It tells which module to analyze for an element.
 
-### `split`
+## Elements in the pages
 
-Type: `Record<string, (manifest: Package) => Record<string, unknown> | Promise<Record<string, unknown>>>`  
-Default: `{}`
+With `sources`, the pages import the manifest one element at a time from `virtual:custom-elements`: it exports the tag names (`keys`) and `load(tag)`, which imports the manifest of an element. Every element is a module of its own (`virtual:custom-elements/<tag>`), so a page downloads only the elements it uses. The manifest of an element has its module only, with the declaration of the element (and the members it inherits) and its definition: the functions that take a manifest work on it as they are.
 
-With `sources`: virtual modules made of the manifest, split by tag name. The function of an id returns the data of every element, by tag name. Every element is a module of its own (`<id>/<tag>`, the data as its default export), so that a page downloads only the data of the elements it uses. The module of the id exports the tag names (`keys`) and `load(tag)`, which imports the data of an element (`undefined` for an unknown tag).
+Add `@chialab/vite-plugin-cem/client` to the `types` of the `tsconfig.json` for the types of the modules.
 
 ::: code-group
 
@@ -182,24 +181,16 @@ export default defineConfig({
       plugins: [...dnaPlugins],
       sources: ['src/**/*.ts'],
       fileName: false,
-      split: {
-        'virtual:element-docs': (manifest) =>
-          Object.fromEntries(
-            manifest.modules
-              .flatMap((module) => module.declarations ?? [])
-              .filter((declaration) => 'tagName' in declaration && declaration.tagName)
-              .map((declaration) => [declaration.tagName, { description: declaration.description }])
-          ),
-      },
     }),
   ],
 });
 ```
 
 ```ts[app.ts]
-import { load } from 'virtual:element-docs';
+import { load } from 'virtual:custom-elements';
 
-const docs = await load('my-button');
+const manifest = await load('my-button');
+const declaration = manifest?.modules[0].declarations?.[0];
 ```
 
 :::

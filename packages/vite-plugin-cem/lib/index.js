@@ -91,11 +91,6 @@ async function createSourceFile(id, code) {
 }
 
 /**
- * The data of a split module, by tag name.
- * @typedef {(manifest: Package) => Record<string, unknown> | Promise<Record<string, unknown>>} SplitModule
- */
-
-/**
  * @typedef {Object} CemPluginOptions
  * @property {FilterPattern} [include] - A filter pattern to include files for processing.
  * @property {FilterPattern} [exclude] - A filter pattern to exclude files from processing.
@@ -108,7 +103,6 @@ async function createSourceFile(id, code) {
  * @property {RegExp} [entrypoint] - With `sources`: the entrypoints of the modules, the first file of a module for the analyzer.
  * @property {(fileName: string, code: string) => boolean} [filter] - With `sources`: which of the files to analyze.
  * @property {(code: string) => string[]} [tagNames] - With `sources`: the tag names a source file defines, read from its text.
- * @property {Record<string, SplitModule>} [split] - With `sources`: virtual modules made of the manifest and split by tag name.
  */
 
 /**
@@ -135,6 +129,8 @@ const DEFAULT_ENTRYPOINT = /\/index\.[cm]?[jt]sx?$/;
 const TAG_NAMES = /(?:@customElement|customElements\.define|\bdefine)\(\s*['"]([a-z][\w.]*-[\w.-]*)['"]/g;
 const IMPORTS = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 const ANALYSES = Symbol.for('@chialab/vite-plugin-cem');
+/** The module of the elements of the `sources`. */
+export const ELEMENTS_ID = 'virtual:custom-elements';
 
 /**
  * The analyses of the process, by root and sources. Every Vite config of the process (every environment of a build, a
@@ -164,6 +160,29 @@ function jsonValue(value) {
 }
 
 /**
+ * The manifest of one element: its module, with the declaration of the element (and its inherited members) and its
+ * definition only.
+ * @param {Package} manifest
+ * @param {string} tag
+ * @returns {Package | undefined}
+ */
+export function elementManifest(manifest, tag) {
+    for (const module of manifest.modules) {
+        const declaration = module.declarations?.find((item) => 'tagName' in item && item.tagName === tag);
+        if (declaration) {
+            const exports = module.exports?.filter(
+                (item) => item.kind === 'custom-element-definition' && item.declaration?.name === declaration.name
+            );
+            return {
+                schemaVersion: manifest.schemaVersion,
+                modules: [{ ...module, declarations: [declaration], ...(exports?.length ? { exports } : {}) }],
+            };
+        }
+    }
+    return undefined;
+}
+
+/**
  * The module path of a source file, from the `modulePath` option.
  * @param {ModulePath | undefined} modulePath
  * @param {string} fileName
@@ -187,8 +206,8 @@ function modulePathOf(modulePath, fileName) {
  * Generate a Custom Elements Manifest for Vite builds.
  *
  * With `sources`, the sources are analyzed on demand, in dev and in builds, one module (package) at a time and once:
- * the plugin exposes the manifest to other plugins (`api.manifest()`) and the `split` virtual modules, made of the
- * manifest and split by element, so that a page waits only for the modules of its elements. A change of a source in dev
+ * the plugin exposes the manifest to other plugins (`api.manifest()`) and to the pages, one element at a time
+ * (`virtual:custom-elements`), so that a page waits only for the modules of its elements. A change of a source in dev
  * discards the analysis: the modules are regenerated on the next load.
  * @param {CemPluginOptions} [options]
  * @returns {Plugin<CemPluginApi>}
@@ -205,7 +224,6 @@ export default function cemPlugin({
     entrypoint = DEFAULT_ENTRYPOINT,
     filter: sourceFilter,
     tagNames = defaultTagNames,
-    split = {},
 } = {}) {
     /**
      * @type {Set<SourceFile>}
@@ -358,45 +376,18 @@ export default function cemPlugin({
     const manifest = () => combine(new Set(analysis().scan.modules.keys()));
 
     /**
-     * The data of a split module, once per manifest: the elements of a module share it.
-     * @type {WeakMap<Package, Map<string, Promise<Record<string, unknown>>>>}
-     */
-    const splitData = new WeakMap();
-
-    /**
+     * The tag of the module of an element (`virtual:custom-elements/<tag>`), `''` for the module of the elements.
      * @param {string} id
-     * @param {Package} current
-     * @returns {Promise<Record<string, unknown>>}
+     * @returns {string | undefined}
      */
-    const dataOf = (id, current) => {
-        let cache = splitData.get(current);
-        if (!cache) {
-            cache = new Map();
-            splitData.set(current, cache);
-        }
-        let data = cache.get(id);
-        if (!data) {
-            data = Promise.resolve(/** @type {SplitModule} */ (split[id])(current));
-            cache.set(id, data);
-        }
-        return data;
-    };
-
-    /**
-     * `[id, tag]` of the module of a tag, `[id]` of the module of the id.
-     * @param {string} id
-     * @returns {[string, string?] | undefined}
-     */
-    const splitId = (id) => {
+    const elementsId = (id) => {
         if (!sourceGlobs) {
             return undefined;
         }
-        if (id in split) {
-            return [id];
+        if (id === ELEMENTS_ID) {
+            return '';
         }
-        const index = id.lastIndexOf('/');
-        const parent = id.slice(0, index);
-        return index > 0 && parent in split ? [parent, decodeURIComponent(id.slice(index + 1))] : undefined;
+        return id.startsWith(`${ELEMENTS_ID}/`) ? decodeURIComponent(id.slice(ELEMENTS_ID.length + 1)) : undefined;
     };
 
     /**
@@ -428,24 +419,23 @@ export default function cemPlugin({
         },
 
         resolveId(id) {
-            return splitId(id) ? `\0${id}` : undefined;
+            return elementsId(id) !== undefined ? `\0${id}` : undefined;
         },
 
         async load(id) {
-            const parts = id.startsWith('\0') ? splitId(id.slice(1)) : undefined;
-            if (!parts) {
+            const tag = id.startsWith('\0') ? elementsId(id.slice(1)) : undefined;
+            if (tag === undefined) {
                 return;
             }
-            const [splitModule, tag] = parts;
-            if (tag !== undefined) {
+            if (tag) {
                 const path = analysis().scan.tags.get(tag);
-                const data = path ? await dataOf(splitModule, await manifestOf(path)) : {};
-                return `export default ${data[tag] === undefined ? 'undefined' : jsonValue(data[tag])};\n`;
+                const element = path ? elementManifest(await manifestOf(path), tag) : undefined;
+                return `export default ${element ? jsonValue(element) : 'undefined'};\n`;
             }
             const tags = [...analysis().scan.tags.keys()];
             const loaders = tags.map(
                 (item) =>
-                    `    ${JSON.stringify(item)}: () => import(${JSON.stringify(`${splitModule}/${encodeURIComponent(item)}`)}),`
+                    `    ${JSON.stringify(item)}: () => import(${JSON.stringify(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
             );
             return [
                 `const loaders = {\n${loaders.join('\n')}\n};`,
@@ -502,7 +492,7 @@ export default function cemPlugin({
             const invalidate = () => {
                 analyses.delete(key());
                 for (const [id, mod] of server.moduleGraph.idToModuleMap) {
-                    if (id.startsWith('\0') && splitId(id.slice(1))) {
+                    if (id.startsWith('\0') && elementsId(id.slice(1)) !== undefined) {
                         server.moduleGraph.invalidateModule(mod);
                     }
                 }

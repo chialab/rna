@@ -4,11 +4,13 @@ import { globalTypes, title } from 'virtual:workbench/config';
 import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
 import {
     type Args,
+    type ComposedStory,
     composeStories,
     type GlobalValues,
     type Meta,
     normalizeGlobals,
     type ProjectAnnotations,
+    type StoryRun,
 } from '@chialab/vite-plugin-csf';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { parseJsonObject } from '../core/routes.ts';
@@ -55,7 +57,8 @@ export class Preview extends Component {
     /** The container of the story: the adapter of the project renders in it, the template does not touch its children. */
     private readonly canvas = document.createElement('div');
     private readonly project: ProjectAnnotations = withElementArgTypes(baseProject);
-    private cleanup?: () => Promise<void>;
+    /** The story on show: `run` unmounts it, and a change of its args renders it again in place (`run.update`). */
+    private mounted?: { id: string; run: StoryRun };
     /** Loads are serialized: a render must finish (and clean up) before the next one starts. */
     private queue: Promise<void> = Promise.resolve();
     private resizeObserver?: ResizeObserver;
@@ -100,14 +103,20 @@ export class Preview extends Component {
         matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
         this.resizeObserver?.disconnect();
         import.meta.hot?.off('vite:afterUpdate', this.schedule);
-        this.queue = this.queue.then(() => this.cleanup?.()).catch((error: unknown) => this.showError(error));
+        this.queue = this.queue.then(() => this.unmount()).catch((error: unknown) => this.showError(error));
     }
 
     @observe('story')
-    @observe('args')
     protected storyChanged(): void {
         if (this.started) {
             this.schedule();
+        }
+    }
+
+    @observe('args')
+    protected argsChanged(): void {
+        if (this.started) {
+            this.queue = this.queue.then(() => this.update()).catch((error: unknown) => this.showError(error));
         }
     }
 
@@ -173,24 +182,46 @@ export class Preview extends Component {
         this.layout = (composed.parameters.layout as string | undefined) ?? 'padded';
         document.title = pageTitle(entry, title);
 
-        const args = this.args;
-        await this.cleanup?.();
-        this.cleanup = await composed.run({
+        await this.unmount();
+        const run = await composed.run({
             canvasElement: this.canvas,
-            args,
+            args: this.args,
             globals: this.globals,
-            onRendered: ({ source }) => {
-                this.ready = true;
-                this.postToShell({
-                    type: 'workbench:rendered',
-                    id: composed.id,
-                    args: { ...composed.args, ...args },
-                    argTypes: composed.argTypes,
-                    source,
-                });
-            },
+            onRendered: (info) => this.rendered(composed, info),
         });
+        this.mounted = { id: composed.id, run };
         this.played = true;
+    }
+
+    /**
+     * Render the story on show again with the args, in place: the module is not imported again and `play` does not run
+     * again. Another story, or none, is loaded.
+     */
+    private async update(): Promise<void> {
+        const mounted = this.mounted;
+        if (!mounted || mounted.id !== this.story) {
+            return this.load();
+        }
+        this.error = undefined;
+        this.ready = false;
+        await mounted.run.update(this.args);
+    }
+
+    private async unmount(): Promise<void> {
+        const mounted = this.mounted;
+        this.mounted = undefined;
+        await mounted?.run();
+    }
+
+    private rendered(composed: ComposedStory, { source, args }: { source?: string; args: Args }): void {
+        this.ready = true;
+        this.postToShell({
+            type: 'workbench:rendered',
+            id: composed.id,
+            args,
+            argTypes: composed.argTypes,
+            source,
+        });
     }
 
     /** Run axe on the story (the library is loaded on demand: it is big) and send the violations to the shell. */

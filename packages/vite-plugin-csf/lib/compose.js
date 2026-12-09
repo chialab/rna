@@ -12,7 +12,13 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {Record<string, unknown>} [globals]
  * @property {'story' | 'docs'} [viewMode]
  * @property {boolean} [play] Run the `play` function of the story. Default: `true`.
- * @property {(info: { source?: string }) => void} [onRendered] Called once the story is mounted, before `play` runs.
+ * @property {(info: { source?: string; args: Args }) => void} [onRendered] Called once the story is mounted, before `play`
+ * runs, and again after every `update` of the run, with the args it rendered with.
+ */
+
+/**
+ * A run of a story: the function that unmounts it, which can also render it again with other args.
+ * @typedef {(() => Promise<void>) & { update: (args?: Args) => Promise<void> }} StoryRun
  */
 
 /**
@@ -28,8 +34,9 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {ArgTypes} argTypes
  * @property {Parameters} parameters
  * @property {StoryAnnotations<TRendered>} story Raw story annotations, for extensions such as `visualRegression`.
- * @property {(options: RunOptions) => Promise<() => Promise<void>>} run Run the story lifecycle: render (decorated),
- * mount, play. Returns a cleanup function.
+ * @property {(options: RunOptions) => Promise<StoryRun>} run Run the story lifecycle: render (decorated), mount, play.
+ * Returns a cleanup function, whose `update` renders the story again with other args (which replace the ones of the
+ * run): in place with the `update` of the adapter, otherwise unmounted and mounted again. `play` does not run again.
  */
 
 /**
@@ -105,56 +112,80 @@ export function composeStory(exportName, story, meta, project) {
         parameters,
         story,
         async run({ canvasElement, args: overrides, globals = {}, viewMode = 'story', play = true, onRendered }) {
-            /** @type {StoryContext<TRendered>} */
-            const context = {
-                id,
-                title,
-                name,
-                component: meta.component,
-                tags,
-                args: { ...args, ...overrides },
-                argTypes,
-                parameters,
-                globals,
-                canvasElement,
-                viewMode,
-            };
-
             if (!render) {
                 throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
             }
 
             /**
-             * @param {Partial<StoryContext<TRendered>>} [update]
-             * @returns {TRendered}
+             * The context of the story with these args, and the result of its (decorated) render function.
+             * @param {Args | undefined} overrides
              */
-            const base = (update) => {
-                const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
-                return render(ctx.args, ctx);
-            };
-            const decorated = decorators.reduce(
-                (storyFn, decorator) => (update) =>
-                    decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
-                base
-            );
+            const renderWith = (overrides) => {
+                /** @type {StoryContext<TRendered>} */
+                const context = {
+                    id,
+                    title,
+                    name,
+                    component: meta.component,
+                    tags,
+                    args: { ...args, ...overrides },
+                    argTypes,
+                    parameters,
+                    globals,
+                    canvasElement,
+                    viewMode,
+                };
 
-            const result = decorated();
-            /** @type {string | undefined} */
-            let source;
-            try {
-                source = project.adapter.toSource?.(result, context) || undefined;
-            } catch (error) {
-                console.error(error);
-            }
-            const unmount = project.adapter.mount(result, canvasElement, context);
-            onRendered?.({ source });
+                /**
+                 * @param {Partial<StoryContext<TRendered>>} [update]
+                 * @returns {TRendered}
+                 */
+                const base = (update) => {
+                    const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
+                    return render(ctx.args, ctx);
+                };
+                const decorated = decorators.reduce(
+                    (storyFn, decorator) => (update) =>
+                        decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
+                    base
+                );
+
+                const result = decorated();
+                /** @type {string | undefined} */
+                let source;
+                try {
+                    source = project.adapter.toSource?.(result, context) || undefined;
+                } catch (error) {
+                    console.error(error);
+                }
+                return { context, result, source };
+            };
+
+            const { context, result, source } = renderWith(overrides);
+            let unmount = project.adapter.mount(result, canvasElement, context);
+            onRendered?.({ source, args: context.args });
             if (play && story.play) {
                 await story.play(context);
             }
 
-            return async () => {
-                await unmount?.();
-            };
+            return Object.assign(
+                async () => {
+                    await unmount?.();
+                },
+                {
+                    /** @param {Args} [overrides] */
+                    async update(overrides) {
+                        const { context, result, source } = renderWith(overrides);
+                        if (project.adapter.update) {
+                            project.adapter.update(result, canvasElement, context);
+                        } else {
+                            await unmount?.();
+                            unmount = project.adapter.mount(result, canvasElement, context);
+                        }
+                        onRendered?.({ source, args: context.args });
+                    },
+                }
+            );
         },
     };
 }

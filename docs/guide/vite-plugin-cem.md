@@ -1,8 +1,8 @@
 # vite-plugin-cem
 
-Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) for [Vite](https://vite.dev/) builds.
+Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) with [Vite](https://vite.dev/).
 
-It generates a manifest by analyzing the source code of your project, extracting information about custom elements, their properties, methods, events, and slot, and outputs a bundled JSON file.
+It generates a manifest by analyzing the source code of your project, extracting information about custom elements, their properties, methods, events, and slot, and outputs a bundled JSON file. With [`sources`](#sources), it also analyzes the sources in dev and exposes the manifest to the app, as [virtual modules](#split) or to other plugins.
 
 ## Install
 
@@ -97,10 +97,10 @@ A list of [`@chialab/cem-analyzer`](./cem-analyzer) plugins to run during the an
 
 #### `fileName`
 
-Type: `string`  
+Type: `string | false`  
 Default: `custom-elements.json`
 
-The name of the generated manifest file. The manifest is emitted as a Vite asset, so it will be available in the `dist` folder after the build.
+The name of the generated manifest file. The manifest is emitted as a Vite asset, so it will be available in the `dist` folder after the build. Set it to `false` to emit no file, for example when the manifest is only used through [`split`](#split) modules.
 
 #### `modulePath`
 
@@ -108,6 +108,8 @@ Type: `string | Record<string, string> | ({ fileName: string }) => string`
 Default: `undefined`
 
 Replaces the `path` field of a Custom Elements Manifest module with the provided value. If a string is provided, it will be used for all modules. If an object is provided, the key will be matched against the module path and the value will be used if a match is found. If a function is provided, it will be called with the original module path and should return the new module path.
+
+The files with the same module path are analyzed together, as one module (for example, the files of a package). With [`sources`](#sources), the function gets an object with the `fileName` only: the files are grouped before they are parsed.
 
 #### `moduleReadme`
 
@@ -122,3 +124,82 @@ Type: `Package[]`
 Default: `[]`
 
 List of third-party packages to use to apply inheritance and mixins in the generated Custom Elements Manifest.
+
+## Analysis on demand
+
+### `sources`
+
+Type: `string[]`  
+Default: `undefined`
+
+Globs of the source files to analyze, relative to the Vite root. With `sources`, the plugin does not read the files of the build (`include` and `exclude` are ignored): it analyzes the sources on demand, in dev and in builds, one module at a time and once per process. The data of an element comes from its module and from the modules it imports, so a dev server does not analyze all the sources when it starts. A change of a source in dev discards the analysis.
+
+The emitted manifest (see [`fileName`](#filename)) is the one of all the sources. Other plugins get it from the `api` of the plugin:
+
+```ts
+const cem = config.plugins.find((plugin) => plugin.name === 'vite-plugin-cem');
+const manifest = await cem.api.manifest();
+```
+
+### `entrypoint`
+
+Type: `RegExp`  
+Default: `/\/index\.[cm]?[jt]sx?$/`
+
+With `sources`: the entrypoint of a module, the file that the analyzer reads first (it re-exports the public API).
+
+### `filter`
+
+Type: `(fileName: string, code: string) => boolean`  
+Default: `undefined`
+
+With `sources`: which of the source files to analyze. For example, only the entrypoints and the files that declare a class.
+
+### `tagNames`
+
+Type: `(code: string) => string[]`  
+Default: the names in `@customElement('…')`, `customElements.define('…')` and `define('…')`
+
+With `sources`: the tag names that a source file defines, read from its text without analyzing it. It tells which module to analyze for an element.
+
+### `split`
+
+Type: `Record<string, (manifest: Package) => Record<string, unknown> | Promise<Record<string, unknown>>>`  
+Default: `{}`
+
+With `sources`: virtual modules made of the manifest, split by tag name. The function of an id returns the data of every element, by tag name. Every element is a module of its own (`<id>/<tag>`, the data as its default export), so that a page downloads only the data of the elements it uses. The module of the id exports the tag names (`keys`) and `load(tag)`, which imports the data of an element (`undefined` for an unknown tag).
+
+::: code-group
+
+```ts[vite.config.ts]
+import { dnaPlugins } from '@chialab/cem-analyzer';
+import cemPlugin from '@chialab/vite-plugin-cem';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    cemPlugin({
+      plugins: [...dnaPlugins],
+      sources: ['src/**/*.ts'],
+      fileName: false,
+      split: {
+        'virtual:element-docs': (manifest) =>
+          Object.fromEntries(
+            manifest.modules
+              .flatMap((module) => module.declarations ?? [])
+              .filter((declaration) => 'tagName' in declaration && declaration.tagName)
+              .map((declaration) => [declaration.tagName, { description: declaration.description }])
+          ),
+      },
+    }),
+  ],
+});
+```
+
+```ts[app.ts]
+import { load } from 'virtual:element-docs';
+
+const docs = await load('my-button');
+```
+
+:::

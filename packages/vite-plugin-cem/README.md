@@ -1,6 +1,6 @@
 # Vite Plugin Custom Elements Manifest
 
-Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) for [Vite](https://vite.dev/) builds.
+Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) with [Vite](https://vite.dev/), in builds and in dev, and modules made of it.
 
 [![npm](https://img.shields.io/npm/v/@chialab/vite-plugin-cem.svg)](https://www.npmjs.com/package/@chialab/vite-plugin-cem)
 

@@ -948,6 +948,9 @@ importers:
       '@chialab/cem-analyzer':
         specifier: ^0.1.8
         version: link:../cem-analyzer
+      tinyglobby:
+        specifier: ^0.2.17
+        version: 0.2.17
     devDependencies:
       custom-elements-manifest:
         specifier: ^2.1.0

@@ -56,3 +56,11 @@ describe('tocHtml', () => {
         );
     });
 });
+
+describe('textOf', () => {
+    test('leaves no tag in the text of a heading', () => {
+        const { headings } = prepareHeadings('<h2><<b>script>alert(1)<</b>/script>&lt;b&gt;</h2>');
+        expect(headings[0]?.text).not.toMatch(/<script/i);
+        expect(headings[0]?.text).toContain('<b>');
+    });
+});

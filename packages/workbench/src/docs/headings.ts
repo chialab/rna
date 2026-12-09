@@ -33,9 +33,16 @@ export function uniqueId(text: string, used: Set<string>, preferred?: string): s
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 
-/** The text of some markup. */
-const textOf = (html: string): string =>
-    html.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] as string);
+/** The text of some markup (escape it again to write it as markup). */
+function textOf(html: string): string {
+    // Until no tag is left: removing one can join the pieces of another (`<<b>script>`).
+    let text = html;
+    for (let previous = ''; previous !== text; ) {
+        previous = text;
+        text = text.replace(/<[^<>]*>/g, '');
+    }
+    return text.replace(/[<>]/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] as string);
+}
 
 /** The link of a heading to itself. */
 export const anchorHtml = (id: string): string =>

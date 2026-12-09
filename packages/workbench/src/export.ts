@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
 import { buildDocsIndex } from './indexer.ts';
-import { escapeHtml } from './utils.ts';
+import { escapeHtml, trimEnd, trimStart } from './utils.ts';
 
 export interface ExportOptions {
     /**
@@ -89,7 +89,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
     };
 
     /** The absolute URL of a file of the site. */
-    const url = (path: string) => `${options.site?.replace(/\/+$/, '') ?? ''}${base}${path.replace(/^\/+/, '')}`;
+    const url = (path: string) => `${trimEnd(options.site ?? '', '/')}${base}${trimStart(path, '/')}`;
     const markdownPath = (page: Page) => `docs/${page.entry.id}.md`;
 
     const files = (all: Page[]): Map<string, string> => {

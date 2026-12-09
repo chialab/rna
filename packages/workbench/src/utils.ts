@@ -14,3 +14,21 @@ export function literal(value: unknown): string {
 
 /** Text escaped for the markup of a page. */
 export const escapeHtml = (text: string): string => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+
+/** A text without the given character at its start (no regular expression: linear on any input). */
+export function trimStart(text: string, char: string): string {
+    let start = 0;
+    while (text[start] === char) {
+        start++;
+    }
+    return text.slice(start);
+}
+
+/** A text without the given character at its end. */
+export function trimEnd(text: string, char: string): string {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === char) {
+        end--;
+    }
+    return text.slice(0, end);
+}

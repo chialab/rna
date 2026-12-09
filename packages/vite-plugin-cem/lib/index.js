@@ -18,6 +18,26 @@ import { createFilter, normalizePath } from 'vite';
  */
 
 /**
+ * The module path of a source file, from the `modulePath` option. The paths of the files always have `/` (on Windows
+ * too), like the keys of a mapping once normalized.
+ * @param {ModulePath | undefined} modulePath
+ * @returns {(sourceFile: SourceFile) => string}
+ */
+function modulePathOf(modulePath) {
+    if (!modulePath) {
+        return (sourceFile) => sourceFile.fileName;
+    }
+    if (typeof modulePath === 'string') {
+        return () => modulePath;
+    }
+    if (typeof modulePath === 'function') {
+        return (sourceFile) => modulePath(sourceFile) ?? sourceFile.fileName;
+    }
+    const paths = new Map(Object.entries(modulePath).map(([fileName, path]) => [normalizePath(fileName), path]));
+    return (sourceFile) => paths.get(normalizePath(sourceFile.fileName)) ?? sourceFile.fileName;
+}
+
+/**
  * @param {SourceFile[]} sourceFiles
  * @param {ModulePath} [modulePath]
  * @return {Record<string, SourceFile[]>}
@@ -25,24 +45,12 @@ import { createFilter, normalizePath } from 'vite';
 function groupSourceFiles(sourceFiles, modulePath) {
     /** @type {Record<string, SourceFile[]>} */
     const grouped = {};
-
-    /**
-     * @type {((sourceFile: SourceFile) => string | null | void) | null}
-     */
-    const toPath = modulePath
-        ? typeof modulePath === 'function'
-            ? modulePath
-            : typeof modulePath === 'string'
-              ? () => modulePath
-              : (sourceFile) => modulePath[sourceFile.fileName]
-        : null;
-
+    const toPath = modulePathOf(modulePath);
     sourceFiles.forEach((sourceFile) => {
-        const path = toPath?.(sourceFile) ?? sourceFile.fileName;
+        const path = toPath(sourceFile);
         grouped[path] ??= [];
         grouped[path].push(sourceFile);
     });
-
     return grouped;
 }
 
@@ -190,26 +198,6 @@ export function elementManifest(manifest, tag) {
 }
 
 /**
- * The module path of a source file, from the `modulePath` option.
- * @param {ModulePath | undefined} modulePath
- * @param {string} fileName
- * @returns {string}
- */
-function modulePathOf(modulePath, fileName) {
-    if (!modulePath) {
-        return fileName;
-    }
-    if (typeof modulePath === 'string') {
-        return modulePath;
-    }
-    if (typeof modulePath === 'function') {
-        // The sources are not parsed to group them: the function gets the name of the file only.
-        return modulePath(/** @type {SourceFile} */ ({ fileName })) ?? fileName;
-    }
-    return modulePath[fileName] ?? fileName;
-}
-
-/**
  * Generate a Custom Elements Manifest for Vite builds.
  *
  * With `sources`, the sources are analyzed on demand, in dev and in builds, one module (package) at a time and once:
@@ -240,6 +228,7 @@ export default function cemPlugin({
     let root = process.cwd();
     let command = 'build';
 
+    const toModulePath = modulePathOf(modulePath);
     const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }) : []);
 
     /**
@@ -255,7 +244,8 @@ export default function cemPlugin({
             if (sourceFilter && !sourceFilter(fileName, code)) {
                 continue;
             }
-            const path = modulePathOf(modulePath, fileName);
+            // The sources are not parsed to group them: a function gets the name of the file only.
+            const path = toModulePath(/** @type {SourceFile} */ ({ fileName }));
             let module = result.modules.get(path);
             if (!module) {
                 module = { files: [], dependencies: new Set() };

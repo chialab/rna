@@ -12,7 +12,13 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {Record<string, unknown>} [globals]
  * @property {'story' | 'docs'} [viewMode]
  * @property {boolean} [play] Run the `play` function of the story. Default: `true`.
- * @property {(info: { source?: string }) => void} [onRendered] Called once the story is mounted, before `play` runs.
+ * @property {(info: { source?: string; args: Args }) => void} [onRendered] Called once the story is mounted, before `play`
+ * runs, and again after every `update` of the run, with the args it rendered with.
+ */
+
+/**
+ * A run of a story: the function that unmounts it, which can also render it again with other args.
+ * @typedef {(() => Promise<void>) & { update: (args?: Args) => Promise<void> }} StoryRun
  */
 
 /**
@@ -49,8 +55,9 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {StoryAnnotations<TRendered>} story Raw story annotations, for extensions such as `visualRegression`.
  * @property {(options?: RenderOptions) => RenderedStory<TRendered>} render Render the story (decorated), without
  * mounting it: its result and its source, also where nothing is mounted (in Node).
- * @property {(options: RunOptions) => Promise<() => Promise<void>>} run Run the story lifecycle: render (decorated),
- * mount, play. Returns a cleanup function.
+ * @property {(options: RunOptions) => Promise<StoryRun>} run Run the story lifecycle: render (decorated), mount, play.
+ * Returns a cleanup function, whose `update` renders the story again with other args (which replace the ones of the
+ * run): in place with the `update` of the adapter, otherwise unmounted and mounted again. `play` does not run again.
  */
 
 /**
@@ -120,6 +127,9 @@ export function composeStory(exportName, story, meta, project) {
      * @returns {RenderedStory<TRendered>}
      */
     const renderStory = ({ canvasElement, args: overrides, globals = {}, viewMode = 'story' } = {}) => {
+        if (!render) {
+            throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
+        }
         /** @type {(() => void | Promise<void>)[]} */
         const cleanups = [];
         const cleanup = async () => {
@@ -144,10 +154,6 @@ export function composeStory(exportName, story, meta, project) {
                 cleanups.push(fn);
             },
         };
-
-        if (!render) {
-            throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
-        }
 
         /**
          * @param {Partial<StoryContext<TRendered>>} [update]
@@ -193,30 +199,49 @@ export function composeStory(exportName, story, meta, project) {
         story,
         render: renderStory,
         async run({ canvasElement, args: overrides, globals = {}, viewMode = 'story', play = true, onRendered }) {
-            const { result, context, source, cleanup } = renderStory({
-                canvasElement,
-                args: overrides,
-                globals,
-                viewMode,
-            });
+            let rendered = renderStory({ canvasElement, args: overrides, globals, viewMode });
             /** @type {ReturnType<typeof project.adapter.mount>} */
             let unmount;
             try {
-                unmount = project.adapter.mount(result, canvasElement, context);
+                unmount = project.adapter.mount(rendered.result, canvasElement, rendered.context);
+                onRendered?.({ source: rendered.source, args: rendered.context.args });
             } catch (error) {
                 // What the decorators registered is cleaned up when the story does not get mounted, too.
-                await cleanup();
+                await rendered.cleanup();
                 throw error;
             }
-            onRendered?.({ source });
             if (play && story.play) {
-                await story.play(context);
+                await story.play(rendered.context);
             }
 
-            return async () => {
-                await unmount?.();
-                await cleanup();
-            };
+            return Object.assign(
+                async () => {
+                    await unmount?.();
+                    await rendered.cleanup();
+                },
+                {
+                    /** @param {Args} [overrides] */
+                    async update(overrides) {
+                        const next = renderStory({ canvasElement, args: overrides, globals, viewMode });
+                        try {
+                            if (project.adapter.update) {
+                                project.adapter.update(next.result, canvasElement, next.context);
+                            } else {
+                                await unmount?.();
+                                unmount = project.adapter.mount(next.result, canvasElement, next.context);
+                            }
+                            onRendered?.({ source: next.source, args: next.context.args });
+                        } catch (error) {
+                            await next.cleanup();
+                            throw error;
+                        }
+                        // The story is now the one of the new render: what the previous render registered is cleaned up.
+                        const previous = rendered;
+                        rendered = next;
+                        await previous.cleanup();
+                    },
+                }
+            );
         },
     };
 }

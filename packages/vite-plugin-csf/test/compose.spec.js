@@ -111,6 +111,82 @@ describe('composeStory', () => {
         expect(mounted).toEqual([]);
     });
 
+    test('updates the args in place with the update of the adapter, without play', async () => {
+        const calls = [];
+        const project = {
+            adapter: {
+                mount: (result) => {
+                    calls.push(`mount ${result}`);
+                    return () => calls.push('unmount');
+                },
+                update: (result, _canvas, context) => calls.push(`update ${result} ${context.args.label}`),
+            },
+            render: (args) => args.label,
+        };
+        const composed = composeStory(
+            'S',
+            { args: { label: 'a', size: 1 }, play: () => calls.push('play') },
+            { title: 'T' },
+            project
+        );
+        const rendered = [];
+        const run = await composed.run({ canvasElement, onRendered: ({ args }) => rendered.push(args) });
+        await run.update({ label: 'b' });
+        await run();
+        expect(calls).toEqual(['mount a', 'play', 'update b b', 'unmount']);
+        expect(rendered).toEqual([
+            { label: 'a', size: 1 },
+            { label: 'b', size: 1 },
+        ]);
+    });
+
+    test('without the update of the adapter, the story is mounted again, without play', async () => {
+        const calls = [];
+        let count = 0;
+        const project = {
+            adapter: {
+                mount: (result) => {
+                    const mount = ++count;
+                    calls.push(`mount ${result}`);
+                    return () => calls.push(`unmount ${mount}`);
+                },
+            },
+            render: (args) => args.label,
+        };
+        const composed = composeStory(
+            'S',
+            { args: { label: 'a' }, play: () => calls.push('play') },
+            { title: 'T' },
+            project
+        );
+        const run = await composed.run({ canvasElement });
+        await run.update({ label: 'b' });
+        await run();
+        expect(calls).toEqual(['mount a', 'play', 'unmount 1', 'mount b', 'unmount 2']);
+    });
+
+    test('cleans up what the previous render registered when the args are updated', async () => {
+        const calls = [];
+        const decorator = (storyFn, context) => {
+            context.onUnmount(() => calls.push(`cleanup ${context.args.label}`));
+            return storyFn();
+        };
+        const project = {
+            adapter: {
+                mount: () => () => calls.push('unmount'),
+                update: (result) => calls.push(`update ${result}`),
+            },
+            render: (args) => args.label,
+            decorators: [decorator],
+        };
+        const composed = composeStory('S', { args: { label: 'a' } }, { title: 'T' }, project);
+        const run = await composed.run({ canvasElement });
+        await run.update({ label: 'b' });
+        expect(calls).toEqual(['update b', 'cleanup a']);
+        await run();
+        expect(calls).toEqual(['update b', 'cleanup a', 'unmount', 'cleanup b']);
+    });
+
     test('runs the cleanups registered by the decorators when the story unmounts or fails to mount', async () => {
         const calls = [];
         const decorator = (storyFn, context) => {

@@ -121,7 +121,7 @@ Globs of the stories modules, relative to the Vite root.
 
 Type: `string`
 
-The module whose default export are the project annotations.
+The module whose default export are the project annotations. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story cannot be rendered without an adapter.
 
 ## A story in any page
 

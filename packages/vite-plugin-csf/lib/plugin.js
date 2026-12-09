@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { normalizePath } from 'vite';
 import { buildStoriesIndex, extractSources } from './indexer.js';
 
 export { buildArgTypesIndex } from './cem.js';
@@ -104,7 +105,8 @@ export default function csfPlugin(options) {
                 const { entries, importPaths } = buildStoriesIndex(root, options.stories);
                 loaded = JSON.stringify(entries);
                 const importers = importPaths.map(
-                    (path) => `    ${literal(path)}: () => import(${literal(resolve(root, path.slice(1)))}),`
+                    (path) =>
+                        `    ${literal(path)}: () => import(${literal(normalizePath(resolve(root, path.slice(1))))}),`
                 );
                 const sources = importPaths.map(
                     (path) => `    ${literal(path)}: () => import(${literal(`${SOURCE_PREFIX}${path.slice(1)}`)}),`

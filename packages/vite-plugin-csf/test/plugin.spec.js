@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
+import { normalizePath } from 'vite';
 import { describe, expect, test, vi } from 'vitest';
 import csfPlugin from '../lib/plugin.js';
 
@@ -58,6 +58,13 @@ describe('modules of the stories', () => {
         expect(code).not.toContain('</script>');
         const json = code.match(/^export const entries = JSON\.parse\((.*)\);$/m)?.[1];
         expect(JSON.parse(new Function(`return ${json}`)())[0].title).toBe('A </script> tag');
+    });
+
+    test('the index imports the stories modules by their paths with `/`, on Windows too', async () => {
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/index');
+        expect(code).toContain(
+            `"/script.stories.ts": () => import("${normalizePath(join(root, 'script.stories.ts'))}")`
+        );
     });
 
     test('the sources of the stories escape the characters that would close a script', async () => {

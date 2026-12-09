@@ -56,7 +56,7 @@ export default function mdxPlugin(options) {
 ${components}
 ${String(compiled.value).replace(/export\s+default\s+function\s+MDXContent\s*\(/, 'function MDXContent(')}
 
-export default renderToString(MDXContent({ components: { ...__components } })).replace(/\\n{2,}/gm, '\\n\\n');
+export default renderToString(MDXContent({ components: { ...__components } }));
 `;
             },
         },

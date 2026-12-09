@@ -1,13 +1,17 @@
 import './custom-elements.js';
+import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
+import { defaultHandlers, toMarkdown } from 'mdast-util-to-markdown';
 import { isValidElement } from 'react';
 
 /**
+ * @import { Html, ListItem, Nodes, PhrasingContent, Root, RootContent } from 'mdast'
+ * @import { Handle } from 'mdast-util-to-markdown'
  * @import { ReactElement, ReactNode } from 'react'
  */
 
 /**
  * The props the markdown reads of an element.
- * @typedef {{ children?: ReactNode; className?: string; href?: string; src?: string; alt?: string; [key: string]: unknown }} Props
+ * @typedef {{ children?: ReactNode; className?: string; href?: string; src?: string; alt?: string; title?: string; start?: number; [key: string]: unknown }} Props
  */
 
 /**
@@ -44,6 +48,40 @@ const BLOCK_ELEMENTS = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr', 'colgr
 const INDENT = '    ';
 
 /**
+ * The mdast nodes that are blocks: the others are phrasing content, grouped in paragraphs where blocks are expected.
+ */
+const FLOW_NODES = new Set(['blockquote', 'code', 'heading', 'html', 'list', 'paragraph', 'table', 'thematicBreak']);
+
+/**
+ * The markdown that the components returned: written as it is, not escaped like the text of the pages.
+ * @type {WeakSet<Nodes>}
+ */
+const MARKDOWN = new WeakSet();
+
+/**
+ * @param {string} value
+ * @returns {Html}
+ */
+function raw(value) {
+    /** @type {Html} */
+    const node = { type: 'html', value };
+    MARKDOWN.add(node);
+    return node;
+}
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+const escapeAttribute = (value) => escapeText(value).replace(/"/g, '&quot;');
+
+/**
  * Serialise the props of a React element to an HTML attribute string.
  * @param {Record<string, unknown>} props The element props (without `children`).
  * @returns {string} The serialised attributes, each prefixed with a space.
@@ -52,9 +90,32 @@ function formatAttributes(props) {
     return Object.entries(props)
         .filter(([, value]) => value != null && value !== false)
         .map(([key, value]) =>
-            value === true ? ` ${ATTRIBUTE_NAMES[key] ?? key}` : ` ${ATTRIBUTE_NAMES[key] ?? key}="${String(value)}"`
+            value === true
+                ? ` ${ATTRIBUTE_NAMES[key] ?? key}`
+                : ` ${ATTRIBUTE_NAMES[key] ?? key}="${escapeAttribute(String(value))}"`
         )
         .join('');
+}
+
+/**
+ * Call a function component. The strings it returns are markdown, written as they are, unless they are its own
+ * children (a component that returns its children, like `LinkTo`): text of the page.
+ * @template T
+ * @param {ReactElement<Props>} vnode
+ * @param {(node: ReactNode, markdown: boolean) => T} convert How a node is converted, and whether it is markdown.
+ * @returns {T[]}
+ */
+function renderComponent(vnode, convert) {
+    const type = /** @type {(props: Props) => ReactNode} */ (vnode.type);
+    const result = Reflect.apply(type, null, [vnode.props]);
+    const children = vnode.props.children;
+    if (result === children) {
+        return [convert(result, false)];
+    }
+    if (Array.isArray(result)) {
+        return result.map((item) => convert(item, item !== children));
+    }
+    return [convert(result, true)];
 }
 
 /**
@@ -63,18 +124,19 @@ function formatAttributes(props) {
  * elements are indented onto their own lines; inline content stays on one line.
  * @param {ReactNode} vnode The React virtual node to serialise.
  * @param {number} [depth] The current indentation depth.
+ * @param {boolean} [markdown] Whether the strings are the markdown that a component returned.
  * @returns {string} The HTML string representation of the virtual node.
  */
-function renderToHtml(vnode, depth = 0) {
-    if (typeof vnode === 'string') {
-        return vnode;
+function renderToHtml(vnode, depth = 0, markdown = false) {
+    if (typeof vnode === 'string' || typeof vnode === 'number' || typeof vnode === 'bigint') {
+        return markdown ? String(vnode) : escapeText(String(vnode));
     }
     if (Array.isArray(vnode)) {
-        return vnode.map((child) => renderToHtml(child, depth)).join('');
+        return vnode.map((child) => renderToHtml(child, depth, markdown)).join('');
     }
     if (isElement(vnode)) {
         if (typeof vnode.type === 'function') {
-            return renderToHtml(Reflect.apply(vnode.type, null, [vnode.props]), depth);
+            return renderComponent(vnode, (node, markdown) => renderToHtml(node, depth, markdown)).join('');
         }
         if (typeof vnode.type !== 'string') {
             return renderToHtml(vnode.props.children, depth);
@@ -105,88 +167,272 @@ function renderToHtml(vnode, depth = 0) {
 }
 
 /**
+ * The phrasing content of nodes: the blocks in a paragraph give their content.
+ * @param {Nodes[]} nodes
+ * @returns {PhrasingContent[]}
+ */
+function toPhrasing(nodes) {
+    return nodes.flatMap((node) => {
+        if (node.type === 'code') {
+            return [{ type: 'inlineCode', value: node.value }];
+        }
+        if (node.type === 'html' || !FLOW_NODES.has(node.type)) {
+            return [/** @type {PhrasingContent} */ (node)];
+        }
+        return 'children' in node ? toPhrasing(/** @type {Nodes[]} */ (node.children)) : [];
+    });
+}
+
+/**
+ * Whether a node is a block: the markdown of a component is a block when it has more than one line.
+ * @param {Nodes} node
+ * @returns {boolean}
+ */
+const isFlow = (node) =>
+    node.type === 'html' && MARKDOWN.has(node) ? node.value.includes('\n') : FLOW_NODES.has(node.type);
+
+/**
+ * Whether a node is white space or a line break.
+ * @param {PhrasingContent} node
+ * @returns {boolean}
+ */
+const isBlank = (node) => node.type === 'break' || (node.type === 'text' && !node.value.trim());
+
+/**
+ * The blocks of nodes: the phrasing content between the blocks becomes paragraphs, without the white space around
+ * (the new lines between the elements of a page).
+ * @param {Nodes[]} nodes
+ * @returns {RootContent[]}
+ */
+function toFlow(nodes) {
+    /** @type {RootContent[]} */
+    const blocks = [];
+    /** @type {PhrasingContent[]} */
+    let run = [];
+    const flush = () => {
+        const content = run.filter((node) => node.type !== 'text' || node.value);
+        run = [];
+        // The white space and the line breaks around a paragraph are not part of it.
+        while (content.length && isBlank(content[0])) {
+            content.shift();
+        }
+        while (content.length && isBlank(/** @type {PhrasingContent} */ (content.at(-1)))) {
+            content.pop();
+        }
+        const first = content[0];
+        if (first?.type === 'text') {
+            first.value = first.value.trimStart();
+        }
+        const last = content.at(-1);
+        if (last?.type === 'text') {
+            last.value = last.value.trimEnd();
+        }
+        if (!content.length) {
+            return;
+        }
+        // The markdown of a component alone is a block of its own.
+        if (content.length === 1 && content[0].type === 'html') {
+            blocks.push(content[0]);
+            return;
+        }
+        blocks.push({ type: 'paragraph', children: content });
+    };
+    for (const node of nodes) {
+        if (!isFlow(node)) {
+            run.push(/** @type {PhrasingContent} */ (node));
+            continue;
+        }
+        flush();
+        if (node.type === 'html') {
+            // Without the blank lines around the markdown of a component: the blocks are joined by one.
+            const value = node.value.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, '');
+            if (value) {
+                blocks.push({ ...node, value });
+            }
+            continue;
+        }
+        blocks.push(/** @type {RootContent} */ (node));
+    }
+    flush();
+    return blocks;
+}
+
+/**
+ * The text of a node, without its markup.
+ * @param {ReactNode} vnode
+ * @returns {string}
+ */
+function textOf(vnode) {
+    if (typeof vnode === 'string' || typeof vnode === 'number' || typeof vnode === 'bigint') {
+        return String(vnode);
+    }
+    if (Array.isArray(vnode)) {
+        return vnode.map(textOf).join('');
+    }
+    if (isElement(vnode)) {
+        return textOf(vnode.props.children);
+    }
+    return '';
+}
+
+/**
+ * The nodes of a value, flattened like the children of React.
+ * @param {ReactNode} vnode
+ * @returns {ReactNode[]}
+ */
+const childrenOf = (vnode) => [vnode].flat(Number.POSITIVE_INFINITY);
+
+/**
+ * Convert a React virtual node to mdast nodes.
+ * @param {ReactNode} vnode The React virtual node to convert.
+ * @param {boolean} [markdown] Whether the strings are the markdown that a component returned.
+ * @returns {Nodes[]}
+ */
+function toMdast(vnode, markdown = false) {
+    if (typeof vnode === 'string' || typeof vnode === 'number' || typeof vnode === 'bigint') {
+        const value = String(vnode);
+        if (!value) {
+            return [];
+        }
+        return [markdown ? raw(value) : { type: 'text', value }];
+    }
+    if (Array.isArray(vnode)) {
+        return vnode.flatMap((child) => toMdast(child, markdown));
+    }
+    if (!isElement(vnode)) {
+        return [];
+    }
+    if (typeof vnode.type === 'function') {
+        return renderComponent(vnode, toMdast).flat();
+    }
+    const props = vnode.props;
+    const children = () => toMdast(props.children);
+    const phrasing = () => toPhrasing(children());
+    switch (vnode.type) {
+        case 'h1':
+            return [{ type: 'heading', depth: 1, children: phrasing() }];
+        // Use a bold paragraph instead of a heading for a better Markdown preview in GitHub and VS Code.
+        // Then, downlevel the rest of the headings to avoid skipping heading levels.
+        case 'h2':
+            return [{ type: 'paragraph', children: [{ type: 'strong', children: phrasing() }] }];
+        case 'h3':
+            return [{ type: 'heading', depth: 2, children: phrasing() }];
+        case 'h4':
+            return [{ type: 'heading', depth: 3, children: phrasing() }];
+        case 'h5':
+            return [{ type: 'heading', depth: 4, children: phrasing() }];
+        case 'h6':
+            return [{ type: 'heading', depth: 5, children: phrasing() }];
+        case 'p':
+            return [{ type: 'paragraph', children: phrasing() }];
+        case 'strong':
+        case 'b':
+            return [{ type: 'strong', children: phrasing() }];
+        case 'em':
+        case 'i':
+            return [{ type: 'emphasis', children: phrasing() }];
+        case 'del':
+        case 's':
+            return [{ type: 'delete', children: phrasing() }];
+        case 'a':
+            return [{ type: 'link', url: props.href ?? '', title: props.title ?? null, children: phrasing() }];
+        case 'img':
+            return [{ type: 'image', url: props.src ?? '', alt: props.alt ?? '', title: props.title ?? null }];
+        case 'br':
+            return [{ type: 'break' }];
+        case 'hr':
+            return [{ type: 'thematicBreak' }];
+        case 'blockquote':
+            return [{ type: 'blockquote', children: /** @type {any} */ (toFlow(children())) }];
+        case 'pre': {
+            const code = childrenOf(props.children).find((child) => isElement(child) && child.type === 'code');
+            const className = isElement(code) ? code.props.className : undefined;
+            const lang = className?.startsWith('language-') ? className.slice('language-'.length) : null;
+            // Without the new line at the end of the code: the one before the closing fence.
+            const value = textOf(isElement(code) ? code.props.children : props.children).replace(/\r?\n$/, '');
+            return [{ type: 'code', lang, value }];
+        }
+        case 'code':
+            return [{ type: 'inlineCode', value: textOf(props.children) }];
+        case 'ul':
+        case 'ol': {
+            /** @type {ListItem[]} */
+            const items = childrenOf(props.children)
+                .filter((child) => isElement(child) && child.type === 'li')
+                .map((child) => {
+                    const item = /** @type {ReactElement<Props>} */ (child);
+                    // The items of a loose list have paragraphs, separated by a blank line.
+                    const spread = childrenOf(item.props.children).some((node) => isElement(node) && node.type === 'p');
+                    return {
+                        type: 'listItem',
+                        spread,
+                        children: /** @type {any} */ (toFlow(toMdast(item.props.children))),
+                    };
+                });
+            const ordered = vnode.type === 'ol';
+            return [
+                {
+                    type: 'list',
+                    ordered,
+                    start: ordered ? Number(props.start ?? 1) : null,
+                    spread: items.some((item) => item.spread),
+                    children: items,
+                },
+            ];
+        }
+        // Elements without a faithful Markdown equivalent: keep the raw HTML.
+        case 'table':
+        case 'details':
+            return [{ type: 'html', value: renderToHtml(vnode) }];
+        default:
+            return children();
+    }
+}
+
+/**
+ * The text after a line break starts on its own line: without the new line of the source.
+ * @param {Nodes} node
+ */
+function trimBreaks(node) {
+    if (!('children' in node)) {
+        return;
+    }
+    node.children.forEach((child, index) => {
+        const next = node.children[index + 1];
+        if (child.type === 'break' && next?.type === 'text') {
+            next.value = next.value.replace(/^[ \t]*\r?\n[ \t]*/, '');
+        }
+        trimBreaks(child);
+    });
+}
+
+/**
+ * The text, escaped where it would be markdown. An `&` is escaped only before what reads as a character reference
+ * (`&amp;`): `Drag&Drop` stays as it is.
+ * @type {Handle}
+ */
+const text = (node, parent, state, info) =>
+    defaultHandlers
+        .text(node, parent, state, info)
+        .replace(/(^|[^\\])((?:\\\\)*)\\&(?!#|[A-Za-z][A-Za-z0-9]*;)/g, '$1$2&');
+
+/**
  * Convert a React virtual node to a Markdown string.
  * @param {ReactNode} vnode The React virtual node to convert.
  * @returns {string} The Markdown string representation of the virtual node.
  */
 export function renderToString(vnode) {
-    if (typeof vnode === 'string') {
-        return vnode;
-    }
-    if (Array.isArray(vnode)) {
-        return vnode.map((child) => renderToString(child)).join('');
-    }
-    if (isElement(vnode)) {
-        if (typeof vnode.type === 'function') {
-            return renderToString(Reflect.apply(vnode.type, null, [vnode.props]));
-        }
-        switch (vnode.type) {
-            case 'h1':
-                return `\n# ${renderToString(vnode.props.children)}\n`;
-            // Use a bold paragraph instead of a heading for a better Markdown preview in GitHub and VS Code.
-            // Then, downlevel the rest of the headings to avoid skipping heading levels.
-            case 'h2':
-                return `\n**${renderToString(vnode.props.children)}**\n`;
-            case 'h3':
-                return `\n## ${renderToString(vnode.props.children)}\n`;
-            case 'h4':
-                return `\n### ${renderToString(vnode.props.children)}\n`;
-            case 'h5':
-                return `\n#### ${renderToString(vnode.props.children)}\n`;
-            case 'h6':
-                return `\n##### ${renderToString(vnode.props.children)}\n`;
-            case 'p':
-                return `\n${renderToString(vnode.props.children)}\n`;
-            case 'strong':
-                return `**${renderToString(vnode.props.children)}**`;
-            case 'em':
-                return `*${renderToString(vnode.props.children)}*`;
-            case 'a':
-                return `[${renderToString(vnode.props.children)}](${vnode.props.href})`;
-            case 'img':
-                return `![${vnode.props.alt ?? ''}](${vnode.props.src})`;
-            case 'br':
-                return '\n';
-            case 'hr':
-                return '\n---\n';
-            case 'blockquote':
-                return `\n> ${renderToString(vnode.props.children).trim().replace(/\n/g, '\n> ')}\n`;
-            case 'pre': {
-                let language = '';
-                const children = [vnode.props.children].flatMap((c) => {
-                    if (isElement(c) && c.type === 'code') {
-                        if (c.props.className?.startsWith('language-')) {
-                            language = c.props.className.slice('language-'.length);
-                        }
-                        return c.props.children;
-                    }
-                    return c;
-                });
-                return `\n\`\`\`${language}\n${renderToString(children).trim()}\n\`\`\`\n`;
-            }
-            case 'code':
-                return `\`${renderToString(vnode.props.children)}\``;
-            case 'ul':
-                return `\n${renderToString(vnode.props.children)}\n`;
-            case 'ol': {
-                const children = Array.isArray(vnode.props.children) ? vnode.props.children : [vnode.props.children];
-                const items = [];
-                for (const child of children) {
-                    if (isElement(child) && child.type === 'li') {
-                        items.push(`${items.length + 1}. ${renderToString(child.props.children)}`);
-                    }
-                }
-                return `\n${items.join('\n')}\n`;
-            }
-            case 'li':
-                return `- ${renderToString(vnode.props.children)}`;
-            // Elements without a faithful Markdown equivalent: keep the raw HTML.
-            case 'table':
-            case 'details':
-                return `\n${renderToHtml(vnode)}\n`;
-            default:
-                return renderToString(vnode.props.children);
-        }
-    }
-    return '';
+    /** @type {Root} */
+    const tree = { type: 'root', children: toFlow(toMdast(vnode)) };
+    trimBreaks(tree);
+    return toMarkdown(tree, {
+        bullet: '-',
+        emphasis: '*',
+        strong: '*',
+        fence: '`',
+        rule: '-',
+        listItemIndent: 'one',
+        handlers: { text },
+        extensions: [gfmStrikethroughToMarkdown()],
+    });
 }

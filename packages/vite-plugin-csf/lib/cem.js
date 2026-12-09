@@ -1,5 +1,7 @@
-import type { ClassField, CustomElementDeclaration, Declaration, Package } from 'custom-elements-manifest';
-import type { ArgTypes } from './types.ts';
+/**
+ * @import { ClassField, CustomElementDeclaration, Declaration, Package } from 'custom-elements-manifest'
+ * @import { ArgTypes } from './types.js'
+ */
 
 /**
  * Derive argTypes from a Custom Elements Manifest.
@@ -7,32 +9,66 @@ import type { ArgTypes } from './types.ts';
  * the other parts of the manifest (events, slots, CSS, methods) are left to the docs blocks.
  */
 
-const stripNullish = (text: string) =>
+/**
+ * @param {string} text
+ * @returns {string[]}
+ */
+const stripNullish = (text) =>
     text
         .split('|')
         .map((part) => part.trim())
         .filter((part) => part && part !== 'undefined' && part !== 'null');
 
-export const isStringLiteral = (part: string): boolean => /^(['"`]).*\1$/.test(part);
-const isNumberLiteral = (part: string) => /^-?\d+(\.\d+)?$/.test(part);
-export const unquote = (part: string): string => part.slice(1, -1);
+/**
+ * @param {string} part
+ * @returns {boolean}
+ */
+export const isStringLiteral = (part) => /^(['"`]).*\1$/.test(part);
 
-export const isCustomElement = (
-    declaration: Declaration
-): declaration is CustomElementDeclaration & { tagName: string } =>
+/**
+ * @param {string} part
+ * @returns {boolean}
+ */
+const isNumberLiteral = (part) => /^-?\d+(\.\d+)?$/.test(part);
+
+/**
+ * @param {string} part
+ * @returns {string}
+ */
+export const unquote = (part) => part.slice(1, -1);
+
+/**
+ * @param {Declaration} declaration
+ * @returns {declaration is CustomElementDeclaration & { tagName: string }}
+ */
+export const isCustomElement = (declaration) =>
     'tagName' in declaration && typeof declaration.tagName === 'string' && declaration.tagName !== '';
 
-/** Members of the public API: not private or protected, and not named like internals (`_foo`, `#foo`). */
-export const isPublicMember = (member: { name: string; privacy?: string }): boolean =>
+/**
+ * Members of the public API: not private or protected, and not named like internals (`_foo`, `#foo`).
+ * @param {{ name: string; privacy?: string }} member
+ * @returns {boolean}
+ */
+export const isPublicMember = (member) =>
     (!member.privacy || member.privacy === 'public') && !member.name.startsWith('_') && !member.name.startsWith('#');
 
-/** `:state` attributes are internal states reflected for CSS, not inputs. */
-export const isStateAttribute = (name: string | undefined): boolean => name?.startsWith(':') ?? false;
+/**
+ * `:state` attributes are internal states reflected for CSS, not inputs.
+ * @param {string | undefined} name
+ * @returns {boolean}
+ */
+export const isStateAttribute = (name) => name?.startsWith(':') ?? false;
 
-type Inferred = { control: false | { type: string }; options?: (string | number)[]; type?: string };
+/**
+ * @typedef {{ control: false | { type: string }; options?: (string | number)[]; type?: string }} Inferred
+ */
 
-/** Infer the control from the TypeScript type text. Unknown types (classes, enums, functions) have no control. */
-export function inferControl(typeText: string | undefined): Inferred {
+/**
+ * Infer the control from the TypeScript type text. Unknown types (classes, enums, functions) have no control.
+ * @param {string | undefined} typeText
+ * @returns {Inferred}
+ */
+export function inferControl(typeText) {
     const parts = stripNullish(typeText ?? '');
     if (!parts.length) {
         return { control: false };
@@ -55,20 +91,32 @@ export function inferControl(typeText: string | undefined): Inferred {
     return { control: false };
 }
 
-/** The analyzer adds the reflected attribute name to the field. */
-type Field = ClassField & { attribute?: string };
+/**
+ * The analyzer adds the reflected attribute name to the field.
+ * @typedef {ClassField & { attribute?: string }} Field
+ */
 
-const isField = (member: unknown): member is Field => (member as { kind?: string }).kind === 'field';
+/**
+ * @param {unknown} member
+ * @returns {member is Field}
+ */
+const isField = (member) => /** @type {{ kind?: string }} */ (member).kind === 'field';
 
-export function extractArgTypes(declaration: CustomElementDeclaration): ArgTypes {
-    const argTypes: ArgTypes = {};
+/**
+ * The argTypes of the public, writable properties of an element.
+ * @param {CustomElementDeclaration} declaration
+ * @returns {ArgTypes}
+ */
+export function extractArgTypes(declaration) {
+    /** @type {ArgTypes} */
+    const argTypes = {};
     for (const member of declaration.members ?? []) {
         if (!isField(member) || member.static || !isPublicMember(member)) {
             continue;
         }
         const inferred =
             member.readonly || isStateAttribute(member.attribute)
-                ? { control: false as const }
+                ? /** @type {Inferred} */ ({ control: false })
                 : inferControl(member.type?.text);
         if (inferred.control === false) {
             // Not controllable (states, read-only, classes, enums, functions...): keep the index small. A story can still
@@ -91,9 +139,15 @@ export function extractArgTypes(declaration: CustomElementDeclaration): ArgTypes
     return argTypes;
 }
 
-/** `{ 'dna-button': argTypes }` for every custom element of the manifest. */
-export function buildArgTypesIndex(manifest: Package): Record<string, ArgTypes> {
-    const index: Record<string, ArgTypes> = {};
+/**
+ * `{ 'dna-button': argTypes }` for every custom element of the manifest: the whole manifest of a project, or the one
+ * of an element (`virtual:custom-elements/<tag>` of `@chialab/vite-plugin-cem`).
+ * @param {Package} manifest
+ * @returns {Record<string, ArgTypes>}
+ */
+export function buildArgTypesIndex(manifest) {
+    /** @type {Record<string, ArgTypes>} */
+    const index = {};
     for (const declaration of manifest.modules.flatMap((module) => module.declarations ?? [])) {
         if (isCustomElement(declaration)) {
             index[declaration.tagName] = extractArgTypes(declaration);

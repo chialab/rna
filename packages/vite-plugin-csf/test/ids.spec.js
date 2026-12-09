@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { storyNameFromExport, toId } from '../src/ids.ts';
+import { storyNameFromExport, toId } from '../lib/ids.js';
 
 describe('ids', () => {
     test('generates Storybook compatible ids', () => {

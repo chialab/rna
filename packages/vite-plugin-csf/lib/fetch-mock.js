@@ -1,28 +1,40 @@
-import type { Decorator } from './types.ts';
+/**
+ * @import { Decorator } from './types.js'
+ */
 
-export type MockRoute = {
-    matcher: (url: URL, options?: RequestInit) => boolean;
-    response: Response | (ResponseInit & { body?: BodyInit });
-    delay?: number;
-};
+/**
+ * A route of the `fetchMock` parameter: the requests it answers and its response.
+ * @typedef {Object} MockRoute
+ * @property {(url: URL, options?: RequestInit) => boolean} matcher Whether the route answers the request.
+ * @property {Response | (ResponseInit & { body?: BodyInit })} response The response, or what to build it with.
+ * @property {number} [delay] Milliseconds to wait before answering.
+ */
+
+/**
+ * The `fetchMock` parameter of a story: the routes that answer in place of the network.
+ * @typedef {Object} FetchMockParameters
+ * @property {MockRoute[]} [mocks]
+ */
 
 const nativeFetch = globalThis.fetch;
-
-/** The `fetchMock` parameter of a story: the routes that answer in place of the network. */
-export type FetchMockParameters = {
-    mocks?: MockRoute[];
-};
 
 /**
  * Mocks `fetch` while a story renders, with the routes of its `fetchMock` parameter (the same contract of the Storybook
  * addon): the first route whose `matcher` accepts the request answers, after `delay` milliseconds; any other request
  * goes to the network. A story without routes gets the native `fetch` back.
+ * @type {Decorator}
  */
-export const withFetchMock: Decorator = (storyFn, { parameters }) => {
+export const withFetchMock = (storyFn, { parameters }) => {
     globalThis.fetch = nativeFetch;
-    const routes = ((parameters.fetchMock as FetchMockParameters | undefined)?.mocks ?? []).slice();
+    const fetchMock = /** @type {FetchMockParameters | undefined} */ (parameters.fetchMock);
+    const routes = (fetchMock?.mocks ?? []).slice();
     if (routes.length) {
-        globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        /**
+         * @param {RequestInfo | URL} input
+         * @param {RequestInit} [init]
+         * @returns {Promise<Response>}
+         */
+        globalThis.fetch = async (input, init) => {
             const request = typeof input === 'object' && !(input instanceof URL) ? input : undefined;
             const url = new URL(
                 typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,

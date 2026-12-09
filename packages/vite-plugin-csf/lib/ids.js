@@ -2,7 +2,11 @@
  * Storybook-compatible id generation, so that existing links (`?path=/story/<id>`) keep working.
  */
 
-export function sanitize(value: string): string {
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+export function sanitize(value) {
     return (
         value
             .toLowerCase()
@@ -14,12 +18,21 @@ export function sanitize(value: string): string {
     );
 }
 
-export function toId(title: string, name: string): string {
+/**
+ * @param {string} title
+ * @param {string} name
+ * @returns {string}
+ */
+export function toId(title, name) {
     return `${sanitize(title)}--${sanitize(name)}`;
 }
 
-/** `ButtonWithIcon` → `Button With Icon` (same as Storybook's `storyNameFromExport`). */
-export function storyNameFromExport(exportName: string): string {
+/**
+ * `ButtonWithIcon` → `Button With Icon` (same as Storybook's `storyNameFromExport`).
+ * @param {string} exportName
+ * @returns {string}
+ */
+export function storyNameFromExport(exportName) {
     return exportName
         .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
         .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')

@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { findStory, mountStoryOf, type StoriesIndex } from '../src/mount.ts';
-import type { Adapter, ProjectAnnotations } from '../src/types.ts';
+import { findStory, mountStoryOf } from '../lib/mount.js';
 
-const canvasElement = {} as HTMLElement;
+const canvasElement = {};
 
-function create(mounted: unknown[] = [], unmounted: unknown[] = []): ProjectAnnotations<string> {
-    const adapter: Adapter<string> = {
+function create(mounted = [], unmounted = []) {
+    const adapter = {
         mount(result) {
             mounted.push(result);
             return () => {
@@ -17,7 +16,7 @@ function create(mounted: unknown[] = [], unmounted: unknown[] = []): ProjectAnno
     return { adapter };
 }
 
-function index(loads: string[] = []): StoriesIndex {
+function index(loads = []) {
     return {
         entries: [
             {
@@ -46,7 +45,7 @@ function index(loads: string[] = []): StoriesIndex {
                     WithLabel: {
                         name: 'With label',
                         args: { label: 'Name' },
-                        render: (args: { label: string }) => args.label,
+                        render: (args) => args.label,
                     },
                 };
             },
@@ -56,7 +55,7 @@ function index(loads: string[] = []): StoriesIndex {
 
 describe('findStory', () => {
     test('imports the module of a story and composes it', async () => {
-        const loads: string[] = [];
+        const loads = [];
         const story = await findStory('forms-input--with-label', index(loads), create());
         expect(loads).toEqual(['./input.stories.ts']);
         expect(story?.name).toBe('With label');
@@ -71,8 +70,8 @@ describe('findStory', () => {
 
 describe('mountStoryOf', () => {
     test('renders the story with the adapter, gives its source and unmounts it', async () => {
-        const mounted: unknown[] = [];
-        const unmounted: unknown[] = [];
+        const mounted = [];
+        const unmounted = [];
         const result = await mountStoryOf(
             'forms-input--with-label',
             canvasElement,

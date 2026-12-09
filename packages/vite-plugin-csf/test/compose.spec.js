@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { composeStory, mergeParameters } from '../src/compose.ts';
-import type { Adapter, ProjectAnnotations } from '../src/types.ts';
+import { composeStory, mergeParameters } from '../lib/compose.js';
 
-const canvasElement = {} as HTMLElement;
+const canvasElement = {};
 
-const create = (mounted: unknown[] = []): ProjectAnnotations<string> => {
-    const adapter: Adapter<string> = {
+const create = (mounted = []) => {
+    const adapter = {
         mount(result) {
             mounted.push(result);
         },
@@ -15,7 +14,7 @@ const create = (mounted: unknown[] = []): ProjectAnnotations<string> => {
 
 describe('composeStory', () => {
     test('merges annotations with the project < meta < story precedence', async () => {
-        const mounted: unknown[] = [];
+        const mounted = [];
         const composed = composeStory(
             'MyStory',
             { args: { b: 'story' }, parameters: { layout: 'fullscreen', docs: { a: 1 } } },
@@ -29,7 +28,7 @@ describe('composeStory', () => {
         expect(composed.parameters).toEqual({ layout: 'fullscreen', docs: { a: 1, b: 2 } });
 
         await composed.run({ canvasElement, args: { c: 'override' } });
-        expect(JSON.parse(mounted[0] as string)).toEqual({ a: 'meta', b: 'story', c: 'override' });
+        expect(JSON.parse(mounted[0])).toEqual({ a: 'meta', b: 'story', c: 'override' });
     });
 
     test('inferred argTypes have the lowest precedence and control: false wins', () => {
@@ -53,8 +52,8 @@ describe('composeStory', () => {
     });
 
     test('story decorators are the innermost, project decorators the outermost', async () => {
-        const mounted: unknown[] = [];
-        const wrap = (name: string) => (storyFn: () => string) => `${name}(${storyFn()})`;
+        const mounted = [];
+        const wrap = (name) => (storyFn) => `${name}(${storyFn()})`;
         const composed = composeStory(
             'S',
             { decorators: [wrap('story')] },
@@ -66,8 +65,8 @@ describe('composeStory', () => {
     });
 
     test('runs render, mount, play in order and unmounts on cleanup', async () => {
-        const calls: string[] = [];
-        const project: ProjectAnnotations<string> = {
+        const calls = [];
+        const project = {
             adapter: {
                 mount: () => {
                     calls.push('mount');

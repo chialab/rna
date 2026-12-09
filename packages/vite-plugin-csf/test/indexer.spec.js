@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { extractSources, parseCsf } from '../src/indexer.ts';
+import { extractSources, parseCsf } from '../lib/indexer.js';
 
 describe('parseCsf', () => {
     test('reads the meta through an identifier and the exported stories', () => {

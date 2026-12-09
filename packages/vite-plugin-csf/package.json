@@ -5,35 +5,31 @@
   "description": "Component Story Format for any renderer: the types and the composition of the stories, their static index and their project annotations as Vite modules.",
   "exports": {
     ".": {
-      "types": "./types/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./types/types.d.ts",
+      "default": "./lib/index.js"
     },
     "./cem": {
       "types": "./types/cem.d.ts",
-      "default": "./dist/cem.js"
+      "default": "./lib/cem.js"
     },
     "./client": {
       "types": "./client.d.ts"
     },
     "./decorators": {
       "types": "./types/decorators.d.ts",
-      "default": "./dist/decorators.js"
+      "default": "./lib/decorators.js"
     },
     "./page": {
       "types": "./types/page.d.ts",
-      "default": "./dist/page.js"
+      "default": "./lib/page.js"
     },
     "./reference": {
       "types": "./types/reference.d.ts",
-      "default": "./dist/reference.js"
-    },
-    "./visual-regression": {
-      "types": "./types/visual-regression.d.ts",
-      "default": "./dist/visual-regression.js"
+      "default": "./lib/reference.js"
     },
     "./vite": {
       "types": "./types/plugin.d.ts",
-      "default": "./dist/plugin.js"
+      "default": "./lib/plugin.js"
     },
     "./package.json": "./package.json"
   },
@@ -52,7 +48,7 @@
     "web-components"
   ],
   "files": [
-    "dist",
+    "lib",
     "types",
     "client.d.ts",
     "package.json",
@@ -65,17 +61,9 @@
     "tinyglobby": "^0.2.17"
   },
   "peerDependencies": {
-    "@chialab/vitest-csf-visual-regression": "^4.0.3",
     "vite": "^8.0.0"
   },
-  "peerDependenciesMeta": {
-    "@chialab/vitest-csf-visual-regression": {
-      "optional": true
-    }
-  },
   "devDependencies": {
-    "@chialab/vitest-csf-visual-regression": "^4.0.3",
-    "typescript": "^6.0.3",
     "vite": "^8.2.2"
   }
 }

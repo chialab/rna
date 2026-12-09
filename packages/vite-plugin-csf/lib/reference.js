@@ -1,57 +1,60 @@
-import type { ClassMethod, CustomElementDeclaration, Package } from 'custom-elements-manifest';
-import { isCustomElement, isPublicMember, isStateAttribute } from './cem.ts';
+import { isCustomElement, isPublicMember, isStateAttribute } from './cem.js';
+
+/**
+ * @import { ClassMethod, CustomElementDeclaration, Package } from 'custom-elements-manifest'
+ */
 
 /**
  * The API of every custom element, for the `ArgTypes` block of the docs: everything the Custom Elements Manifest knows,
- * not only the properties that can have a control (those are in `core/cem.ts`).
+ * not only the properties that can have a control (those are in `cem.js`).
  */
 
-export interface ReferenceItem {
-    name: string;
-    description?: string;
-    /** Type of a property, attribute or event; signature of a method. */
-    type?: string;
-    default?: string;
-    deprecated?: string | boolean;
-    /** The attribute that reflects a property. */
-    attribute?: string;
-}
+/**
+ * @typedef {Object} ReferenceItem
+ * @property {string} name
+ * @property {string} [description]
+ * @property {string} [type] Type of a property, attribute or event; signature of a method.
+ * @property {string} [default]
+ * @property {string | boolean} [deprecated]
+ * @property {string} [attribute] The attribute that reflects a property.
+ */
 
-export interface ReferenceSection {
-    id: string;
-    title: string;
-    items: ReferenceItem[];
-}
+/**
+ * @typedef {Object} ReferenceSection
+ * @property {string} id
+ * @property {string} title
+ * @property {ReferenceItem[]} items
+ */
 
-export interface ElementReference {
-    tag: string;
-    /** The native element a customized built-in extends (`<button is="dna-button">`). */
-    extend?: string;
-    description?: string;
-    sections: ReferenceSection[];
-}
+/**
+ * @typedef {Object} ElementReference
+ * @property {string} tag
+ * @property {string} [extend] The native element a customized built-in extends (`<button is="dna-button">`).
+ * @property {string} [description]
+ * @property {ReferenceSection[]} sections
+ */
 
-interface Named {
-    name?: string;
-    description?: string;
-    deprecated?: string | boolean;
-    type?: { text?: string };
-    default?: string;
-}
+/**
+ * @typedef {Object} Named
+ * @property {string} [name]
+ * @property {string} [description]
+ * @property {string | boolean} [deprecated]
+ * @property {{ text?: string }} [type]
+ * @property {string} [default]
+ * @property {string} [attribute]
+ */
 
-type Member = {
-    kind: string;
-    name: string;
-    static?: boolean;
-    privacy?: string;
-    description?: string;
-    deprecated?: string | boolean;
-    type?: { text?: string };
-    default?: string;
-    attribute?: string;
-};
+/**
+ * @typedef {Named & { kind: string; name: string; static?: boolean; privacy?: string }} Member
+ */
 
-const item = (source: Named & { attribute?: string }, extra: Partial<ReferenceItem> = {}): ReferenceItem => ({
+/**
+ * @param {Named} source
+ * @param {Partial<ReferenceItem>} [extra]
+ * @returns {ReferenceItem}
+ */
+
+const item = (source, extra = {}) => ({
     name: source.name ?? '',
     ...(source.description ? { description: source.description } : {}),
     ...(source.type?.text ? { type: source.type.text } : {}),
@@ -61,22 +64,31 @@ const item = (source: Named & { attribute?: string }, extra: Partial<ReferenceIt
     ...extra,
 });
 
-/** `(a: string, b?: number): void` */
-export function signature(method: ClassMethod): string {
+/**
+ * `(a: string, b?: number): void`
+ * @param {ClassMethod} method
+ * @returns {string}
+ */
+export function signature(method) {
     const params = (method.parameters ?? [])
         .map((param) => `${param.name}${param.optional ? '?' : ''}: ${param.type?.text ?? 'any'}`)
         .join(', ');
     return `(${params}): ${method.return?.type?.text ?? 'void'}`;
 }
 
-/** Sections of an element, in reading order. Empty ones are left out. */
-export function referenceOf(declaration: CustomElementDeclaration): ReferenceSection[] {
-    const members = ((declaration.members ?? []) as Member[]).filter(isPublicMember);
+/**
+ * Sections of an element, in reading order. Empty ones are left out.
+ * @param {CustomElementDeclaration} declaration
+ * @returns {ReferenceSection[]}
+ */
+export function referenceOf(declaration) {
+    const members = /** @type {Member[]} */ (declaration.members ?? []).filter(isPublicMember);
     const fields = members.filter((member) => member.kind === 'field');
     const methods = members.filter((member) => member.kind === 'method');
-    const extras = declaration as CustomElementDeclaration & { icons?: Named[]; locale?: Named[] };
+    const extras = /** @type {CustomElementDeclaration & { icons?: Named[]; locale?: Named[] }} */ (declaration);
 
-    const sections: ReferenceSection[] = [
+    /** @type {ReferenceSection[]} */
+    const sections = [
         {
             id: 'properties',
             title: 'Properties',
@@ -96,7 +108,9 @@ export function referenceOf(declaration: CustomElementDeclaration): ReferenceSec
             title: 'Methods',
             items: methods
                 .filter((member) => !member.static)
-                .map((member) => item(member, { type: signature(member as unknown as ClassMethod) })),
+                .map((member) =>
+                    item(member, { type: signature(/** @type {ClassMethod} */ (/** @type {unknown} */ (member))) })
+                ),
         },
         {
             id: 'events',
@@ -143,23 +157,33 @@ export function referenceOf(declaration: CustomElementDeclaration): ReferenceSec
             title: 'Static methods',
             items: methods
                 .filter((member) => member.static)
-                .map((member) => item(member, { type: signature(member as unknown as ClassMethod) })),
+                .map((member) =>
+                    item(member, { type: signature(/** @type {ClassMethod} */ (/** @type {unknown} */ (member))) })
+                ),
         },
     ];
     return sections.filter((section) => section.items.length > 0);
 }
 
-/** `{ 'dna-button': reference }` for every custom element of the manifest. */
-export function buildReferenceIndex(manifest: Package): Record<string, ElementReference> {
-    const index: Record<string, ElementReference> = {};
+/**
+ * `{ 'dna-button': reference }` for every custom element of the manifest: the whole manifest of a project, or the one
+ * of an element (`virtual:custom-elements/<tag>` of `@chialab/vite-plugin-cem`).
+ * @param {Package} manifest
+ * @returns {Record<string, ElementReference>}
+ */
+export function buildReferenceIndex(manifest) {
+    /** @type {Record<string, ElementReference>} */
+    const index = {};
     const definitions = manifest.modules.flatMap((module) => module.exports ?? []);
     for (const declaration of manifest.modules.flatMap((module) => module.declarations ?? [])) {
         if (!isCustomElement(declaration)) {
             continue;
         }
-        const definition = definitions.find(
-            (entry) => entry.kind === 'custom-element-definition' && entry.declaration?.name === declaration.name
-        ) as { extend?: string } | undefined;
+        const definition = /** @type {{ extend?: string } | undefined} */ (
+            definitions.find(
+                (entry) => entry.kind === 'custom-element-definition' && entry.declaration?.name === declaration.name
+            )
+        );
         index[declaration.tagName] = {
             tag: declaration.tagName,
             ...(definition?.extend ? { extend: definition.extend } : {}),

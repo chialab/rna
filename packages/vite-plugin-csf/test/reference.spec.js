@@ -1,6 +1,5 @@
-import type { Package } from 'custom-elements-manifest';
 import { describe, expect, it } from 'vitest';
-import { buildReferenceIndex } from '../src/reference.ts';
+import { buildReferenceIndex } from '../lib/reference.js';
 
 const manifest = {
     schemaVersion: '2.0.0',
@@ -40,11 +39,11 @@ const manifest = {
             ],
         },
     ],
-} as unknown as Package;
+};
 
 describe('buildReferenceIndex', () => {
     const reference = buildReferenceIndex(manifest)['dna-foo'];
-    const section = (id: string) => reference?.sections.find((item) => item.id === id);
+    const section = (id) => reference?.sections.find((item) => item.id === id);
 
     it('indexes custom elements only', () => {
         expect(Object.keys(buildReferenceIndex(manifest))).toEqual(['dna-foo']);

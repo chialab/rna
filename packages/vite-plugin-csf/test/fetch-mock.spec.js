@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { StoryContext } from '../src/types.ts';
 
 // The decorator keeps the `fetch` it finds when loaded as the native one: load it after the stub of the network.
 const network = vi.fn(async () => new Response('network'));
 vi.stubGlobal('fetch', network);
-const { withFetchMock } = await import('../src/fetch-mock.ts');
+const { withFetchMock } = await import('../lib/fetch-mock.js');
 
-const render = (parameters: Record<string, unknown>) =>
-    withFetchMock(() => 'story', { parameters } as unknown as StoryContext);
+const render = (parameters) => withFetchMock(() => 'story', { parameters });
 
 describe('withFetchMock', () => {
     afterEach(() => {
@@ -20,7 +18,7 @@ describe('withFetchMock', () => {
             render({
                 fetchMock: {
                     mocks: [
-                        { matcher: (url: URL) => url.pathname === '/a', response: { body: 'a', status: 201 } },
+                        { matcher: (url) => url.pathname === '/a', response: { body: 'a', status: 201 } },
                         { matcher: () => true, response: new Response('any') },
                     ],
                 },

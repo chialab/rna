@@ -1,6 +1,5 @@
-import type { CustomElementDeclaration, Package } from 'custom-elements-manifest';
 import { describe, expect, test } from 'vitest';
-import { buildArgTypesIndex, extractArgTypes, inferControl } from '../src/cem.ts';
+import { buildArgTypesIndex, extractArgTypes, inferControl } from '../lib/cem.js';
 
 describe('inferControl', () => {
     test.each([
@@ -44,7 +43,7 @@ describe('extractArgTypes', () => {
             { kind: 'field', name: 'shared', type: { text: 'string' }, static: true },
             { kind: 'method', name: 'show' },
         ],
-    } as unknown as CustomElementDeclaration;
+    };
 
     test('keeps the public writable properties that can be controlled', () => {
         const argTypes = extractArgTypes(declaration);
@@ -98,7 +97,7 @@ describe('buildArgTypesIndex', () => {
                 ],
             },
         ],
-    } as unknown as Package;
+    };
 
     test('indexes the argTypes of every custom element by tag name', () => {
         const index = buildArgTypesIndex(manifest);

@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { changedGlobals, defaultGlobals, normalizeGlobals } from '../src/globals.ts';
-import type { GlobalType } from '../src/types.ts';
+import { changedGlobals, defaultGlobals, normalizeGlobals } from '../lib/globals.js';
 
-const types: GlobalType[] = [
+const types = [
     {
         id: 'theme',
         label: 'Theme',

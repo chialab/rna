@@ -142,15 +142,14 @@ export const Loaded: StoryObj = {
 
 ## Custom Elements Manifest
 
-`@chialab/vite-plugin-csf/cem` turns a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) into the `argTypes` of the elements (`buildArgTypesIndex`), with the controls inferred from the types of the properties: give them to the stories with the `inferArgTypes` function of the project annotations. With the `split` modules of [vite-plugin-cem](./vite-plugin-cem#split), a page loads only the `argTypes` of the elements it shows. `@chialab/vite-plugin-csf/reference` makes the reference of the elements (properties, attributes, events, slots, CSS parts and properties) for their API tables.
+`@chialab/vite-plugin-csf/cem` turns a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) into the `argTypes` of the elements (`buildArgTypesIndex`), with the controls inferred from the types of the properties: give them to the stories with the `inferArgTypes` function of the project annotations. `@chialab/vite-plugin-csf/reference` makes the reference of the elements (properties, attributes, events, slots, CSS parts and properties) for their API tables (`buildReferenceIndex`).
 
-## Visual regression
-
-`@chialab/vite-plugin-csf/visual-regression` makes the `framework` module of [`@chialab/vitest-csf-visual-regression`](https://github.com/chialab/rna/tree/main/packages/vitest-csf-visual-regression) from the project annotations:
+Both take a whole manifest or the manifest of one element: with [`virtual:custom-elements`](./vite-plugin-cem#elements-in-the-pages) of vite-plugin-cem, a page loads only the elements it shows.
 
 ```ts
-import { createFramework } from '@chialab/vite-plugin-csf/visual-regression';
-import project from './project.ts';
+import { buildArgTypesIndex } from '@chialab/vite-plugin-csf/cem';
+import { load } from 'virtual:custom-elements';
 
-export const { setProjectAnnotations, renderStory } = createFramework(project);
+const manifest = await load('dna-button');
+const argTypes = manifest ? buildArgTypesIndex(manifest)['dna-button'] : undefined;
 ```

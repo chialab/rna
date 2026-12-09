@@ -1,24 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Plugin } from 'vite';
-import { buildStoriesIndex, extractSources } from './indexer.ts';
-import type { IndexEntry } from './types.ts';
+import { buildStoriesIndex, extractSources } from './indexer.js';
 
-export { buildArgTypesIndex } from './cem.ts';
-export { buildStoriesIndex, extractSources, type ParsedCsf, parseCsf, toImportPath } from './indexer.ts';
+export { buildArgTypesIndex } from './cem.js';
+export { buildStoriesIndex, extractSources, parseCsf, toImportPath } from './indexer.js';
 
-export interface CsfOptions {
-    /** Globs of the stories modules, relative to the Vite root. */
-    stories: string[];
-    /** Module whose default export are the project annotations (adapter, decorators, …) of the stories. */
-    project?: string;
-}
+/**
+ * @import { Plugin } from 'vite'
+ * @import { IndexEntry } from './types.js'
+ */
 
-/** The api of the plugin, for the plugins that build on the stories (found by `CSF_PLUGIN`). */
-export interface CsfApi {
-    /** The static index of the stories, as `virtual:csf/index` has it. */
-    index(): { entries: IndexEntry[]; importPaths: string[] };
-}
+/**
+ * @typedef {Object} CsfOptions
+ * @property {string[]} stories Globs of the stories modules, relative to the Vite root.
+ * @property {string} [project] Module whose default export are the project annotations (adapter, decorators, …) of the
+ * stories.
+ */
+
+/**
+ * The api of the plugin, for the plugins that build on the stories (found by `CSF_PLUGIN`).
+ * @typedef {Object} CsfApi
+ * @property {() => { entries: IndexEntry[]; importPaths: string[] }} index The static index of the stories, as
+ * `virtual:csf/index` has it.
+ */
 
 export const CSF_PLUGIN = 'vite-plugin-csf';
 
@@ -32,11 +36,16 @@ const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
  * - `virtual:csf/index`: the static index of the stories (`entries`, read without running them), a lazy `import()` of
  *   each stories module (`importers`) and of the source code of its stories (`sources`);
  * - `virtual:csf/project`: the project annotations (`export { default as project }`).
+ * @param {CsfOptions} options
+ * @returns {Plugin<CsfApi>}
  */
-export default function csfPlugin(options: CsfOptions): Plugin<CsfApi> {
+export default function csfPlugin(options) {
     let root = process.cwd();
-    /** The entries of the index the pages have, to know whether a changed module changes them. */
-    let loaded: string | undefined;
+    /**
+     * The entries of the index the pages have, to know whether a changed module changes them.
+     * @type {string | undefined}
+     */
+    let loaded;
 
     return {
         name: CSF_PLUGIN,
@@ -91,7 +100,8 @@ export default function csfPlugin(options: CsfOptions): Plugin<CsfApi> {
         configureServer(server) {
             // A new or removed stories module changes the index; a changed one only when its title or its stories
             // change (the modules are parsed again only when their code changed).
-            const invalidate = (file: string) => {
+            /** @param {string} file */
+            const invalidate = (file) => {
                 if (!STORIES_FILE.test(file) || loaded === undefined) {
                     return;
                 }

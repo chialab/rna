@@ -1,4 +1,5 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,16 +186,24 @@ describe('dev', () => {
     let tmp = '';
     let origin = '';
     let close = async () => {};
+    let api: Server;
 
     beforeAll(async () => {
         tmp = await mkdtemp(join(tmpdir(), 'workbench-'));
+        await mkdir(join(tmp, 'public'));
+        await writeFile(join(tmp, 'public', 'CNAME'), 'example.com');
+        api = createHttpServer((request, response) => response.end(`api ${request.url}`));
+        await new Promise<void>((resolve) => api.listen(0, resolve));
+        const address = api.address();
+        const target = `http://localhost:${typeof address === 'object' ? address?.port : ''}`;
         const server = await createServer({
             root,
             base: '/docs/',
             configFile: false,
             cacheDir: join(tmp, 'cache'),
+            publicDir: join(tmp, 'public'),
             logLevel: 'silent',
-            server: { port: 0, ws: false },
+            server: { port: 0, ws: false, proxy: { '/docs/api': target } },
             optimizeDeps: { noDiscovery: true, include: [] },
             plugins: plugins(),
         });
@@ -205,6 +214,7 @@ describe('dev', () => {
 
     afterAll(async () => {
         await close();
+        api.close();
         await rm(tmp, { recursive: true, force: true });
     });
 
@@ -220,6 +230,15 @@ describe('dev', () => {
             expect(script).toBe(`${files}/shell/main.js`);
             expect((await fetch(`${origin}${script}`)).status).toBe(200);
         }
+    });
+
+    it('leaves the proxied paths and the public files to Vite', async () => {
+        const proxied = await page('/docs/api/items');
+        expect(proxied.status).toBe(200);
+        expect(await proxied.text()).toBe('api /docs/api/items');
+        const file = await page('/docs/CNAME');
+        expect(file.status).toBe(200);
+        expect(await file.text()).toBe('example.com');
     });
 
     it('serves the preview at the path of the workbench', async () => {

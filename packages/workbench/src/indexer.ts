@@ -22,14 +22,16 @@ export interface ParsedMdx {
  * `<Meta title="Home" />`, on one or more lines.
  */
 export function parseMdx(code: string): ParsedMdx {
-    // Code fences can contain JSX or imports: they are not part of the page.
-    const source = code.replace(/^(```|~~~)[\s\S]*?^\1/gm, '');
+    // Code fences can contain JSX or imports: they are not part of the page. A fence ends at a fence of the same
+    // character, at least as long (a fence of four backticks can show one of three), or at the end of the page.
+    const source = code.replace(/^ {0,3}(([`~])\2{2,})[\s\S]*?(?:^ {0,3}\1\2*[ \t]*$|(?![\s\S]))/gm, '');
     const namespaces: Record<string, string> = {};
     for (const match of source.matchAll(/^import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/gm)) {
         namespaces[match[1] as string] = match[2] as string;
     }
 
-    const attributes = source.match(/<Meta\b([^>]*)\/?>/)?.[1] ?? '';
+    // A `>` in the value of an attribute (`title="A > B"`) does not end the tag.
+    const attributes = source.match(/<Meta\b((?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*)>/)?.[1] ?? '';
     const of = attributes.match(/\bof=\{\s*(\w+)\s*\}/)?.[1];
     const title = attributes.match(/\btitle=(?:"([^"]*)"|'([^']*)')/);
     const tags = attributes.match(/\btags=\{\s*\[([^\]]*)\]\s*\}/)?.[1];

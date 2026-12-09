@@ -1,7 +1,8 @@
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from 'vite';
+import { build, normalizePath } from 'vite';
 import { describe, expect, test } from 'vitest';
 import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
 
@@ -129,6 +130,42 @@ describe('elements modules', () => {
     });
 });
 
+describe('dev', () => {
+    test('a change of a source, with the native path of the watcher, discards the analysis', async () => {
+        const root = fixture();
+        const plugin = cemPlugin({
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+        });
+        hook(plugin, 'configResolved')({ root, command: 'serve' });
+        const watcher = new EventEmitter();
+        /** @type {unknown[]} */
+        const invalidated = [];
+        const mod = {};
+        hook(
+            plugin,
+            'configureServer'
+        )({
+            watcher,
+            moduleGraph: {
+                idToModuleMap: new Map([[`\0${ELEMENTS_ID}`, mod]]),
+                invalidateModule: (/** @type {unknown} */ item) => invalidated.push(item),
+            },
+        });
+        const load = async () => /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
+        expect(await load()).toContain('export const keys = ["x-button","x-tab"];');
+
+        const file = join(root, 'base/index.ts');
+        writeFileSync(
+            file,
+            `${readFileSync(file, 'utf8')}customElements.define('x-link', class extends HTMLElement {});\n`
+        );
+        watcher.emit('change', file);
+        expect(invalidated).toEqual([mod]);
+        expect(await load()).toContain('export const keys = ["x-button","x-link","x-tab"];');
+    });
+});
+
 describe('elementManifest', () => {
     test('keeps the module of the element, its declaration and its definition', () => {
         /** @type {import('custom-elements-manifest').Package} */
@@ -171,11 +208,10 @@ describe('build', () => {
         const root = fixture();
         await buildFixture(root, {});
         const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
-        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path).sort()).toEqual([
-            join(root, 'base/index.ts'),
-            join(root, 'main.ts'),
-            join(root, 'tabs/index.ts'),
-        ]);
+        // The paths are the ids of Vite, with `/` on Windows too.
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path).sort()).toEqual(
+            ['base/index.ts', 'main.ts', 'tabs/index.ts'].map((file) => normalizePath(join(root, file)))
+        );
     });
 
     test('emits the manifest of the sources, with their module paths', async () => {

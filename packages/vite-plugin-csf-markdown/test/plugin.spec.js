@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,6 +134,49 @@ describe('dev', () => {
         } finally {
             await server.close();
             await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('dev, after a change', () => {
+    it('evaluates the pages again only when they are asked', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const value = join(root, 'value.js');
+        // Every evaluation of the module is counted.
+        const write = (text) =>
+            writeFile(
+                value,
+                `globalThis.__csfMarkdownRuns = (globalThis.__csfMarkdownRuns ?? 0) + 1;\nexport default '${text}';\n`
+            );
+        await write('one');
+        await writeFile(join(root, 'page.mdx'), "import value from './value.js';\n\nValue: {value}\n");
+        const plugin = markdownPlugin({ input: [] });
+        const server = await createServer({
+            root,
+            configFile: false,
+            cacheDir: join(root, 'cache'),
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            globalThis.__csfMarkdownRuns = 0;
+            expect((await plugin.api.render([join(root, 'page.mdx')]))[0]).toContain('Value: one');
+            expect(globalThis.__csfMarkdownRuns).toBe(1);
+
+            await write('two');
+            server.watcher.emit('change', value);
+            // Nothing is evaluated until a page is asked.
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            expect(globalThis.__csfMarkdownRuns).toBe(1);
+
+            expect((await plugin.api.render([join(root, 'page.mdx')]))[0]).toContain('Value: two');
+            expect(globalThis.__csfMarkdownRuns).toBe(2);
+        } finally {
+            Reflect.deleteProperty(globalThis, '__csfMarkdownRuns');
+            await server.close();
+            await rm(root, { recursive: true, force: true });
         }
     });
 });

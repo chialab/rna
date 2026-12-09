@@ -141,7 +141,14 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
 
         configureServer(server) {
             server.middlewares.use(async (request, response, next) => {
-                const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+                let pathname: string;
+                try {
+                    pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+                } catch {
+                    // A malformed URL (`/foo%`, `//[`) is not a file of the export: Vite answers it.
+                    next();
+                    return;
+                }
                 const path = pathname.startsWith(base) ? pathname.slice(base.length) : '';
                 const id = path.match(/^docs\/([^/]+)\.md$/)?.[1];
                 if (!(id || path === 'llms.txt' || path === 'llms-full.txt')) {

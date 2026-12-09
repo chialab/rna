@@ -1,7 +1,10 @@
 import { EventEmitter } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ResolvedConfig, ViteDevServer } from 'vite';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import indexerPlugin, { buildDocsIndex, parseMdx } from '../src/indexer.ts';
 
 describe('parseMdx', () => {
@@ -68,6 +71,24 @@ describe('buildDocsIndex', () => {
                 related: [],
             },
         ]);
+    });
+
+    test('skips a page whose stories module has a syntax error, with a warning', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'workbench-indexer-'));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            writeFileSync(join(dir, 'broken.stories.js'), "export default { title: 'Broken' };\nexport const A = {");
+            writeFileSync(
+                join(dir, 'broken.mdx'),
+                "import * as Stories from './broken.stories.js';\n\n<Meta of={Stories} />\n"
+            );
+            writeFileSync(join(dir, 'home.mdx'), '<Meta title="Home" />\n');
+            expect(buildDocsIndex(dir, ['*.mdx']).map((entry) => entry.id)).toEqual(['home--docs']);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('/broken.mdx: Unable to parse'));
+        } finally {
+            warn.mockRestore();
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
 

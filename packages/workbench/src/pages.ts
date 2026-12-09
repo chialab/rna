@@ -109,7 +109,14 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
 
             configureServer(server) {
                 server.middlewares.use(async (request, response, next) => {
-                    const url = new URL(request.url ?? '/', 'http://localhost');
+                    let url: URL;
+                    try {
+                        url = new URL(request.url ?? '/', 'http://localhost');
+                    } catch {
+                        // A malformed URL (`//[`) is not a page of the workbench: Vite answers it.
+                        next();
+                        return;
+                    }
                     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : undefined;
                     if (path === 'iframe.html') {
                         response.statusCode = 302;

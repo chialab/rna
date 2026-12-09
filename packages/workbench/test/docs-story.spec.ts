@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docsHeight, docsInline } from '../src/core/docs-story.ts';
+import { docsAutoplay, docsHeight, docsInline } from '../src/core/docs-story.ts';
 
 describe('docsHeight', () => {
     it('reads iframeHeight or height from the docs story parameters', () => {
@@ -21,5 +21,14 @@ describe('docsInline', () => {
         expect(docsInline(undefined)).toBe(true);
         expect(docsInline({ docs: { story: { inline: true } } })).toBe(true);
         expect(docsInline({ docs: { story: { inline: false } } })).toBe(false);
+    });
+});
+
+describe('docsAutoplay', () => {
+    it('runs the play function only for the stories that ask for it', () => {
+        expect(docsAutoplay(undefined)).toBe(false);
+        expect(docsAutoplay({ docs: { story: {} } })).toBe(false);
+        expect(docsAutoplay({ docs: { story: { autoplay: 'true' } } })).toBe(false);
+        expect(docsAutoplay({ docs: { story: { autoplay: true } } })).toBe(true);
     });
 });

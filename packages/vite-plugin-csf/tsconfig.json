@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "declarationDir": "./types",
+    "emitDeclarationOnly": false,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@chialab/vite-plugin-csf": ["./src/index.ts"]
+    }
+  },
+  "include": ["src/**/*", "client.d.ts"],
+  "references": [{ "path": "../vitest-csf-visual-regression" }]
+}

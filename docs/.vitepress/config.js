@@ -78,6 +78,10 @@ export default defineConfig({
                         link: '/guide/vite-plugin-cem',
                     },
                     {
+                        text: 'vite-plugin-csf',
+                        link: '/guide/vite-plugin-csf',
+                    },
+                    {
                         text: 'vite-plugin-css-modules',
                         link: '/guide/vite-plugin-css-modules',
                     },

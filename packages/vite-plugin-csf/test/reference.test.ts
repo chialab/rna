@@ -1,0 +1,74 @@
+import type { Package } from 'custom-elements-manifest';
+import { describe, expect, it } from 'vitest';
+import { buildReferenceIndex } from '../src/reference.ts';
+
+const manifest = {
+    schemaVersion: '2.0.0',
+    modules: [
+        {
+            kind: 'javascript-module',
+            path: 'x.ts',
+            declarations: [
+                {
+                    kind: 'class',
+                    name: 'Foo',
+                    tagName: 'dna-foo',
+                    description: 'A foo.',
+                    members: [
+                        { kind: 'field', name: 'open', type: { text: 'boolean' }, default: 'false', attribute: 'open' },
+                        { kind: 'field', name: 'size', readonly: true, type: { text: 'number' } },
+                        { kind: 'field', name: '_secret' },
+                        { kind: 'field', name: 'hidden', privacy: 'private' },
+                        { kind: 'field', name: 'state', attribute: ':busy' },
+                        { kind: 'field', name: 'defaults', static: true },
+                        {
+                            kind: 'method',
+                            name: 'toggle',
+                            description: 'Toggle it.',
+                            parameters: [{ name: 'force', optional: true, type: { text: 'boolean' } }],
+                            return: { type: { text: 'void' } },
+                        },
+                        { kind: 'method', name: 'create', static: true },
+                    ],
+                    attributes: [{ name: 'open', type: { text: 'boolean' } }, { name: ':busy' }],
+                    events: [{ name: 'change', type: { text: 'CustomEvent' }, description: 'Fired on change.' }],
+                    slots: [{ name: '', description: 'Content.' }, { name: 'icon' }],
+                    cssProperties: [{ name: '--foo-color', default: 'red' }],
+                    cssParts: [{ name: 'label' }],
+                },
+                { kind: 'class', name: 'Plain' },
+            ],
+        },
+    ],
+} as unknown as Package;
+
+describe('buildReferenceIndex', () => {
+    const reference = buildReferenceIndex(manifest)['dna-foo'];
+    const section = (id: string) => reference?.sections.find((item) => item.id === id);
+
+    it('indexes custom elements only', () => {
+        expect(Object.keys(buildReferenceIndex(manifest))).toEqual(['dna-foo']);
+        expect(reference?.description).toBe('A foo.');
+    });
+
+    it('lists public properties (read-only ones too), without private ones and states', () => {
+        expect(section('properties')?.items.map((item) => item.name)).toEqual(['open', 'size']);
+        expect(section('properties')?.items[0]).toMatchObject({ type: 'boolean', default: 'false', attribute: 'open' });
+        expect(section('static-properties')?.items.map((item) => item.name)).toEqual(['defaults']);
+    });
+
+    it('lists attributes, methods with their signature, events, slots and CSS', () => {
+        expect(section('attributes')?.items.map((item) => item.name)).toEqual(['open']);
+        expect(section('methods')?.items[0]).toMatchObject({ name: 'toggle', type: '(force?: boolean): void' });
+        expect(section('static-methods')?.items.map((item) => item.name)).toEqual(['create']);
+        expect(section('events')?.items[0]).toMatchObject({ name: 'change', type: 'CustomEvent' });
+        expect(section('slots')?.items.map((item) => item.name)).toEqual(['(default)', 'icon']);
+        expect(section('css-properties')?.items[0]).toMatchObject({ name: '--foo-color', default: 'red' });
+        expect(section('css-parts')?.items.map((item) => item.name)).toEqual(['label']);
+    });
+
+    it('leaves empty sections out', () => {
+        expect(section('css-states')).toBeUndefined();
+        expect(section('icons')).toBeUndefined();
+    });
+});

@@ -128,18 +128,8 @@ async function createSourceFile(id, code) {
 const DEFAULT_ENTRYPOINT = /\/index\.[cm]?[jt]sx?$/;
 const TAG_NAMES = /(?:@customElement|customElements\.define|\bdefine)\(\s*['"]([a-z][\w.]*-[\w.-]*)['"]/g;
 const IMPORTS = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
-const ANALYSES = Symbol.for('@chialab/vite-plugin-cem');
 /** The module of the elements of the `sources`. */
 export const ELEMENTS_ID = 'virtual:custom-elements';
-
-/**
- * The analyses of the process, by root and sources. Every Vite config of the process (every environment of a build, a
- * server started by a script) loads its own copy of this module, so the cache lives on `globalThis`: the sources are
- * analyzed once.
- * @type {Map<string, Analysis>}
- */
-const analyses = /** @type {{ [ANALYSES]?: Map<string, Analysis> }} */ (globalThis)[ANALYSES] ?? new Map();
-/** @type {{ [ANALYSES]?: Map<string, Analysis> }} */ (globalThis)[ANALYSES] = analyses;
 
 /**
  * The tag names in `@customElement('…')`, `customElements.define('…')` and `define('…')`.
@@ -233,7 +223,6 @@ export default function cemPlugin({
     let root = process.cwd();
     let command = 'build';
 
-    const key = () => `${root}\n${(sourceGlobs ?? []).join('\n')}`;
     const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }) : []);
 
     /**
@@ -292,14 +281,16 @@ export default function cemPlugin({
     };
 
     /**
+     * The analysis of the sources, until one of them changes.
+     * @type {Analysis | undefined}
+     */
+    let current;
+
+    /**
      * @returns {Analysis}
      */
     const analysis = () => {
-        let current = analyses.get(key());
-        if (!current) {
-            current = { scan: scan(), modules: new Map(), manifests: new Map() };
-            analyses.set(key(), current);
-        }
+        current ??= { scan: scan(), modules: new Map(), manifests: new Map() };
         return current;
     };
 
@@ -490,7 +481,7 @@ export default function cemPlugin({
             }
             const watched = new Set(sources());
             const invalidate = () => {
-                analyses.delete(key());
+                current = undefined;
                 for (const [id, mod] of server.moduleGraph.idToModuleMap) {
                     if (id.startsWith('\0') && elementsId(id.slice(1)) !== undefined) {
                         server.moduleGraph.invalidateModule(mod);

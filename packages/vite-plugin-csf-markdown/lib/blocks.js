@@ -1,4 +1,4 @@
-import { project } from 'virtual:csf-markdown/project';
+import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
 import { storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';

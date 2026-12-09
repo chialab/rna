@@ -5,7 +5,7 @@
     "declarationDir": "./types",
     "rootDir": "./lib",
     "lib": ["ESNext", "DOM"],
-    "types": ["node", "@chialab/vite-plugin-cem/client"]
+    "types": ["node", "@chialab/vite-plugin-cem/client", "@chialab/vite-plugin-csf/client"]
   },
   "include": ["lib/**/*"],
   "references": [{ "path": "../vite-plugin-csf" }]

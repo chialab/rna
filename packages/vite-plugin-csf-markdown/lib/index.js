@@ -15,9 +15,6 @@ export { remarkDocs };
 
 /**
  * @typedef {Object} MarkdownOptions
- * @property {string} [project] Module whose default export are the project annotations of the stories
- * (`@chialab/vite-plugin-csf`): `adapter.toSource` writes the source of the stories of `<Canvas>`. Without it `<Canvas>`
- * writes no source.
  * @property {string[] | Record<string, string>} input The MDX pages: globs relative to the Vite root, or entries by name
  * (`{ README: 'src/my-button.mdx' }`), like the entries of a library build. A page is written to `<outDir>/<name>.md`;
  * the name of a page found by a glob is its path relative to the root, without the extension.
@@ -51,12 +48,23 @@ export const MARKDOWN_ENVIRONMENT = 'markdown';
 /** Name of the plugin that has the `api` (`MarkdownApi`), for the other plugins to find it. */
 export const MARKDOWN_PLUGIN = 'vite-plugin-csf-markdown';
 
-const PROJECT_ID = 'virtual:csf-markdown/project';
 /** The blocks of the pages: the ones of this package, replaced or completed by the ones of the project. */
 const BLOCKS_ID = 'virtual:csf-markdown/blocks';
-/** The elements of `@chialab/vite-plugin-cem`, and the module in their place when the config has no analysis. */
-const ELEMENTS_ID = 'virtual:custom-elements';
-const NO_ELEMENTS_ID = 'virtual:csf-markdown/no-elements';
+/**
+ * The modules of the other plugins the blocks read, and the ones in their place when the config does not have them:
+ * the project annotations of `@chialab/vite-plugin-csf`, the elements of `@chialab/vite-plugin-cem`.
+ * @type {Record<string, { id: string; code: string }>}
+ */
+const FALLBACKS = {
+    'virtual:csf/project': {
+        id: 'virtual:csf-markdown/no-project',
+        code: 'export const project = {};\n',
+    },
+    'virtual:custom-elements': {
+        id: 'virtual:csf-markdown/no-elements',
+        code: 'export const keys = [];\nexport const load = async () => undefined;\n',
+    },
+};
 
 /** The markdown blocks of the pages: the components they use without importing them, and the modules they import. */
 const BLOCKS = normalizePath(fileURLToPath(new URL('./blocks.js', import.meta.url)));
@@ -217,41 +225,34 @@ async function blocksModule(context, components) {
 }
 
 /**
- * The project annotations and the blocks of the pages. Without `@chialab/vite-plugin-cem` (and its `sources`) in the
- * config, the elements module has no elements: `<ArgTypes>` writes nothing.
+ * The blocks of the pages, and the modules of the other plugins they read when the config does not have them: without
+ * `@chialab/vite-plugin-csf` (and its `project`) `<Canvas>` writes no source, without `@chialab/vite-plugin-cem` (and
+ * its `sources`) `<ArgTypes>` writes nothing.
  * @param {MarkdownOptions} options
  * @returns {Plugin}
  */
 function virtualPlugin(options) {
+    const fallbackIds = new Map(Object.values(FALLBACKS).map(({ id, code }) => [`\0${id}`, code]));
     return {
         name: 'csf-markdown-virtual',
         resolveId: {
-            filter: { id: /^virtual:(csf-markdown\/|custom-elements$)/ },
-            handler(id) {
-                // `vite-plugin-cem` resolves its module before this plugin (`enforce: 'pre'`).
-                return `\0${id === ELEMENTS_ID ? NO_ELEMENTS_ID : id}`;
+            filter: { id: /^virtual:(csf-markdown\/|csf\/project$|custom-elements$)/ },
+            async handler(id, importer, resolveOptions) {
+                const fallback = FALLBACKS[id];
+                if (!fallback) {
+                    return `\0${id}`;
+                }
+                // The module of the plugin, when the config has it.
+                return (await this.resolve(id, importer, { ...resolveOptions, skipSelf: true })) ?? `\0${fallback.id}`;
             },
         },
         load: {
             filter: { id: /^\0virtual:csf-markdown\// },
-            async handler(id) {
+            handler(id) {
                 if (id === `\0${BLOCKS_ID}`) {
                     return blocksModule(this, options.components);
                 }
-                if (id === `\0${NO_ELEMENTS_ID}`) {
-                    return 'export const keys = [];\nexport const load = async () => undefined;\n';
-                }
-                if (id === `\0${PROJECT_ID}`) {
-                    if (!options.project) {
-                        return 'export const project = {};';
-                    }
-                    const resolved = await this.resolve(options.project);
-                    if (!resolved) {
-                        throw new Error(`Cannot resolve the project annotations: ${options.project}`);
-                    }
-                    return `export { default as project } from ${literal(resolved.id)};`;
-                }
-                return null;
+                return fallbackIds.get(id) ?? null;
             },
         },
     };
@@ -261,8 +262,8 @@ function virtualPlugin(options) {
  * The MDX docs of the stories as static markdown (READMEs, `llms.txt`, a markdown copy of the docs), rendered by the
  * `markdown` environment of Vite: the pages are compiled with the markdown blocks of this package (`<Meta>`,
  * `<Canvas>`, `<ArgTypes>`, code groups, alerts, …) and executed in Node. `<Canvas>` writes the source of a story with
- * the adapter of the project annotations (`project`), `<ArgTypes>` the API of an element from the analysis of
- * `@chialab/vite-plugin-cem` (with `sources`), when the config has it.
+ * the adapter of the project annotations of `@chialab/vite-plugin-csf`, `<ArgTypes>` the API of an element from the
+ * analysis of `@chialab/vite-plugin-cem` (with `sources`), when the config has them.
  * - In a build, the pages are the entries of the environment (`input`), built by rolldown: `vite build` builds it
  *   with the client, in parallel. The bundle is imported once written, and the markdown of every page is written to
  *   `outDir` (when given) and given to the `api`.

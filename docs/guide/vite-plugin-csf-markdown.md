@@ -28,11 +28,11 @@ The plugin returns the plugins of the config and its `api`:
 
 ```ts
 import cemPlugin from '@chialab/vite-plugin-cem';
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import markdownPlugin from '@chialab/vite-plugin-csf-markdown';
 import { defineConfig } from 'vite';
 
 const markdown = markdownPlugin({
-    project: './.storybook/project.ts',
     input: { README: 'src/my-button.mdx' },
     outDir: '.',
     blocks: ['@storybook/addon-docs/blocks'],
@@ -41,6 +41,8 @@ const markdown = markdownPlugin({
 export default defineConfig({
     plugins: [
         ...markdown.plugins,
+        // The source of the stories of `<Canvas>`, written by the adapter of the project annotations.
+        csfPlugin({ stories: ['src/**/*.stories.ts'], project: './.storybook/project.ts' }),
         // The API tables of `<ArgTypes>`.
         cemPlugin({ sources: ['src/**/*.ts'], fileName: false }),
     ],
@@ -73,10 +75,6 @@ The MDX pages: globs relative to the Vite root, or entries by name (`{ README: '
 ### `outDir`
 
 Where the build writes the markdown of the pages, relative to the Vite root. Without it nothing is written: the markdown is read through the `api`.
-
-### `project`
-
-The module whose default export are the project annotations of the stories: `adapter.toSource` writes the source of the stories of `<Canvas>`. Without it `<Canvas>` writes no source.
 
 ### `blocks`
 
@@ -115,4 +113,7 @@ More plugins, of the `markdown` environment only.
 | `<LinkTo>`      | Its label                                                                         |
 | `<DesignToken>` | The name and the value of the token                                               |
 
-`<ArgTypes>` reads the elements from `virtual:custom-elements` of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages): add the plugin with `sources` to the config. Without it the block writes nothing.
+The blocks read the modules of the other plugins of the config, which apply to the `markdown` environment too:
+
+- `<Canvas>` writes the source of a story with the adapter of the project annotations of [vite-plugin-csf](./vite-plugin-csf#project-annotations) (`virtual:csf/project`, the `project` option of the plugin). Without the plugin, the stories have no source.
+- `<ArgTypes>` reads the elements from `virtual:custom-elements` of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages), with its `sources` option. Without the plugin, the block writes nothing.

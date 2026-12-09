@@ -3,23 +3,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import { createBuilder, createServer } from 'vite';
 import { describe, expect, it } from 'vitest';
 import markdownPlugin, { MARKDOWN_ENVIRONMENT } from '../lib/index.js';
 
 const fixture = fileURLToPath(new URL('./fixture', import.meta.url));
 
+/** The stories of the fixture, with its project annotations: the adapter writes the source of the stories. */
+const csf = () => csfPlugin({ stories: ['*.stories.js'], project: './project.js' });
+
+/** The analysis of the element of the fixture. */
+const cem = () => cemPlugin({ sources: ['button-element.js'], fileName: false });
+
 /**
  * Build the fixture page with the given options of the plugin, and read its markdown.
  * @param {Partial<import('../lib/index.js').MarkdownOptions>} [options]
- * @param {import('vite').Plugin[]} [plugins] More plugins of the config.
+ * @param {import('vite').Plugin[]} [plugins] The other plugins of the config.
  * @returns {Promise<string>}
  */
-async function build(options = {}, plugins = []) {
+async function build(options = {}, plugins = [csf()]) {
     const tmp = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
     try {
         const plugin = markdownPlugin({
-            project: './project.js',
             input: { button: 'button.mdx' },
             outDir: join(tmp, 'out'),
             blocks: ['fixture/blocks'],
@@ -79,9 +85,17 @@ describe('blocks of the project', async () => {
     });
 });
 
+describe('without the project annotations', () => {
+    it('writes the stories without their source', async () => {
+        const markdown = await build({}, []);
+        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).not.toContain('<button>Save</button>');
+    });
+});
+
 describe('API of the elements', () => {
     it('is written from the analysis of vite-plugin-cem', async () => {
-        const markdown = await build({}, [cemPlugin({ sources: ['button-element.js'], fileName: false })]);
+        const markdown = await build({}, [csf(), cem()]);
         expect(markdown).toContain('### Element: `<fixture-button>`');
         expect(markdown).toContain('A button of the fixture.');
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
@@ -94,13 +108,13 @@ describe('API of the elements', () => {
 
 describe('dev', () => {
     it('renders a page when the api asks for it', async () => {
-        const plugin = markdownPlugin({ project: './project.js', input: [], blocks: ['fixture/blocks'] });
+        const plugin = markdownPlugin({ input: [], blocks: ['fixture/blocks'] });
         const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
         const server = await createServer({
             root: fixture,
             configFile: false,
             cacheDir,
-            plugins: [...plugin.plugins, cemPlugin({ sources: ['button-element.js'], fileName: false })],
+            plugins: [...plugin.plugins, csf(), cem()],
             publicDir: false,
             logLevel: 'silent',
             server: { middlewareMode: true, ws: false },

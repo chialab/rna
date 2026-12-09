@@ -1,7 +1,7 @@
 /**
  * @import { Module, Package } from 'custom-elements-manifest';
  * @import { SourceFile, Plugin as AnalyzerPlugin } from '@chialab/cem-analyzer';
- * @import { Plugin, FilterPattern, DevEnvironment, RunnableDevEnvironment } from 'vite';
+ * @import { Plugin, FilterPattern, RunnableDevEnvironment } from 'vite';
  */
 import { readFileSync } from 'node:fs';
 import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/cem-analyzer';
@@ -436,7 +436,7 @@ export default function cemPlugin({
         },
 
         buildStart() {
-            sourceFiles.set(this.environment?.name ?? '', new Set());
+            sourceFiles.set(this.environment.name ?? '', new Set());
         },
 
         resolveId(id) {
@@ -476,7 +476,7 @@ export default function cemPlugin({
                 if (command !== 'build' || fileName === false || sourceGlobs || !filter(id) || id.match(/\.d\.ts$/)) {
                     return null;
                 }
-                sourceFiles.get(this.environment?.name ?? '')?.add(await createSourceFile(id, code));
+                sourceFiles.get(this.environment.name ?? '')?.add(await createSourceFile(id, code));
             },
         },
 
@@ -488,7 +488,7 @@ export default function cemPlugin({
             let customElementsManifest;
             if (sourceGlobs) {
                 // The manifest of the sources is the same for every environment: emit it once, with the client.
-                const config = this.environment?.config;
+                const config = this.environment.config;
                 if (config?.builder) {
                     const names = Object.keys(config.environments);
                     if (this.environment.name !== (names.includes('client') ? 'client' : names[0])) {
@@ -497,7 +497,7 @@ export default function cemPlugin({
                 }
                 customElementsManifest = await manifest();
             } else {
-                const name = this.environment?.name ?? '';
+                const name = this.environment.name ?? '';
                 const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
                 sourceFiles.delete(name);
                 const grouped = groupSourceFiles(sourceFilesArr, modulePath);
@@ -524,19 +524,7 @@ export default function cemPlugin({
             // only): a runnable one (e.g. the markdown of the docs) executed them too, and so did the pages.
             const invalidate = () => {
                 current = undefined;
-                // Vite 5 has no environments: its module graph is the one of the pages.
-                const environments = server.environments
-                    ? Object.values(server.environments)
-                    : [
-                          /** @type {DevEnvironment} */ (
-                              /** @type {unknown} */ ({
-                                  moduleGraph: server.moduleGraph,
-                                  config: { consumer: 'client' },
-                                  hot: server.ws,
-                              })
-                          ),
-                      ];
-                for (const environment of environments) {
+                for (const environment of Object.values(server.environments)) {
                     const ids = [...environment.moduleGraph.idToModuleMap.keys()].filter(
                         (id) => id.startsWith('\0') && elementsId(id.slice(1)) !== undefined
                     );

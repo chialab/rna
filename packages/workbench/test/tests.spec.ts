@@ -1,3 +1,4 @@
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,5 +149,52 @@ describe('testsPlugin', () => {
         expect(math?.tests[1]?.error).toContain('expected 2 to be 3');
         // Only the asked files run.
         expect(snapshot.files['tests/root.check.js']?.state).toBe('idle');
+    }, 60000);
+});
+
+describe('testsPlugin, in middleware mode', () => {
+    test('closes Vitest with the server', async () => {
+        const root = fileURLToPath(new URL('./fixture', import.meta.url));
+        const httpServer = createHttpServer();
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            cacheDir: join(tmpdir(), 'workbench-tests-spec-middleware'),
+            server: { middlewareMode: true, hmr: { server: httpServer } },
+            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/vitest.close.config.js' })],
+        });
+        httpServer.on('request', server.middlewares);
+        await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+        const address = httpServer.address();
+        const port = typeof address === 'object' ? address?.port : undefined;
+        const socket = new WebSocket(`ws://localhost:${port}/?token=${server.config.webSocketToken}`, 'vite-hmr');
+        await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+        try {
+            const done = new Promise<void>((resolve) => {
+                socket.addEventListener('message', (event) => {
+                    const message = JSON.parse(String(event.data));
+                    if (
+                        message.event === SNAPSHOT_EVENT &&
+                        message.data.files['tests/root.check.js']?.state === 'passed'
+                    ) {
+                        resolve();
+                    }
+                });
+            });
+            socket.send(
+                JSON.stringify({
+                    type: 'custom',
+                    event: REQUEST_EVENT,
+                    data: { type: 'run', files: ['tests/root.check.js'] },
+                })
+            );
+            await done;
+        } finally {
+            socket.close();
+            await server.close();
+            httpServer.close();
+        }
+        expect((globalThis as { __workbenchTestsClosed?: boolean }).__workbenchTestsClosed).toBe(true);
     }, 60000);
 });

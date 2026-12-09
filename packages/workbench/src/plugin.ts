@@ -178,10 +178,10 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         configPlugin(options),
         csfPlugin({ stories: options.stories, project: options.project }),
         indexerPlugin(docs),
-        ...pagesPlugin({ title, docs }),
+        ...pagesPlugin({ title }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
-        ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title, docs })] : []),
+        ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title })] : []),
         ...(options.tests ? [testsPlugin(options.tests)] : []),
         {
             name: 'workbench-deps',

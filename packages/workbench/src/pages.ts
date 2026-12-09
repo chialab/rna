@@ -5,7 +5,7 @@ import { CSF_PLUGIN, type CsfApi } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath, type Plugin, searchForWorkspaceRoot } from 'vite';
 import { iframeTarget, routePath, WORKBENCH_PATH } from './core/routes.ts';
 import { pageTitle } from './core/title.ts';
-import { buildDocsIndex } from './indexer.ts';
+import { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import { escapeHtml } from './utils.ts';
 
 export { WORKBENCH_PATH };
@@ -20,8 +20,6 @@ const SHELL = 'index.html';
 export interface PagesOptions {
     /** Title of the site. */
     title: string;
-    /** Globs of the MDX pages: every one has a route. */
-    docs: string[];
 }
 
 /** The shell with the title of an entry, as the shell sets it once loaded. */
@@ -59,6 +57,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
     let root = process.cwd();
     let base = '/';
     let csf: CsfApi | undefined;
+    let indexer: IndexerApi | undefined;
     /** The id of a page for Vite: its path from the root, as if it were a file of the project. */
     const pageId = (page: string) => normalizePath(resolve(root, WORKBENCH_PATH, page));
     const pageOf = (id: string) => PAGES.find((page) => pageId(page) === id);
@@ -90,6 +89,9 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                 root = config.root;
                 base = config.base;
                 csf = config.plugins.find((plugin) => plugin.name === CSF_PLUGIN)?.api as CsfApi | undefined;
+                indexer = config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as
+                    | IndexerApi
+                    | undefined;
                 if (config.command === 'build' && !base.startsWith('/')) {
                     // The shell is emitted at many depths: its assets must not be relative to it.
                     throw new Error(`The workbench needs an absolute base URL, not "${base}".`);
@@ -176,7 +178,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                     delete bundle[shellFile];
                     this.emitFile({ type: 'asset', fileName: 'index.html', source: html });
                     const routes = new Map<string, string>();
-                    for (const entry of [...(csf?.index().entries ?? []), ...buildDocsIndex(root, options.docs)]) {
+                    for (const entry of [...(csf?.index().entries ?? []), ...(indexer?.docsIndex() ?? [])]) {
                         const route = routePath(entry);
                         const other = routes.get(route);
                         if (other !== undefined || route.startsWith(WORKBENCH_PATH) || route.startsWith('assets/')) {

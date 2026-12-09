@@ -8,7 +8,7 @@ import remarkDocs from './remark-docs.js';
 import { literal } from './utils.js';
 
 /**
- * @import { Plugin, RunnableDevEnvironment } from 'vite'
+ * @import { BuildEnvironment, Plugin, RunnableDevEnvironment, ViteBuilder } from 'vite'
  */
 
 export { remarkDocs };
@@ -253,11 +253,44 @@ export default function markdownPlugin(options) {
     let environment;
     let built = pagesOfBuild();
     let settled = false;
+    /** The builder of the app (`builder.buildApp()`), that can build the markdown environment when it is needed. */
+    /** @type {ViteBuilder | undefined} */
+    let appBuilder;
+    /** Whether a build of the markdown environment started: the pages of the build are coming. */
+    let started = false;
+
+    /**
+     * Build the markdown environment, once.
+     * @param {ViteBuilder} builder
+     * @param {BuildEnvironment} markdownEnvironment
+     * @returns {Promise<unknown>}
+     */
+    const startBuild = (builder, markdownEnvironment) => {
+        started = true;
+        return builder.build(markdownEnvironment).catch((error) => {
+            // An error before the hooks of the build (`buildEnd` rejects the pages of the others).
+            if (!settled) {
+                settled = true;
+                built.reject(error);
+            }
+        });
+    };
 
     /** @type {MarkdownApi} */
     const api = {
         async render(files) {
             if (command === 'build') {
+                if (!started) {
+                    // The app is built without the markdown environment (a `buildApp` of the project, or only some
+                    // environments built): build it now, or the pages would never come.
+                    const markdownEnvironment = appBuilder?.environments[MARKDOWN_ENVIRONMENT];
+                    if (!appBuilder || !markdownEnvironment) {
+                        throw new Error(
+                            `The markdown of the pages needs a build of the \`${MARKDOWN_ENVIRONMENT}\` environment: build it with the others (\`builder.buildApp()\`, or \`builder.build(builder.environments.${MARKDOWN_ENVIRONMENT})\`).`
+                        );
+                    }
+                    startBuild(appBuilder, markdownEnvironment);
+                }
                 const pages = await built.promise;
                 return files.map((file) => pages.get(normalizePath(file)));
             }
@@ -282,6 +315,9 @@ export default function markdownPlugin(options) {
         name: MARKDOWN_PLUGIN,
 
         api,
+
+        // One instance (and one `api`) for every environment, also when they do not share their config.
+        sharedDuringBuild: true,
 
         config(config, { command }) {
             const viteRoot = resolve(config.root ?? process.cwd());
@@ -321,11 +357,9 @@ export default function markdownPlugin(options) {
                     },
                 },
                 builder: {
-                    // One config for every environment: the plugins (and what they computed) are shared.
-                    sharedConfigBuild: true,
-                    async buildApp(builder) {
-                        await Promise.all(Object.values(builder.environments).map((env) => builder.build(env)));
-                    },
+                    // By default, one config for every environment: the plugins (and what they computed) are shared.
+                    // The project can choose otherwise: this plugin is shared anyway (`sharedDuringBuild`).
+                    sharedConfigBuild: config.builder?.sharedConfigBuild ?? true,
                 },
             };
         },
@@ -339,15 +373,44 @@ export default function markdownPlugin(options) {
             environment = /** @type {RunnableDevEnvironment} */ (server.environments[MARKDOWN_ENVIRONMENT]);
         },
 
+        buildApp: {
+            // After the `buildApp` of the project, if any.
+            order: 'post',
+            async handler(builder) {
+                const environments = Object.values(builder.environments);
+                const markdownEnvironment = builder.environments[MARKDOWN_ENVIRONMENT];
+                if (!markdownEnvironment || environments.some((env) => env.isBuilt)) {
+                    // The project built its environments: the markdown one with them, or when its pages were asked.
+                    return;
+                }
+                // Nothing built: like Vite, every environment, but in parallel, since the others wait for the pages.
+                await Promise.all(
+                    environments.map((env) =>
+                        env === markdownEnvironment ? startBuild(builder, env) : builder.build(env)
+                    )
+                );
+            },
+        },
+
         buildStart() {
             if (this.environment.name === MARKDOWN_ENVIRONMENT) {
                 // Dates in the pages must not depend on the machine.
                 process.env.TZ = 'UTC';
-                // A new build (watch mode): the pages of the previous one are stale.
+                started = true;
+                // A new build: the pages of the previous one are stale.
                 if (settled) {
                     built = pagesOfBuild();
                     settled = false;
                 }
+            }
+        },
+
+        watchChange() {
+            // A change that rebuilds the markdown environment (watch mode): the pages of the previous build are stale,
+            // also for the environments that rebuild before it starts.
+            if (this.environment.name === MARKDOWN_ENVIRONMENT && settled) {
+                built = pagesOfBuild();
+                settled = false;
             }
         },
 
@@ -402,10 +465,23 @@ export default function markdownPlugin(options) {
         },
     };
 
+    /** @type {Plugin} */
+    const builderPlugin = {
+        name: `${MARKDOWN_PLUGIN}:builder`,
+        buildApp: {
+            // Before the `buildApp` of the project: the pages may be asked while it runs.
+            order: 'pre',
+            async handler(builder) {
+                appBuilder = builder;
+            },
+        },
+    };
+
     return {
         api,
         plugins: [
             coordinator,
+            builderPlugin,
             ...[
                 externalsPlugin(noExternal),
                 virtualPlugin(options),

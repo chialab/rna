@@ -192,7 +192,10 @@ describe('dev', () => {
         tmp = await mkdtemp(join(tmpdir(), 'workbench-'));
         await mkdir(join(tmp, 'public'));
         await writeFile(join(tmp, 'public', 'CNAME'), 'example.com');
-        api = createHttpServer((request, response) => response.end(`api ${request.url}`));
+        api = createHttpServer((request, response) => {
+            response.setHeader('Content-Type', 'text/plain');
+            response.end(`api ${request.url}`);
+        });
         await new Promise<void>((resolve) => api.listen(0, resolve));
         const address = api.address();
         const target = `http://localhost:${typeof address === 'object' ? address?.port : ''}`;

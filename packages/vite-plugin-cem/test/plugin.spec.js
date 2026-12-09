@@ -122,6 +122,11 @@ describe('elements modules', () => {
         expect(await exported(`${ELEMENTS_ID}/x-other`)).toBeUndefined();
     });
 
+    test('a malformed element id is an unknown element, not an error', async () => {
+        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/%E0`)).toBe(`\0${ELEMENTS_ID}/%E0`);
+        expect(await exported(`${ELEMENTS_ID}/%`)).toBeUndefined();
+    });
+
     test('the api gives the manifest of all the sources, with the inherited members', async () => {
         const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
         expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);

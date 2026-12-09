@@ -26,6 +26,7 @@ export interface StoryContext<TRendered = unknown> {
     globals: Globals;
     canvasElement?: HTMLElement;
     viewMode: 'story' | 'docs';
+    onUnmount?: (callback: () => void | Promise<void>) => void;
     /** Brand to keep `TRendered` in the type. */
     readonly __rendered?: TRendered;
 }

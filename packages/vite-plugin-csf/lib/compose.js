@@ -116,11 +116,21 @@ export function composeStory(exportName, story, meta, project) {
                 throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
             }
 
+            /** @param {(() => void | Promise<void>)[]} cleanups */
+            const runCleanups = async (cleanups) => {
+                for (const fn of cleanups.splice(0).reverse()) {
+                    await fn();
+                }
+            };
+
             /**
-             * The context of the story with these args, and the result of its (decorated) render function.
+             * The context of the story with these args, the result of its (decorated) render function, and the
+             * cleanups that the decorators registered while rendering.
              * @param {Args | undefined} overrides
              */
             const renderWith = (overrides) => {
+                /** @type {(() => void | Promise<void>)[]} */
+                const cleanups = [];
                 /** @type {StoryContext<TRendered>} */
                 const context = {
                     id,
@@ -134,6 +144,9 @@ export function composeStory(exportName, story, meta, project) {
                     globals,
                     canvasElement,
                     viewMode,
+                    onUnmount: (fn) => {
+                        cleanups.push(fn);
+                    },
                 };
 
                 /**
@@ -158,12 +171,25 @@ export function composeStory(exportName, story, meta, project) {
                 } catch (error) {
                     console.error(error);
                 }
-                return { context, result, source };
+                return { context, result, source, cleanups };
             };
 
-            const { context, result, source } = renderWith(overrides);
-            let unmount = project.adapter.mount(result, canvasElement, context);
-            onRendered?.({ source, args: context.args });
+            /** @type {(() => void | Promise<void>)[]} */
+            let cleanups = [];
+            /** @type {ReturnType<typeof project.adapter.mount>} */
+            let unmount;
+            /** @type {StoryContext<TRendered>} */
+            let context;
+            try {
+                const rendered = renderWith(overrides);
+                ({ context, cleanups } = rendered);
+                unmount = project.adapter.mount(rendered.result, canvasElement, context);
+                onRendered?.({ source: rendered.source, args: context.args });
+            } catch (error) {
+                // What the decorators registered is cleaned up when the story does not get mounted, too.
+                await runCleanups(cleanups);
+                throw error;
+            }
             if (play && story.play) {
                 await story.play(context);
             }
@@ -171,18 +197,31 @@ export function composeStory(exportName, story, meta, project) {
             return Object.assign(
                 async () => {
                     await unmount?.();
+                    await runCleanups(cleanups);
                 },
                 {
                     /** @param {Args} [overrides] */
                     async update(overrides) {
-                        const { context, result, source } = renderWith(overrides);
-                        if (project.adapter.update) {
-                            project.adapter.update(result, canvasElement, context);
-                        } else {
-                            await unmount?.();
-                            unmount = project.adapter.mount(result, canvasElement, context);
+                        /** @type {(() => void | Promise<void>)[]} */
+                        let next = [];
+                        try {
+                            const rendered = renderWith(overrides);
+                            next = rendered.cleanups;
+                            if (project.adapter.update) {
+                                project.adapter.update(rendered.result, canvasElement, rendered.context);
+                            } else {
+                                await unmount?.();
+                                unmount = project.adapter.mount(rendered.result, canvasElement, rendered.context);
+                            }
+                            onRendered?.({ source: rendered.source, args: rendered.context.args });
+                        } catch (error) {
+                            await runCleanups(next);
+                            throw error;
                         }
-                        onRendered?.({ source, args: context.args });
+                        // The story is now the one of the new render: what the previous render registered is cleaned up.
+                        const previous = cleanups;
+                        cleanups = next;
+                        await runCleanups(previous);
                     },
                 }
             );
@@ -205,7 +244,8 @@ export function composeStories(module, project) {
         return result;
     }
     for (const [exportName, value] of Object.entries(module)) {
-        if (exportName !== 'default' && !exportName.startsWith('__')) {
+        // The meta is not a story, also when it is a named export too (`export const meta = {}; export default meta;`).
+        if (exportName !== 'default' && !exportName.startsWith('__') && value !== meta) {
             result[exportName] = composeStory(
                 exportName,
                 /** @type {StoryAnnotations<TRendered>} */ (value ?? {}),

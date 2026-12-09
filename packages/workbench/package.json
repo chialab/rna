@@ -32,7 +32,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "rimraf dist && node build.js"
+    "build": "rimraf dist && vite build"
   },
   "dependencies": {
     "@chialab/dna": "^4.6.4",
@@ -47,7 +47,7 @@
     "vite": "^8.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/prismjs": "^1.26.6",
     "custom-elements-manifest": "^2.1.0",
     "rimraf": "^6.1.3",

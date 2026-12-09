@@ -1,12 +1,13 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
 import { createVitest } from 'vitest/node';
 
 const root = fileURLToPath(new URL('./fixture', import.meta.url));
-const screenshots = mkdtempSync(join(tmpdir(), 'csf-visual-regression-'));
+// In the fixture: the browser mode writes only in the allowed directories (on Windows the temporary one is often on
+// another drive).
+const screenshots = mkdtempSync(join(root, '.tmp-'));
 
 /**
  * Run the visual tests of the fixture in Chromium.

@@ -1323,8 +1323,8 @@ importers:
   packages/workbench:
     dependencies:
       '@chialab/dna':
-        specifier: ^4.6.4
-        version: 4.7.0
+        specifier: ^4.8.0
+        version: 4.8.0
       '@chialab/loock':
         specifier: ^4.6.3
         version: 4.6.3
@@ -2044,6 +2044,9 @@ packages:
 
   '@chialab/dna@4.7.0':
     resolution: {integrity: sha512-zDoc/5AgO4gbl0dVHPaTfz5FwPrCqSQt5mRNR6TAURsbbFr17XiXE8r5Sr/CVJ/j1CQs/v+x7dXbi1u80B4W5w==}
+
+  '@chialab/dna@4.8.0':
+    resolution: {integrity: sha512-SUPS1Q+nhDfygFtYS+XyFohUhFmpyePPL1tO0LlXDN+RPSvGjIgf2E7qA+3IolOkZcRjUH0anRZ5MjH1W+2l2g==}
 
   '@chialab/loock@4.6.3':
     resolution: {integrity: sha512-bA/efWmPQsYXwJtDrZjwK3xSnbLvNMeDMKat5Emlm/98HvuDPeyw0Mw1ia3KDm8HUhGVhMDr7n576rUo2TauaA==}
@@ -8216,11 +8219,13 @@ snapshots:
 
   '@chialab/dna@4.7.0': {}
 
+  '@chialab/dna@4.8.0': {}
+
   '@chialab/loock@4.6.3': {}
 
   '@chialab/synapse@4.3.0':
     dependencies:
-      '@chialab/dna': 4.7.0
+      '@chialab/dna': 4.8.0
 
   '@clack/core@1.5.1':
     dependencies:

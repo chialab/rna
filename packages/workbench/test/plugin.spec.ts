@@ -111,9 +111,8 @@ describe('build', () => {
     it('compiles the MDX pages with the JSX of DNA', async () => {
         const page = (await readdir(join(tmp, 'out', 'assets'))).find((file) => /^home-[\w-]+\.js$/.test(file));
         const code = await read(`assets/${page}`);
-        // `className` is written `class` by MDX (`elementAttributeNameCase: 'html'`).
-        expect(code).toMatch(/\bclass:`note`/);
-        expect(code).not.toContain('className');
+        // DNA 4.8 takes the `className` of the pages as it is.
+        expect(code).toMatch(/\bclassName:`note`/);
     });
 
     it('exports the markdown of every docs page', async () => {

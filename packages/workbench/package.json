@@ -41,7 +41,7 @@
     "build": "rimraf dist && vite build"
   },
   "dependencies": {
-    "@chialab/dna": "^4.6.4",
+    "@chialab/dna": "^4.8.0",
     "@chialab/loock": "^4.6.3",
     "@chialab/synapse": "^4.3.0",
     "@chialab/vite-plugin-cem": "^0.1.4",

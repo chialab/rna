@@ -24,6 +24,24 @@ export { buildStoriesIndex, extractSources, parseCsf, toImportPath } from './ind
  * `virtual:csf/index` has it.
  */
 
+/**
+ * Characters of a JSON string that are not safe in the code of a module: `<` and `>` (a `</script>` when the code ends up
+ * in a page) and the separators of lines and paragraphs.
+ */
+const UNSAFE_CHARS = /[<>\u2028\u2029]/g;
+
+/**
+ * A value as a literal of the code of a module: `JSON.stringify`, with the unsafe characters escaped.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function literal(value) {
+    return (JSON.stringify(value) ?? 'undefined').replace(
+        UNSAFE_CHARS,
+        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+    );
+}
+
 export const CSF_PLUGIN = 'vite-plugin-csf';
 
 const INDEX_ID = 'virtual:csf/index';
@@ -71,14 +89,14 @@ export default function csfPlugin(options) {
                 if (id.startsWith(`\0${SOURCE_PREFIX}`)) {
                     const file = resolve(root, id.slice(SOURCE_PREFIX.length + 1));
                     this.addWatchFile(file);
-                    return `export default ${JSON.stringify(extractSources(file, readFileSync(file, 'utf8')))};`;
+                    return `export default ${literal(extractSources(file, readFileSync(file, 'utf8')))};`;
                 }
                 if (id === `\0${PROJECT_ID}`) {
                     const resolved = options.project ? await this.resolve(options.project) : null;
                     if (!resolved) {
                         throw new Error(`Cannot resolve the project annotations: ${options.project}`);
                     }
-                    return `export { default as project } from ${JSON.stringify(resolved.id)};`;
+                    return `export { default as project } from ${literal(resolved.id)};`;
                 }
                 if (id !== `\0${INDEX_ID}`) {
                     return;
@@ -86,14 +104,12 @@ export default function csfPlugin(options) {
                 const { entries, importPaths } = buildStoriesIndex(root, options.stories);
                 loaded = JSON.stringify(entries);
                 const importers = importPaths.map(
-                    (path) =>
-                        `    ${JSON.stringify(path)}: () => import(${JSON.stringify(resolve(root, path.slice(1)))}),`
+                    (path) => `    ${literal(path)}: () => import(${literal(resolve(root, path.slice(1)))}),`
                 );
                 const sources = importPaths.map(
-                    (path) =>
-                        `    ${JSON.stringify(path)}: () => import(${JSON.stringify(`${SOURCE_PREFIX}${path.slice(1)}`)}),`
+                    (path) => `    ${literal(path)}: () => import(${literal(`${SOURCE_PREFIX}${path.slice(1)}`)}),`
                 );
-                return `export const entries = JSON.parse(${JSON.stringify(JSON.stringify(entries))});\nexport const importers = {\n${importers.join('\n')}\n};\nexport const sources = {\n${sources.join('\n')}\n};\n`;
+                return `export const entries = JSON.parse(${literal(JSON.stringify(entries))});\nexport const importers = {\n${importers.join('\n')}\n};\nexport const sources = {\n${sources.join('\n')}\n};\n`;
             },
         },
 

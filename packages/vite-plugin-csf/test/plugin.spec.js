@@ -42,3 +42,28 @@ describe('index in dev', () => {
         expect(server.ws.send).toHaveBeenCalledWith({ type: 'full-reload' });
     });
 });
+
+describe('modules of the stories', () => {
+    const root = mkdtempSync(join(tmpdir(), 'csf-plugin-'));
+    writeFileSync(
+        join(root, 'script.stories.ts'),
+        "export default { title: 'A </script> tag' };\nexport const Primary = { render: () => '</script>' };\n"
+    );
+    const plugin = csfPlugin({ stories: ['*.stories.ts'] });
+    plugin.configResolved({ root });
+    const context = { addWatchFile: vi.fn() };
+
+    test('the index escapes the characters that would close a script', async () => {
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/index');
+        expect(code).not.toContain('</script>');
+        const json = code.match(/^export const entries = JSON\.parse\((.*)\);$/m)?.[1];
+        expect(JSON.parse(new Function(`return ${json}`)())[0].title).toBe('A </script> tag');
+    });
+
+    test('the sources of the stories escape the characters that would close a script', async () => {
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/source/script.stories.ts');
+        expect(code).not.toContain('</script>');
+        const value = code.match(/^export default (.*);$/)?.[1];
+        expect(new Function(`return ${value}`)()).toEqual({ Primary: "() => '</script>'" });
+    });
+});

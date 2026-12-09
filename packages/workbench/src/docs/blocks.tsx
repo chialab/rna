@@ -20,7 +20,7 @@ import {
     type ReferenceItem,
     type ReferenceSection,
 } from '@chialab/vite-plugin-csf/reference';
-import { docsHeight, docsInline } from '../core/docs-story.ts';
+import { docsAutoplay, docsHeight, docsInline } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { idUrl, WORKBENCH_PATH } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
@@ -60,6 +60,8 @@ interface DocsStory {
     height?: string;
     /** `false` for the stories that declare `parameters.docs.story.inline: false`: they are framed. */
     inline: boolean;
+    /** `true` for the stories that declare `parameters.docs.story.autoplay: true`: their `play` function runs. */
+    autoplay: boolean;
 }
 
 const project = withElementArgTypes(baseProject);
@@ -83,6 +85,7 @@ export async function loadStories(paths: string[]): Promise<void> {
                         composed,
                         height: docsHeight(composed.parameters),
                         inline: docsInline(composed.parameters),
+                        autoplay: docsAutoplay(composed.parameters),
                     });
                 }
             }
@@ -175,7 +178,7 @@ export class CanvasElement extends Component {
                     ref={this.frame}
                     class={styles.canvasFrame}
                     title={story.composed.name}
-                    src={`${PREVIEW_URL}?id=${encodeURIComponent(id)}&embed`}
+                    src={`${PREVIEW_URL}?id=${encodeURIComponent(id)}&viewMode=docs&embed`}
                     loading="lazy"
                     style={story.height ? { height: story.height } : undefined}
                 />
@@ -205,7 +208,13 @@ export class CanvasElement extends Component {
         const globals: GlobalValues =
             this.closest<HTMLElement & { globals?: GlobalValues }>('wb-docs')?.globals ??
             normalizeGlobals(globalTypes, {});
-        this.cleanup = await story.composed.run({ canvasElement: this.canvas, globals });
+        // The `play` functions do not run in the docs, as in Storybook, unless the story asks for it.
+        this.cleanup = await story.composed.run({
+            canvasElement: this.canvas,
+            globals,
+            viewMode: 'docs',
+            play: story.autoplay,
+        });
     }
 
     /** The preview of a framed story tells how tall the story is (`embed`): the frame follows it. */

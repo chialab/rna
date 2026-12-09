@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'vite';
 import { describe, expect, test } from 'vitest';
-import cemPlugin, { defaultTagNames } from '../lib/index.js';
+import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
 
 /**
  * @typedef {(...args: unknown[]) => unknown} Hook
@@ -62,49 +62,56 @@ async function buildFixture(root, options) {
     });
 }
 
-describe('split modules', () => {
+describe('elements modules', () => {
     const root = fixture();
-    /** @type {import('custom-elements-manifest').Package[]} */
-    const manifests = [];
     const plugin = cemPlugin({
         sources: ['*/index.ts'],
         modulePath: (sourceFile) => modulePath(sourceFile.fileName),
-        split: {
-            'virtual:elements': (manifest) => {
-                manifests.push(manifest);
-                const paths = manifest.modules.map((module) => module.path);
-                return { 'x-button': { label: 'Button', paths }, 'x-tab': { label: 'Tab', paths } };
-            },
-        },
     });
     hook(plugin, 'configResolved')({ root, command: 'serve' });
 
-    test('resolves the module of the id and the module of every tag', () => {
-        expect(hook(plugin, 'resolveId')('virtual:elements')).toBe('\0virtual:elements');
-        expect(hook(plugin, 'resolveId')('virtual:elements/x-button')).toBe('\0virtual:elements/x-button');
+    /**
+     * The default export of a module.
+     * @param {string} id
+     * @returns {Promise<import('custom-elements-manifest').Package | undefined>}
+     */
+    const exported = async (id) => {
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${id}`));
+        const value = code.match(/^export default (.*);\n$/)?.[1];
+        return value === 'undefined' ? undefined : new Function(`return ${value}`)();
+    };
+
+    test('resolves the module of the elements and the module of every element', () => {
+        expect(hook(plugin, 'resolveId')(ELEMENTS_ID)).toBe(`\0${ELEMENTS_ID}`);
+        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/x-button`)).toBe(`\0${ELEMENTS_ID}/x-button`);
         expect(hook(plugin, 'resolveId')('virtual:other')).toBeUndefined();
     });
 
-    test('the module of the id lists the tags of the sources and imports their modules lazily', async () => {
-        const code = /** @type {string} */ (await hook(plugin, 'load')('\0virtual:elements'));
+    test('the module of the elements lists the tags of the sources and imports their modules lazily', async () => {
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
         expect(code).toContain('export const keys = ["x-button","x-tab"];');
-        expect(code).toContain('"x-button": () => import("virtual:elements/x-button")');
-        // Without analyzing anything.
-        expect(manifests).toHaveLength(0);
+        expect(code).toContain(`"x-button": () => import("${ELEMENTS_ID}/x-button")`);
     });
 
-    test('the module of a tag has its data, from its module and the modules it imports', async () => {
-        const button = /** @type {string} */ (await hook(plugin, 'load')('\0virtual:elements/x-button'));
-        expect(button).toBe(
-            `export default JSON.parse(${JSON.stringify(JSON.stringify({ label: 'Button', paths: ['base'] }))});\n`
-        );
-        const tab = /** @type {string} */ (await hook(plugin, 'load')('\0virtual:elements/x-tab'));
-        expect(tab).toContain(JSON.stringify(JSON.stringify({ label: 'Tab', paths: ['base', 'tabs'] })).slice(1, -1));
-        expect(manifests).toHaveLength(2);
+    test('the module of an element is the manifest of its module, with its declaration and definition only', async () => {
+        const button = await exported(`${ELEMENTS_ID}/x-button`);
+        expect(button?.modules).toHaveLength(1);
+        expect(button?.modules[0]?.path).toBe('base');
+        expect(button?.modules[0]?.declarations?.map((declaration) => declaration.name)).toEqual(['Button']);
+        expect(button?.modules[0]?.exports?.map((item) => item.kind)).toEqual(['custom-element-definition']);
     });
 
-    test('an unknown tag has no data', async () => {
-        expect(await hook(plugin, 'load')('\0virtual:elements/x-other')).toBe('export default undefined;\n');
+    test('the declaration of an element has the members it inherits from the modules it imports', async () => {
+        const tab = await exported(`${ELEMENTS_ID}/x-tab`);
+        const declaration = tab?.modules[0]?.declarations?.[0];
+        expect(tab?.modules[0]?.path).toBe('tabs');
+        expect(
+            declaration && 'members' in declaration ? declaration.members?.map((member) => member.name) : []
+        ).toContain('label');
+    });
+
+    test('an unknown element has no module data', async () => {
+        expect(await exported(`${ELEMENTS_ID}/x-other`)).toBeUndefined();
     });
 
     test('the api gives the manifest of all the sources, with the inherited members', async () => {
@@ -112,6 +119,43 @@ describe('split modules', () => {
         expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);
         const tab = manifest.modules[1]?.declarations?.find((declaration) => declaration.name === 'Tab');
         expect(tab && 'members' in tab ? tab.members?.map((member) => member.name) : []).toContain('label');
+    });
+});
+
+describe('elementManifest', () => {
+    test('keeps the module of the element, its declaration and its definition', () => {
+        /** @type {import('custom-elements-manifest').Package} */
+        const manifest = {
+            schemaVersion: '2.1.0',
+            modules: [
+                {
+                    kind: 'javascript-module',
+                    path: 'a',
+                    declarations: [
+                        { kind: 'class', name: 'A', customElement: true, tagName: 'x-a' },
+                        { kind: 'class', name: 'B', customElement: true, tagName: 'x-b' },
+                        { kind: 'function', name: 'helper' },
+                    ],
+                    exports: [
+                        { kind: 'js', name: 'A', declaration: { name: 'A' } },
+                        { kind: 'custom-element-definition', name: 'x-a', declaration: { name: 'A' } },
+                        { kind: 'custom-element-definition', name: 'x-b', declaration: { name: 'B' } },
+                    ],
+                },
+            ],
+        };
+        expect(elementManifest(manifest, 'x-a')).toEqual({
+            schemaVersion: '2.1.0',
+            modules: [
+                {
+                    kind: 'javascript-module',
+                    path: 'a',
+                    declarations: [{ kind: 'class', name: 'A', customElement: true, tagName: 'x-a' }],
+                    exports: [{ kind: 'custom-element-definition', name: 'x-a', declaration: { name: 'A' } }],
+                },
+            ],
+        });
+        expect(elementManifest(manifest, 'x-c')).toBeUndefined();
     });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStory, mergeParameters } from '../lib/compose.js';
+import { composeStories, composeStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -126,6 +126,42 @@ describe('composeStory', () => {
         const cleanup = await composed.run({ canvasElement, onRendered: () => calls.push('rendered') });
         await cleanup();
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
+    });
+
+    test('runs the cleanups registered by the decorators when the story unmounts or fails to mount', async () => {
+        const calls = [];
+        const decorator = (storyFn, context) => {
+            context.onUnmount(() => calls.push('cleanup'));
+            return storyFn();
+        };
+        const project = {
+            adapter: {
+                mount: (result) => {
+                    if (result === 'fail') {
+                        throw new Error('mount');
+                    }
+                    return () => calls.push('unmount');
+                },
+            },
+            render: (args) => args.result,
+            decorators: [decorator],
+        };
+        const composed = composeStory('S', {}, { title: 'T' }, project);
+        const cleanup = await composed.run({ canvasElement, args: { result: 'ok' } });
+        expect(calls).toEqual([]);
+        await cleanup();
+        expect(calls).toEqual(['unmount', 'cleanup']);
+
+        await expect(composed.run({ canvasElement, args: { result: 'fail' } })).rejects.toThrow('mount');
+        expect(calls).toEqual(['unmount', 'cleanup', 'cleanup']);
+    });
+});
+
+describe('composeStories', () => {
+    test('does not compose the meta exported by name too', () => {
+        const meta = { title: 'T' };
+        const stories = composeStories({ default: meta, meta, Story: {}, __helper: {} }, create());
+        expect(Object.keys(stories)).toEqual(['Story']);
     });
 });
 

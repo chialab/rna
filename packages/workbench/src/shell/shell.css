@@ -1,0 +1,67 @@
+@import 'tailwindcss' source(none);
+@import './ui.css';
+@import '../scheme.css';
+@source './';
+@source '../index.html';
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+wb-app {
+    font-family: var(--font-sans);
+    color: var(--color-zinc-900);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+wb-app,
+wb-app * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-zinc-300) transparent;
+}
+
+wb-app :focus-visible {
+    outline: 2px solid var(--color-orange-500);
+    outline-offset: 2px;
+}
+
+wb-app {
+    display: block;
+    height: 100dvh;
+}
+
+wb-app[data-resizing] {
+    cursor: col-resize;
+    user-select: none;
+}
+
+wb-app[data-resizing] iframe {
+    pointer-events: none;
+}
+
+wb-splitter {
+    position: relative;
+    z-index: 10;
+    width: 1px;
+    flex-shrink: 0;
+    background: var(--color-zinc-200);
+    cursor: col-resize;
+    touch-action: none;
+}
+
+/* Wider hit area than the visible 1px line. */
+wb-splitter::before {
+    content: '';
+    position: absolute;
+    inset: 0 -4px;
+}
+
+wb-splitter:hover,
+wb-splitter:focus-visible,
+wb-app[data-resizing] wb-splitter {
+    background: var(--color-orange-500);
+    outline: none;
+}

@@ -95,6 +95,12 @@ describe('without the project annotations', () => {
         expect(markdown).toContain('```tsx [Primary Action]\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
+
+    it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
+        const markdown = await build({}, [csfPlugin({ stories: ['*.stories.js'] })]);
+        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).not.toContain('<button>Save</button>');
+    });
 });
 
 describe('API of the elements', () => {

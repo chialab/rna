@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { buildArgTypesIndex, extractArgTypes, inferControl } from '../lib/cem.js';
+import { buildArgTypesIndex, extractArgTypes, inferControl, splitUnion } from '../lib/cem.js';
+
+// biome-ignore lint/suspicious/noTemplateCurlyInString: a template literal type of TypeScript.
+const PIXELS = '`${number}px`';
+// biome-ignore lint/suspicious/noTemplateCurlyInString: a template literal type of TypeScript.
+const NESTED = "`${'h' | 'i'}px`";
 
 describe('inferControl', () => {
     test.each([
@@ -20,12 +25,49 @@ describe('inferControl', () => {
         expect(inferControl('1 | 2 | undefined')).toMatchObject({ control: { type: 'select' }, options: [1, 2] });
     });
 
-    test.each(['HTMLElement | null', 'ButtonVariant', '() => void', 'string[]', '', undefined])(
-        'no control for %s',
-        (text) => {
-            expect(inferControl(text).control).toBe(false);
-        }
-    );
+    test('literals with quotes, escapes and bars inside', () => {
+        expect(inferControl(`'a|b' | "c" | 'it\\'s' | \`d\``)).toMatchObject({
+            control: { type: 'select' },
+            options: ['a|b', 'c', "it's", 'd'],
+        });
+    });
+
+    test('a template literal type with placeholders is a string, not an option', () => {
+        expect(inferControl(`'auto' | ${PIXELS}`)).toEqual({ control: { type: 'text' }, type: 'string' });
+        expect(inferControl(`${PIXELS} | undefined`)).toEqual({ control: { type: 'text' }, type: 'string' });
+    });
+
+    test('literals with their base type are a free value', () => {
+        expect(inferControl("'a' | 'b' | string")).toEqual({ control: { type: 'text' }, type: 'string' });
+        expect(inferControl('1 | 2 | number')).toEqual({ control: { type: 'number' }, type: 'number' });
+    });
+
+    test.each([
+        'HTMLElement | null',
+        "'a' | number",
+        "(() => void) | 'a'",
+        'ButtonVariant',
+        '() => void',
+        'string[]',
+        '',
+        undefined,
+    ])('no control for %s', (text) => {
+        expect(inferControl(text).control).toBe(false);
+    });
+});
+
+describe('splitUnion', () => {
+    test('splits at the top level only', () => {
+        expect(splitUnion(`| 'a|b' | (() => void) | Array<'c' | 'd'> | { e: 'f' | 'g' } | ${NESTED}`)).toEqual([
+            "'a|b'",
+            '() => void',
+            "Array<'c' | 'd'>",
+            "{ e: 'f' | 'g' }",
+            NESTED,
+        ]);
+        expect(splitUnion("('a' | 'b') | null")).toEqual(["'a'", "'b'", 'null']);
+        expect(splitUnion('(a: string) => (b: number)')).toEqual(['(a: string) => (b: number)']);
+    });
 });
 
 describe('extractArgTypes', () => {

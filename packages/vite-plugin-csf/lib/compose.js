@@ -160,7 +160,49 @@ export function composeStory(exportName, story, meta, project) {
 }
 
 /**
- * Compose all the stories of a CSF module, using the same rules as the indexer.
+ * @param {string} exportName
+ * @param {string[] | RegExp} names
+ * @returns {boolean}
+ */
+const matches = (exportName, names) =>
+    Array.isArray(names) ? names.includes(exportName) : new RegExp(names).test(exportName);
+
+/**
+ * Whether a named export of a CSF module is a story, by the `includeStories` and `excludeStories` of the meta (same
+ * as Storybook's `isExportStory`). The exports that start with `__` (`__namedExportsOrder`) are never stories.
+ * @param {string} exportName
+ * @param {Pick<ComponentAnnotations, 'includeStories' | 'excludeStories'>} meta
+ * @returns {boolean}
+ */
+export function isExportStory(exportName, { includeStories, excludeStories }) {
+    return (
+        exportName !== 'default' &&
+        !exportName.startsWith('__') &&
+        (!includeStories || matches(exportName, includeStories)) &&
+        (!excludeStories || !matches(exportName, excludeStories))
+    );
+}
+
+/**
+ * Sort the names of the exports of a module by its `__namedExportsOrder`: the listed ones first, in its order, then the
+ * others in their own order.
+ * @param {string[]} exportNames
+ * @param {unknown} order
+ * @returns {string[]}
+ */
+export function sortExports(exportNames, order) {
+    if (!Array.isArray(order)) {
+        return exportNames;
+    }
+    const listed = order.filter((name) => exportNames.includes(name));
+    return [...new Set([...listed, ...exportNames])];
+}
+
+/**
+ * Compose all the stories of a CSF module, using the same rules as the indexer: the stories are the named exports
+ * allowed by `includeStories` and `excludeStories` of the meta, sorted by `__namedExportsOrder` when the module has it.
+ * Without it, the order is the one of the keys of the module: alphabetical for a module namespace, so the stories
+ * follow the order of the source only with `__namedExportsOrder` (the order of the index is the one of the source).
  * @template [TRendered=unknown]
  * @param {{ default?: ComponentAnnotations<TRendered> } & Record<string, unknown>} module
  * @param {ProjectAnnotations<TRendered>} project
@@ -173,11 +215,11 @@ export function composeStories(module, project) {
     if (!meta) {
         return result;
     }
-    for (const [exportName, value] of Object.entries(module)) {
-        if (exportName !== 'default' && !exportName.startsWith('__')) {
+    for (const exportName of sortExports(Object.keys(module), module.__namedExportsOrder)) {
+        if (isExportStory(exportName, meta)) {
             result[exportName] = composeStory(
                 exportName,
-                /** @type {StoryAnnotations<TRendered>} */ (value ?? {}),
+                /** @type {StoryAnnotations<TRendered>} */ (module[exportName] ?? {}),
                 meta,
                 project
             );

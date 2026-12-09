@@ -39,6 +39,40 @@ describe('parseCsf', () => {
         expect(parsed?.stories.map((story) => story.exportName)).toEqual(['Yes']);
     });
 
+    test('reads the stories allowed by includeStories and excludeStories, sorted by __namedExportsOrder', () => {
+        const names = (code) => parseCsf('include.stories.ts', code)?.stories.map((story) => story.exportName);
+        expect(
+            names(`
+            export default { title: 'A/B', excludeStories: ['helper'] };
+            export const helper = {};
+            export const Story = {};
+            `)
+        ).toEqual(['Story']);
+        expect(
+            names(`
+            export default { title: 'A/B', excludeStories: /.*Data$/ };
+            export const itemsData = [];
+            export const Story = {};
+            `)
+        ).toEqual(['Story']);
+        expect(
+            names(`
+            export default { title: 'A/B', includeStories: /^[A-Z]/ };
+            export const helper = {};
+            export const Story = {};
+            `)
+        ).toEqual(['Story']);
+        expect(
+            names(`
+            export default { title: 'A/B', includeStories: ['B', 'A'] };
+            export const A = {};
+            export const B = {};
+            export const C = {};
+            export const __namedExportsOrder = ['B', 'A', 'C'];
+            `)
+        ).toEqual(['B', 'A']);
+    });
+
     test('returns undefined without a default export and throws on syntax errors', () => {
         expect(parseCsf('x.stories.ts', 'export const A = {};')).toBeUndefined();
         expect(() => parseCsf('x.stories.ts', 'export default {')).toThrow();

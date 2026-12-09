@@ -1,9 +1,9 @@
 /**
- * Dark color scheme of the workbench (shell and docs). The shell and the docs are styled with the Tailwind palette:
+ * Dark color scheme of the shell. The shell is styled with the Tailwind palette:
  * flipping the scale (zinc 50 <-> 900, white <-> 950...) darkens every utility at once, with no `dark:` variants.
- * `data-theme` on `<html>` is set by `shell/scheme.ts` from the Theme global (`auto` follows the system).
+ * `data-theme` on the app is set by `shell/scheme.ts` from the Theme global (`auto` follows the system).
  */
-:root[data-theme='dark'] {
+wb-app[data-theme='dark'] {
     color-scheme: dark;
     --color-white: #09090b;
     --color-zinc-50: #18181b;

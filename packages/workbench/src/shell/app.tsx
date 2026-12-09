@@ -12,6 +12,7 @@ import {
 } from '@chialab/vite-plugin-csf';
 import { findEntry, parseLocation, routeUrl, WORKBENCH_PATH, withQuery } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
+import { applyFonts } from './brand.ts';
 import { resolveControls } from './controls.ts';
 import { codeElement } from './highlight.ts';
 import { iconElement } from './icons.ts';
@@ -19,7 +20,7 @@ import { AccessibilityPanel } from './panels/accessibility.tsx';
 import { renderControls } from './panels/controls.tsx';
 import { PreviewTools } from './panels/preview-tools.tsx';
 import { type AxeResultMessage, isMessage, type RenderedMessage, type ShellToPreview } from './protocol.ts';
-import { applyScheme } from './scheme.ts';
+import { applyScheme, followScheme } from './scheme.ts';
 import { Section, SectionAction } from './section.tsx';
 import { BASE_URL, HeaderLinks, Logo, Toc, type TocActions } from './sidebar.tsx';
 import { Stage } from './stage.tsx';
@@ -61,6 +62,7 @@ export class App extends RoutedApp {
     private overrides: Args = {};
     /** Mutated in place: the changes call `forceUpdate`. */
     private expanded = new Set<string>();
+    private unfollowScheme?: () => void;
     private navigation = keyboardNavigationBehavior(this, {
         include: [TOC_ITEMS],
         prevKeys: ['ArrowUp'],
@@ -81,6 +83,9 @@ export class App extends RoutedApp {
 
     connectedCallback(): void {
         super.connectedCallback();
+        // The variables of the styles of the shell are on its element, not on the document.
+        applyFonts(this);
+        this.unfollowScheme = followScheme(this);
         window.addEventListener('message', this.onMessage);
         window.addEventListener('keydown', this.onKeyDown);
         this.navigation.connect();
@@ -90,6 +95,7 @@ export class App extends RoutedApp {
     disconnectedCallback(): void {
         super.disconnectedCallback();
         this.stop();
+        this.unfollowScheme?.();
         window.removeEventListener('message', this.onMessage);
         window.removeEventListener('keydown', this.onKeyDown);
         this.navigation.disconnect();
@@ -159,7 +165,7 @@ export class App extends RoutedApp {
             // An older URL with the globals in the query: they are stored, as if chosen in the toolbar.
             this.globals = normalizeGlobals(globalTypes, { ...this.globals, ...globals });
             writeStored('wb:globals', this.globals);
-            applyScheme(this.globals.theme ?? 'auto');
+            applyScheme(this.globals.theme ?? 'auto', this);
         }
         const entry = findEntry(entries, url);
         if ((legacy || hasGlobals) && entry) {
@@ -186,7 +192,7 @@ export class App extends RoutedApp {
         this.globals = { ...this.globals, [id]: value };
         writeStored('wb:globals', this.globals);
         if (id === 'theme') {
-            applyScheme(value);
+            applyScheme(value, this);
         }
         if (this.selected) {
             // Globals apply on load: the preview is loaded again.

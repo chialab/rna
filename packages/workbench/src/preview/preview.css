@@ -1,7 +1,8 @@
-/* The palette of the workbench, below the theme of the project. */
-@import '../tailwind-theme.css' layer(tailwind);
+/*
+ * The preview has no variables of its own on the document: the ones of the document are the theme of the project.
+ * The fonts of the workbench are on the container of the stories (`--wb-font-sans`, see `preview.ts`).
+ */
 @import 'virtual:workbench/theme.css';
-@import '../scheme.css';
 
 *,
 *::before,
@@ -14,10 +15,17 @@ html {
 body {
     min-height: 100%;
     margin: 0;
-    /* The same background as the docs pages (darker than the surface of the theme in the dark scheme). */
-    background: var(--color-white);
-    color: var(--color-zinc-900);
-    font-family: var(--font-sans), system-ui, sans-serif;
+    /* The same background as the shell. */
+    background: #fff;
+    color: #18181b;
+}
+:root[data-theme='dark'] body {
+    background: #09090b;
+    color: #fafafa;
+}
+
+#workbench-root {
+    font-family: var(--wb-font-sans, system-ui, sans-serif);
 }
 
 /* Layouts, from the `layout` story parameter. */

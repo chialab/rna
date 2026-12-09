@@ -10,8 +10,6 @@ import { isMessage, type PreviewToShell, toCloneable } from '../shell/protocol.t
 import { applyGlobals } from './globals.ts';
 import './preview.css';
 
-applyFonts();
-
 const params = new URLSearchParams(location.search);
 const globals = normalizeGlobals(globalTypes, parseJsonObject(params.get('globals')));
 applyGlobals(globals);
@@ -35,6 +33,8 @@ const project: ProjectAnnotations = withElementArgTypes(baseProject);
 
 const embed = params.has('embed');
 const root = document.getElementById('workbench-root') as HTMLElement;
+// The fonts of the workbench, on the container of the stories: the variables of the document are the project's.
+applyFonts(root, 'wb-');
 const errorBox = document.getElementById('workbench-error') as HTMLElement;
 
 const showError = (error: unknown) => {

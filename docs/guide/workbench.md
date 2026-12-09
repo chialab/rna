@@ -113,6 +113,8 @@ What the shell and the preview show. It is plain data: `defineConfig` of `@chial
 
 The globals of the default configuration are the theme (light, dark or the one of the system), the direction of the text and the reduced motion.
 
+The styles of the workbench do not touch the variables of the documents: the ones of the shell (the palette, the fonts) are on its element, `wb-app`, and the preview sets only the fonts of the workbench on the container of the stories (`--wb-font-sans` and `--wb-font-mono`). The variables of the document of the preview are the ones of the `theme` of the project.
+
 ## Stories
 
 The `layout` parameter of a story sets how the preview shows it: `padded` (the default), `centered` or `fullscreen`.

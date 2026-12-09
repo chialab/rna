@@ -1,5 +1,5 @@
-/* Code theme: light, and dark with the dark scheme. Shared by the docs and the shell. */
-:root {
+/* Code theme: light, and dark with the dark scheme. On the element of the shell, like its other variables. */
+wb-app {
     --wb-code-bg: #fafafa;
     --wb-code-fg: #27272a;
     --wb-code-border: #e4e4e7;
@@ -12,7 +12,7 @@
     --wb-token-punctuation: #71717a;
     --wb-token-property: #7e22ce;
 }
-:root[data-theme='dark'] {
+wb-app[data-theme='dark'] {
     --wb-code-bg: #18181b;
     --wb-code-fg: #e4e4e7;
     --wb-code-border: #3f3f46;

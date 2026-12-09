@@ -1,16 +1,20 @@
 import { fonts } from 'virtual:workbench/config';
 
-/** Loads the configured fonts and exposes them as the Tailwind `font-sans` / `font-mono` families. */
-export function applyFonts(): void {
+/**
+ * Loads the configured fonts and sets their families on an element, as CSS variables (`--font-sans` and `--font-mono`,
+ * with a prefix): the shell sets the ones of the Tailwind `font-sans` and `font-mono` utilities on the app, the preview
+ * its own on the container of the stories.
+ */
+export function applyFonts(element: HTMLElement, prefix = ''): void {
     if (!fonts) {
         return;
     }
-    if (fonts.stylesheet) {
+    if (fonts.stylesheet && !document.querySelector(`link[href="${CSS.escape(fonts.stylesheet)}"]`)) {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = fonts.stylesheet;
         document.head.append(link);
     }
-    document.documentElement.style.setProperty('--font-sans', fonts.sans);
-    document.documentElement.style.setProperty('--font-mono', fonts.mono);
+    element.style.setProperty(`--${prefix}font-sans`, fonts.sans);
+    element.style.setProperty(`--${prefix}font-mono`, fonts.mono);
 }

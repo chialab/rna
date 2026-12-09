@@ -10,12 +10,12 @@ import { defineConfig } from 'vite';
  * projects would compile the sources with their own JSX and decorators options.
  * - `ssr`: the modules, one file each, with the legacy decorators and the JSX of DNA. Their imports stay as they are:
  *   the packages, the modules of the plugins (`virtual:*`) and the stylesheets are resolved by the Vite of the project.
- * - `client`: the stylesheets that Tailwind compiles: the one of the shell, with the utilities of the sources, and the
- *   variables of the theme of Tailwind, for the preview.
+ * - `client`: the stylesheet of the shell, that Tailwind compiles with the utilities of the sources. The variables of
+ *   the theme of Tailwind are on the element of the shell (`wb-app`), not on the document.
  * The pages and the other stylesheets are copied as they are.
  */
 const SRC = fileURLToPath(new URL('./src', import.meta.url));
-const TAILWIND = ['shell/shell.css', 'tailwind-theme.css'];
+const TAILWIND = ['shell/shell.css'];
 
 export default defineConfig({
     root: SRC,
@@ -63,6 +63,23 @@ export default defineConfig({
     },
     plugins: [
         tailwindcss(),
+        {
+            name: 'workbench-scope',
+            applyToEnvironment: (environment) => environment.name === 'client',
+            generateBundle(_, bundle) {
+                for (const file of TAILWIND) {
+                    const asset = bundle[file];
+                    if (asset?.type !== 'asset') {
+                        this.error(`${file} was not emitted.`);
+                    }
+                    const css = String(asset.source);
+                    if (!css.includes(':root, :host {')) {
+                        this.error(`The variables of the theme of Tailwind are not in ${file}.`);
+                    }
+                    asset.source = css.replaceAll(':root, :host {', 'wb-app {');
+                }
+            },
+        },
         {
             name: 'workbench-files',
             applyToEnvironment: (environment) => environment.name === 'ssr',

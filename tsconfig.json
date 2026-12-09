@@ -122,6 +122,9 @@
       "path": "./packages/vite-plugin-csf"
     },
     {
+      "path": "./packages/vite-plugin-csf-markdown"
+    },
+    {
       "path": "./packages/vite-plugin-hmr-dna"
     },
     {

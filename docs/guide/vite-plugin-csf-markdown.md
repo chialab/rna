@@ -1,0 +1,118 @@
+# vite-plugin-csf-markdown
+
+The MDX docs of [CSF](https://storybook.js.org/docs/api/csf) stories as static markdown, with [Vite](https://vite.dev/): READMEs of the packages, `llms.txt`, a markdown copy of the docs.
+
+The pages are compiled with markdown blocks (`<Meta>`, `<Canvas>`, `<ArgTypes>`, …) and executed in Node by the `markdown` environment of Vite. `<Canvas>` writes the source of a story with the adapter of the project annotations of [vite-plugin-csf](./vite-plugin-csf), `<ArgTypes>` the API of an element from the analysis of [vite-plugin-cem](./vite-plugin-cem).
+
+## Install
+
+::: code-group
+
+```sh[npm]
+npm i -D @chialab/vite-plugin-csf-markdown
+```
+
+```sh[yarn]
+yarn add -D @chialab/vite-plugin-csf-markdown
+```
+
+```sh[pnpm]
+pnpm add -D @chialab/vite-plugin-csf-markdown
+```
+
+:::
+
+## Usage
+
+The plugin returns the plugins of the config and its `api`:
+
+```ts
+import cemPlugin from '@chialab/vite-plugin-cem';
+import markdownPlugin from '@chialab/vite-plugin-csf-markdown';
+import { defineConfig } from 'vite';
+
+const markdown = markdownPlugin({
+    project: './.storybook/project.ts',
+    input: { README: 'src/my-button.mdx' },
+    outDir: '.',
+    blocks: ['@storybook/addon-docs/blocks'],
+});
+
+export default defineConfig({
+    plugins: [
+        ...markdown.plugins,
+        // The API tables of `<ArgTypes>`.
+        cemPlugin({ sources: ['src/**/*.ts'], fileName: false }),
+    ],
+});
+```
+
+- In a build, the pages are the entries of the `markdown` environment, built by rolldown: `vite build` builds it with the client, in parallel. The markdown of every page is written to `outDir` (only when it changed) and given to the `api`.
+- In dev, a page is rendered by the module runner of the environment only when the `api` asks for it: `await markdown.api.render([file])`.
+
+To build the markdown alone, build its environment:
+
+```ts
+import { MARKDOWN_ENVIRONMENT } from '@chialab/vite-plugin-csf-markdown';
+import { createBuilder } from 'vite';
+
+const builder = await createBuilder({ plugins: markdown.plugins });
+await builder.build(builder.environments[MARKDOWN_ENVIRONMENT]);
+```
+
+Another plugin finds the `api` by the name of the plugin, `MARKDOWN_PLUGIN`.
+
+The other plugins of the config apply to the `markdown` environment too: keep the ones meant for the browser out of it (`applyToEnvironment`).
+
+## Options
+
+### `input`
+
+The MDX pages: globs relative to the Vite root, or entries by name (`{ README: 'src/my-button.mdx' }`). A page is written to `<outDir>/<name>.md`; the name of a page found by a glob is its path relative to the root, without the extension.
+
+### `outDir`
+
+Where the build writes the markdown of the pages, relative to the Vite root. Without it nothing is written: the markdown is read through the `api`.
+
+### `project`
+
+The module whose default export are the project annotations of the stories: `adapter.toSource` writes the source of the stories of `<Canvas>`. Without it `<Canvas>` writes no source.
+
+### `blocks`
+
+The modules the pages import the blocks from (for example `@storybook/addon-docs/blocks`): in the pages they are the markdown blocks of this package.
+
+### `components`
+
+A module whose named exports replace or add markdown blocks: React components that return markdown. `@chialab/vite-plugin-csf-markdown/blocks` has the blocks of the package, to wrap them, and `storyOf(story)`, the id, the name and the source of a story; `@chialab/vite-plugin-csf-markdown/render` has `createElement` and `renderToString`. For example, a `Canvas` that writes a live story of a VitePress site:
+
+```js
+import { storyOf } from '@chialab/vite-plugin-csf-markdown/blocks';
+
+export const Canvas = ({ of }) => {
+    const { id, name, source } = storyOf(of);
+    return `\n<Story of="${id}" />\n\n\`\`\`html [${name}]\n${source}\n\`\`\`\n`;
+};
+```
+
+### `noExternal` and `stubs`
+
+`noExternal` lists the packages bundled with the pages, because they need the plugins of the environment (JSX, sub-imports, …). `stubs` replaces the packages never needed to write markdown (native modules, heavy libraries) with the given code.
+
+### `plugins`
+
+More plugins, of the `markdown` environment only.
+
+## Blocks
+
+| Block           | Markdown                                                                          |
+| --------------- | --------------------------------------------------------------------------------- |
+| `<Meta>`        | The front matter: title and category (from the title of the stories), tags, …     |
+| `<Canvas>`      | The source of the story, labeled with its name                                    |
+| `<ArgTypes>`    | The API of the element: properties, attributes, methods, events, slots, CSS, …    |
+| Code groups     | `::: code-group` of VitePress: a `####` heading for every tab                     |
+| Alerts          | `> [!NOTE]`, as they are                                                          |
+| `<LinkTo>`      | Its label                                                                         |
+| `<DesignToken>` | The name and the value of the token                                               |
+
+`<ArgTypes>` reads the elements from `virtual:custom-elements` of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages): add the plugin with `sources` to the config. Without it the block writes nothing.

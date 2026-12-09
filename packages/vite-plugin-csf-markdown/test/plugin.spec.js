@@ -70,6 +70,10 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
     });
 
+    it('composes the story: its render reads the parameters, its decorators apply', () => {
+        expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
+    });
+
     it('writes a code group as a heading for every tab', () => {
         expect(markdown).toContain('#### npm\n\n```sh\nnpm install button\n```');
     });

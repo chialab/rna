@@ -16,6 +16,24 @@ import { storyNameFromExport, toId } from './ids.js';
  */
 
 /**
+ * The options of a render of a story, without mounting it.
+ * @typedef {Object} RenderOptions
+ * @property {HTMLElement} [canvasElement] The element the story will be mounted in, if any.
+ * @property {Args} [args] Args that replace the ones of the story.
+ * @property {Record<string, unknown>} [globals]
+ * @property {'story' | 'docs'} [viewMode]
+ */
+
+/**
+ * A story rendered (decorated), not mounted.
+ * @template [TRendered=unknown]
+ * @typedef {Object} RenderedStory
+ * @property {TRendered} result What the render and the decorators returned, for the `mount` of the adapter.
+ * @property {StoryContext<TRendered>} context The context of the render.
+ * @property {string} [source] The source of the result, from the `toSource` of the adapter.
+ */
+
+/**
  * A story composed with its meta and the project annotations.
  * @template [TRendered=unknown]
  * @typedef {Object} ComposedStory
@@ -28,6 +46,8 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {ArgTypes} argTypes
  * @property {Parameters} parameters
  * @property {StoryAnnotations<TRendered>} story Raw story annotations, for extensions such as `visualRegression`.
+ * @property {(options?: RenderOptions) => RenderedStory<TRendered>} render Render the story (decorated), without
+ * mounting it: its result and its source, also where nothing is mounted (in Node).
  * @property {(options: RunOptions) => Promise<() => Promise<void>>} run Run the story lifecycle: render (decorated),
  * mount, play. Returns a cleanup function.
  */
@@ -94,6 +114,55 @@ export function composeStory(exportName, story, meta, project) {
     const decorators = [...(story.decorators ?? []), ...(meta.decorators ?? []), ...(project.decorators ?? [])];
     const render = story.render ?? meta.render ?? project.render ?? project.adapter.render;
 
+    /**
+     * @param {RenderOptions} [options]
+     * @returns {RenderedStory<TRendered>}
+     */
+    const renderStory = ({ canvasElement, args: overrides, globals = {}, viewMode = 'story' } = {}) => {
+        /** @type {StoryContext<TRendered>} */
+        const context = {
+            id,
+            title,
+            name,
+            component: meta.component,
+            tags,
+            args: { ...args, ...overrides },
+            argTypes,
+            parameters,
+            globals,
+            canvasElement,
+            viewMode,
+        };
+
+        if (!render) {
+            throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
+        }
+
+        /**
+         * @param {Partial<StoryContext<TRendered>>} [update]
+         * @returns {TRendered}
+         */
+        const base = (update) => {
+            const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
+            return render(ctx.args, ctx);
+        };
+        const decorated = decorators.reduce(
+            (storyFn, decorator) => (update) =>
+                decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
+            base
+        );
+
+        const result = decorated();
+        /** @type {string | undefined} */
+        let source;
+        try {
+            source = project.adapter.toSource?.(result, context) || undefined;
+        } catch (error) {
+            console.error(error);
+        }
+        return { result, context, source };
+    };
+
     return {
         id,
         title,
@@ -104,48 +173,9 @@ export function composeStory(exportName, story, meta, project) {
         argTypes,
         parameters,
         story,
+        render: renderStory,
         async run({ canvasElement, args: overrides, globals = {}, viewMode = 'story', play = true, onRendered }) {
-            /** @type {StoryContext<TRendered>} */
-            const context = {
-                id,
-                title,
-                name,
-                component: meta.component,
-                tags,
-                args: { ...args, ...overrides },
-                argTypes,
-                parameters,
-                globals,
-                canvasElement,
-                viewMode,
-            };
-
-            if (!render) {
-                throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
-            }
-
-            /**
-             * @param {Partial<StoryContext<TRendered>>} [update]
-             * @returns {TRendered}
-             */
-            const base = (update) => {
-                const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
-                return render(ctx.args, ctx);
-            };
-            const decorated = decorators.reduce(
-                (storyFn, decorator) => (update) =>
-                    decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
-                base
-            );
-
-            const result = decorated();
-            /** @type {string | undefined} */
-            let source;
-            try {
-                source = project.adapter.toSource?.(result, context) || undefined;
-            } catch (error) {
-                console.error(error);
-            }
+            const { result, context, source } = renderStory({ canvasElement, args: overrides, globals, viewMode });
             const unmount = project.adapter.mount(result, canvasElement, context);
             onRendered?.({ source });
             if (play && story.play) {

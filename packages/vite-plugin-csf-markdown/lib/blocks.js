@@ -134,6 +134,8 @@ export function storyOf(story) {
         project
     );
     const rendered = composed.render({ viewMode: 'docs' });
+    // Not mounted: what the decorators registered is released now.
+    rendered.cleanup().catch(console.error);
     // The source as the adapter of the project writes it, like the source panel of the workbench.
     const source = (rendered.source ?? '')
         // The paths of the modules: only their names.

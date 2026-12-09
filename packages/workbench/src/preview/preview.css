@@ -28,34 +28,34 @@ body {
     font-family: var(--wb-font-sans, system-ui, sans-serif);
 }
 
-/* Layouts, from the `layout` story parameter. */
-body[data-layout='padded'] #workbench-root {
+/* Layouts, from the `layout` story parameter (`data-layout` of the container of the stories). */
+#workbench-root[data-layout='padded'] {
     padding: 1rem;
 }
-body[data-layout='centered'] {
+body:has(> #workbench-root[data-layout='centered']) {
     display: grid;
     place-items: center;
 }
-body[data-layout='centered'] #workbench-root {
+#workbench-root[data-layout='centered'] {
     padding: 1rem;
 }
 /* Fullscreen: the story is the page. The root is a column as large as the viewport, and the elements of the story fill
    it, whatever their own size: the full width, and at least the full height. They are the children of the root, or of
    the wrapper of the renderer when it has `display: contents`. Content taller than the viewport still scrolls the
    document (parallax and scroller stories rely on it), hence `min-height` and no `overflow: hidden`. */
-body[data-layout='fullscreen'] {
+body:has(> #workbench-root[data-layout='fullscreen']) {
     width: 100%;
     height: 100%;
 }
-body[data-layout='fullscreen'] #workbench-root {
+#workbench-root[data-layout='fullscreen'] {
     display: flex;
     flex-direction: column;
     width: 100%;
     min-height: 100%;
     padding: 0;
 }
-body[data-layout='fullscreen'] #workbench-root > *,
-body[data-layout='fullscreen'] #workbench-root > * > * {
+#workbench-root[data-layout='fullscreen'] > *,
+#workbench-root[data-layout='fullscreen'] > * > * {
     flex: 1 0 auto;
     width: 100%;
     /* Also when the story sets a larger width of its own (an inline style). */

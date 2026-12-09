@@ -66,7 +66,7 @@ The pages of the workbench are served at `workbench/` from the base URL, whereve
 - `globals`: a JSON object with the globals;
 - `embed`: the page is embedded in another site, which can host it from another origin. The preview posts its height to the parent window (`{ type: 'workbench:resize', height }`).
 
-The preview sets `data-story-ready` on `<html>` when the story is rendered and `data-story-played` when its `play` function ran: tools that take screenshots of the stories wait for them.
+The container of the stories, `#workbench-root`, has `data-story-ready` when the story is rendered and `data-story-played` when its `play` function ran: tools that take screenshots of the stories wait for them. It also has the `data-layout` of the story.
 
 ## Options
 
@@ -113,7 +113,7 @@ What the shell and the preview show. It is plain data: `defineConfig` of `@chial
 
 The globals of the default configuration are the theme (light, dark or the one of the system), the direction of the text and the reduced motion.
 
-The styles of the workbench do not touch the variables of the documents: the ones of the shell (the palette, the fonts) are on its element, `wb-app`, and the preview sets only the fonts of the workbench on the container of the stories (`--wb-font-sans` and `--wb-font-mono`). The variables of the document of the preview are the ones of the `theme` of the project.
+The preview does not set variables on its document: the ones of its document are the `theme` of the project. The fonts of the workbench are on the container of the stories (`--wb-font-sans` and `--wb-font-mono`).
 
 ## Stories
 

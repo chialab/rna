@@ -54,8 +54,8 @@ let overrides: Record<string, unknown> = parseJsonObject(params.get('args'));
 
 async function load() {
     errorBox.hidden = true;
-    delete document.documentElement.dataset.storyReady;
-    delete document.documentElement.dataset.storyPlayed;
+    delete root.dataset.storyReady;
+    delete root.dataset.storyPlayed;
     const id = params.get('id');
     const entry = entries.find((e) => e.id === id);
     if (!entry) {
@@ -72,7 +72,7 @@ async function load() {
         throw new Error(`Story "${entry.id}" not exported by ${entry.importPath}.`);
     }
 
-    document.body.dataset.layout = (composed.parameters.layout as string | undefined) ?? 'padded';
+    root.dataset.layout = (composed.parameters.layout as string | undefined) ?? 'padded';
     document.title = pageTitle(entry, title);
 
     await cleanup?.();
@@ -81,7 +81,7 @@ async function load() {
         args: overrides,
         globals,
         onRendered: ({ source }) => {
-            document.documentElement.dataset.storyReady = 'true';
+            root.dataset.storyReady = 'true';
             postToShell({
                 type: 'workbench:rendered',
                 id: composed.id,
@@ -91,7 +91,7 @@ async function load() {
             });
         },
     });
-    document.documentElement.dataset.storyPlayed = 'true';
+    root.dataset.storyPlayed = 'true';
 }
 
 // Loads are serialized: a render must finish (and clean up) before the next one starts.

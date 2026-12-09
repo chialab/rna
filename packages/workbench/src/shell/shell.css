@@ -10,7 +10,6 @@ body {
     margin: 0;
 }
 
-/* The variables of the theme of Tailwind are on the app, not on the document (see `vite.config.js`). */
 wb-app {
     font-family: var(--font-sans);
     color: var(--color-zinc-900);

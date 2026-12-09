@@ -34,6 +34,48 @@ import * as Fake from './fake.stories';
         expect(parsed.tags).toEqual(['stable']);
         expect(parsed.namespaces).toEqual({});
     });
+
+    test('ignores the fences inside a longer fence, and the tilde fences', () => {
+        const parsed = parseMdx(`
+import * as Stories from './button.stories';
+
+<Meta of={Stories} />
+
+\`\`\`\`mdx
+\`\`\`js
+import * as Fake from './fake.stories';
+\`\`\`
+import * as Other from './other.stories';
+<Meta title="Nope" />
+\`\`\`\`
+
+~~~~
+import * as Tilde from './tilde.stories';
+~~~
+~~~~
+`);
+        expect(parsed.of).toBe('./button.stories');
+        expect(parsed.title).toBeUndefined();
+        expect(parsed.namespaces).toEqual({ Stories: './button.stories' });
+    });
+
+    test('ignores an unclosed fence until the end of the page', () => {
+        const parsed = parseMdx(`<Meta title="Home" />
+
+\`\`\`js
+import * as Fake from './fake.stories';
+`);
+        expect(parsed.title).toBe('Home');
+        expect(parsed.namespaces).toEqual({});
+    });
+
+    test('reads the attributes of Meta with a > in their values', () => {
+        expect(parseMdx(`<Meta title="Components > Button" tags={['a>b']} />`)).toMatchObject({
+            title: 'Components > Button',
+            tags: ['a>b'],
+        });
+        expect(parseMdx(`<Meta\n    tags={['beta']}\n    title='A > B'\n>`).title).toBe('A > B');
+    });
 });
 
 describe('buildDocsIndex', () => {

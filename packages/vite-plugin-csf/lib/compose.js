@@ -12,7 +12,13 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {Record<string, unknown>} [globals]
  * @property {'story' | 'docs'} [viewMode]
  * @property {boolean} [play] Run the `play` function of the story. Default: `true`.
- * @property {(info: { source?: string }) => void} [onRendered] Called once the story is mounted, before `play` runs.
+ * @property {(info: { source?: string; args: Args }) => void} [onRendered] Called once the story is mounted, before `play`
+ * runs, and again after every `update` of the run, with the args it rendered with.
+ */
+
+/**
+ * A run of a story: the function that unmounts it, which can also render it again with other args.
+ * @typedef {(() => Promise<void>) & { update: (args?: Args) => Promise<void> }} StoryRun
  */
 
 /**
@@ -28,8 +34,9 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {ArgTypes} argTypes
  * @property {Parameters} parameters
  * @property {StoryAnnotations<TRendered>} story Raw story annotations, for extensions such as `visualRegression`.
- * @property {(options: RunOptions) => Promise<() => Promise<void>>} run Run the story lifecycle: render (decorated),
- * mount, play. Returns a cleanup function.
+ * @property {(options: RunOptions) => Promise<StoryRun>} run Run the story lifecycle: render (decorated), mount, play.
+ * Returns a cleanup function, whose `update` renders the story again with other args (which replace the ones of the
+ * run): in place with the `update` of the adapter, otherwise unmounted and mounted again. `play` does not run again.
  */
 
 /**
@@ -105,81 +112,167 @@ export function composeStory(exportName, story, meta, project) {
         parameters,
         story,
         async run({ canvasElement, args: overrides, globals = {}, viewMode = 'story', play = true, onRendered }) {
-            /** @type {(() => void | Promise<void>)[]} */
-            const cleanups = [];
-            const cleanup = async () => {
-                for (const fn of cleanups.splice(0).reverse()) {
-                    await fn();
-                }
-            };
-            /** @type {StoryContext<TRendered>} */
-            const context = {
-                id,
-                title,
-                name,
-                component: meta.component,
-                tags,
-                args: { ...args, ...overrides },
-                argTypes,
-                parameters,
-                globals,
-                canvasElement,
-                viewMode,
-                onUnmount: (fn) => {
-                    cleanups.push(fn);
-                },
-            };
-
             if (!render) {
                 throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
             }
 
-            /**
-             * @param {Partial<StoryContext<TRendered>>} [update]
-             * @returns {TRendered}
-             */
-            const base = (update) => {
-                const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
-                return render(ctx.args, ctx);
+            /** @param {(() => void | Promise<void>)[]} cleanups */
+            const runCleanups = async (cleanups) => {
+                for (const fn of cleanups.splice(0).reverse()) {
+                    await fn();
+                }
             };
-            const decorated = decorators.reduce(
-                (storyFn, decorator) => (update) =>
-                    decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
-                base
-            );
 
-            /** @type {string | undefined} */
-            let source;
-            /** @type {ReturnType<typeof project.adapter.mount>} */
-            let unmount;
-            try {
+            /**
+             * The context of the story with these args, the result of its (decorated) render function, and the
+             * cleanups that the decorators registered while rendering.
+             * @param {Args | undefined} overrides
+             */
+            const renderWith = (overrides) => {
+                /** @type {(() => void | Promise<void>)[]} */
+                const cleanups = [];
+                /** @type {StoryContext<TRendered>} */
+                const context = {
+                    id,
+                    title,
+                    name,
+                    component: meta.component,
+                    tags,
+                    args: { ...args, ...overrides },
+                    argTypes,
+                    parameters,
+                    globals,
+                    canvasElement,
+                    viewMode,
+                    onUnmount: (fn) => {
+                        cleanups.push(fn);
+                    },
+                };
+
+                /**
+                 * @param {Partial<StoryContext<TRendered>>} [update]
+                 * @returns {TRendered}
+                 */
+                const base = (update) => {
+                    const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
+                    return render(ctx.args, ctx);
+                };
+                const decorated = decorators.reduce(
+                    (storyFn, decorator) => (update) =>
+                        decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
+                    base
+                );
+
                 const result = decorated();
+                /** @type {string | undefined} */
+                let source;
                 try {
                     source = project.adapter.toSource?.(result, context) || undefined;
                 } catch (error) {
                     console.error(error);
                 }
-                unmount = project.adapter.mount(result, canvasElement, context);
+                return { context, result, source, cleanups };
+            };
+
+            /** @type {(() => void | Promise<void>)[]} */
+            let cleanups = [];
+            /** @type {ReturnType<typeof project.adapter.mount>} */
+            let unmount;
+            /** @type {StoryContext<TRendered>} */
+            let context;
+            try {
+                const rendered = renderWith(overrides);
+                ({ context, cleanups } = rendered);
+                unmount = project.adapter.mount(rendered.result, canvasElement, context);
+                onRendered?.({ source: rendered.source, args: context.args });
             } catch (error) {
                 // What the decorators registered is cleaned up when the story does not get mounted, too.
-                await cleanup();
+                await runCleanups(cleanups);
                 throw error;
             }
-            onRendered?.({ source });
             if (play && story.play) {
                 await story.play(context);
             }
 
-            return async () => {
-                await unmount?.();
-                await cleanup();
-            };
+            return Object.assign(
+                async () => {
+                    await unmount?.();
+                    await runCleanups(cleanups);
+                },
+                {
+                    /** @param {Args} [overrides] */
+                    async update(overrides) {
+                        /** @type {(() => void | Promise<void>)[]} */
+                        let next = [];
+                        try {
+                            const rendered = renderWith(overrides);
+                            next = rendered.cleanups;
+                            if (project.adapter.update) {
+                                project.adapter.update(rendered.result, canvasElement, rendered.context);
+                            } else {
+                                await unmount?.();
+                                unmount = project.adapter.mount(rendered.result, canvasElement, rendered.context);
+                            }
+                            onRendered?.({ source: rendered.source, args: rendered.context.args });
+                        } catch (error) {
+                            await runCleanups(next);
+                            throw error;
+                        }
+                        // The story is now the one of the new render: what the previous render registered is cleaned up.
+                        const previous = cleanups;
+                        cleanups = next;
+                        await runCleanups(previous);
+                    },
+                }
+            );
         },
     };
 }
 
 /**
- * Compose all the stories of a CSF module, using the same rules as the indexer.
+ * @param {string} exportName
+ * @param {string[] | RegExp} names
+ * @returns {boolean}
+ */
+const matches = (exportName, names) =>
+    Array.isArray(names) ? names.includes(exportName) : new RegExp(names).test(exportName);
+
+/**
+ * Whether a named export of a CSF module is a story, by the `includeStories` and `excludeStories` of the meta (same
+ * as Storybook's `isExportStory`). The exports that start with `__` (`__namedExportsOrder`) are never stories.
+ * @param {string} exportName
+ * @param {Pick<ComponentAnnotations, 'includeStories' | 'excludeStories'>} meta
+ * @returns {boolean}
+ */
+export function isExportStory(exportName, { includeStories, excludeStories }) {
+    return (
+        exportName !== 'default' &&
+        !exportName.startsWith('__') &&
+        (!includeStories || matches(exportName, includeStories)) &&
+        (!excludeStories || !matches(exportName, excludeStories))
+    );
+}
+
+/**
+ * Sort the names of the exports of a module by its `__namedExportsOrder`: the listed ones first, in its order, then the
+ * others in their own order.
+ * @param {string[]} exportNames
+ * @param {unknown} order
+ * @returns {string[]}
+ */
+export function sortExports(exportNames, order) {
+    if (!Array.isArray(order)) {
+        return exportNames;
+    }
+    const listed = order.filter((name) => exportNames.includes(name));
+    return [...new Set([...listed, ...exportNames])];
+}
+
+/**
+ * Compose all the stories of a CSF module, using the same rules as the indexer: the stories are the named exports
+ * allowed by `includeStories` and `excludeStories` of the meta, sorted by `__namedExportsOrder` when the module has it.
+ * Without it, the order is the one of the keys of the module: alphabetical for a module namespace, so the stories
+ * follow the order of the source only with `__namedExportsOrder` (the order of the index is the one of the source).
  * @template [TRendered=unknown]
  * @param {{ default?: ComponentAnnotations<TRendered> } & Record<string, unknown>} module
  * @param {ProjectAnnotations<TRendered>} project
@@ -192,12 +285,12 @@ export function composeStories(module, project) {
     if (!meta) {
         return result;
     }
-    for (const [exportName, value] of Object.entries(module)) {
+    for (const exportName of sortExports(Object.keys(module), module.__namedExportsOrder)) {
         // The meta is not a story, also when it is a named export too (`export const meta = {}; export default meta;`).
-        if (exportName !== 'default' && !exportName.startsWith('__') && value !== meta) {
+        if (isExportStory(exportName, meta) && module[exportName] !== meta) {
             result[exportName] = composeStory(
                 exportName,
-                /** @type {StoryAnnotations<TRendered>} */ (value ?? {}),
+                /** @type {StoryAnnotations<TRendered>} */ (module[exportName] ?? {}),
                 meta,
                 project
             );

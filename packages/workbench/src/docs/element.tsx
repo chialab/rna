@@ -11,7 +11,7 @@ import { applyFonts } from '../shell/brand.ts';
 import { highlightAll } from '../shell/highlight.ts';
 import { followScheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
-import { buildToc, decorateCode, decorateLinks, markdownButton } from './chrome.ts';
+import { buildToc, decorateCode, decorateLinks, followAnchor, markdownButton } from './chrome.ts';
 import type { DocsPage as BaseDocsPage } from './page.tsx';
 import * as styles from './styles.ts';
 
@@ -103,6 +103,7 @@ export class Docs extends Component {
         this.page ??= params.get('id') ?? undefined;
         // The fonts and the scheme of the workbench, on the element: the variables of the document are the project's.
         applyFonts(this);
+        this.addEventListener('click', followAnchor);
         this.unfollowScheme = followScheme(this);
         applyGlobals(this.globals);
         this.started = true;
@@ -112,6 +113,7 @@ export class Docs extends Component {
     disconnectedCallback(): void {
         super.disconnectedCallback();
         this.started = false;
+        this.removeEventListener('click', followAnchor);
         this.unfollowScheme?.();
     }
 

@@ -167,6 +167,9 @@ export class App extends RoutedApp {
             this.info = event.data;
         } else if (isMessage(event.data, 'workbench:axe-result') && event.data.id === this.selected?.id) {
             this.axe = event.data;
+        } else if (isMessage(event.data, 'workbench:hash') && /^#[^#]*$/.test(event.data.hash)) {
+            // A heading of the docs page on show: the address of the shell follows it, without a new entry.
+            history.replaceState(history.state, '', `${location.pathname}${location.search}${event.data.hash}`);
         }
     };
 

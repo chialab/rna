@@ -23,3 +23,25 @@ export function linkTarget(href: string, page: string): '_blank' | '_top' | null
     }
     return '_top';
 }
+
+/**
+ * The id that a link to an anchor of the same page points to (`#usage`, or the URL of the page with a hash), decoded;
+ * `null` for the other links.
+ */
+export function anchorId(href: string, page: string): string | null {
+    let url: URL;
+    try {
+        url = new URL(href, page);
+    } catch {
+        return null;
+    }
+    const current = new URL(page);
+    if (url.origin !== current.origin || url.pathname !== current.pathname || url.search !== current.search) {
+        return null;
+    }
+    try {
+        return decodeURIComponent(url.hash.slice(1)) || null;
+    } catch {
+        return null;
+    }
+}

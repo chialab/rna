@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { parseSync } from 'rolldown/utils';
 import { globSync } from 'tinyglobby';
+import { isExportStory, sortExports } from './compose.js';
 import { storyNameFromExport, toId } from './ids.js';
 
 /**
- * @import { IndexEntry } from './types.js'
+ * @import { ComponentAnnotations, IndexEntry } from './types.js'
  */
 
 /**
@@ -24,33 +25,11 @@ import { storyNameFromExport, toId } from './ids.js';
 /**
  * @typedef {Object} CollectedExports
  * @property {Map<string, Node>} declarations
- * @property {Map<string, Node>} exportsMap
+ * @property {Map<string, Node>} exportsMap The named exports, without the meta, with their initializer.
  * @property {Node} defaultNode
  */
 
 const UNRESOLVED = Symbol('unresolved');
-
-/**
- * Statically evaluate string literals, template literals without expressions and arrays of them.
- * @param {Node} node
- * @returns {unknown}
- */
-function literal(node) {
-    switch (node?.type) {
-        case 'Literal':
-            return node.value;
-        case 'TemplateLiteral':
-            return node.expressions.length
-                ? UNRESOLVED
-                : node.quasis.map((/** @type {Node} */ q) => q.value.cooked).join('');
-        case 'ArrayExpression': {
-            const items = node.elements.map(literal);
-            return items.includes(UNRESOLVED) ? UNRESOLVED : items;
-        }
-        default:
-            return UNRESOLVED;
-    }
-}
 
 /**
  * @param {Node} input
@@ -62,6 +41,7 @@ function unwrap(input) {
         node &&
         (node.type === 'TSAsExpression' ||
             node.type === 'TSSatisfiesExpression' ||
+            node.type === 'TSNonNullExpression' ||
             node.type === 'ParenthesizedExpression')
     ) {
         node = node.expression;
@@ -70,13 +50,54 @@ function unwrap(input) {
 }
 
 /**
+ * Follow the identifiers to the initializer of their declaration (`export default meta`, `{ title }`).
  * @param {Node} input
+ * @param {Map<string, Node>} declarations
+ * @returns {Node}
+ */
+function resolve(input, declarations) {
+    let node = unwrap(input);
+    // A limit, against `const a = b; const b = a;`.
+    for (let depth = 0; node?.type === 'Identifier' && depth < 10; depth++) {
+        node = unwrap(declarations.get(node.name));
+    }
+    return node;
+}
+
+/**
+ * Statically evaluate string literals, regular expressions, template literals without expressions and arrays of them, also through the
+ * identifiers of constants.
+ * @param {Node} input
+ * @param {Map<string, Node>} declarations
+ * @returns {unknown}
+ */
+function literal(input, declarations) {
+    const node = resolve(input, declarations);
+    switch (node?.type) {
+        case 'Literal':
+            return node.regex ? new RegExp(node.regex.pattern, node.regex.flags) : node.value;
+        case 'TemplateLiteral':
+            return node.expressions.length
+                ? UNRESOLVED
+                : node.quasis.map((/** @type {Node} */ q) => q.value.cooked).join('');
+        case 'ArrayExpression': {
+            const items = node.elements.map((/** @type {Node} */ item) => literal(item, declarations));
+            return items.includes(UNRESOLVED) ? UNRESOLVED : items;
+        }
+        default:
+            return UNRESOLVED;
+    }
+}
+
+/**
+ * @param {Node} input
+ * @param {Map<string, Node>} declarations
  * @returns {Record<string, unknown>}
  */
-function readProps(input) {
+function readProps(input, declarations) {
     /** @type {Record<string, unknown>} */
     const result = {};
-    const node = unwrap(input);
+    const node = resolve(input, declarations);
     if (node?.type !== 'ObjectExpression') {
         return result;
     }
@@ -85,7 +106,7 @@ function readProps(input) {
             continue;
         }
         const key = prop.key.name ?? prop.key.value;
-        const value = literal(prop.value);
+        const value = literal(prop.value, declarations);
         if (value !== UNRESOLVED) {
             result[key] = value;
         }
@@ -108,43 +129,71 @@ function parse(fileName, code) {
 }
 
 /**
- * Collect top level declarations, named exports (with their initializer) and the default export.
+ * Collect the top level declarations, the named exports (with their initializer) and the default export. The
+ * declarations are collected first: an `export { Story }` can come before `const Story = {}`. The meta is not a story,
+ * also when it is a named export too (`export const meta = {}; export default meta;`). The exports of other modules
+ * (`export { Story } from './other.stories'`) are not read: they are not stories of this module.
  * @param {Node} program
  * @returns {CollectedExports}
  */
 function collectExports(program) {
     /** @type {Map<string, Node>} */
     const declarations = new Map();
-    /** @type {Map<string, Node>} */
-    const exportsMap = new Map();
-    /** @type {Node} */
-    let defaultNode;
-
-    for (const node of program.body) {
-        if (node.type === 'VariableDeclaration') {
+    for (const statement of program.body) {
+        const node = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+        if (node?.type === 'VariableDeclaration') {
             for (const decl of node.declarations) {
                 if (decl.id.type === 'Identifier') {
                     declarations.set(decl.id.name, decl.init);
                 }
             }
-        } else if (node.type === 'ExportDefaultDeclaration') {
+        }
+    }
+
+    /**
+     * The named exports, by the name of their local binding.
+     * @type {Map<string, string | undefined>}
+     */
+    const locals = new Map();
+    /** @type {Map<string, Node>} */
+    const exportsMap = new Map();
+    /** @type {Node} */
+    let defaultNode;
+    for (const node of program.body) {
+        if (node.type === 'ExportDefaultDeclaration') {
             defaultNode = node.declaration;
-        } else if (node.type === 'ExportNamedDeclaration') {
+        } else if (node.type === 'ExportNamedDeclaration' && !node.source) {
             const decl = node.declaration;
             if (decl?.type === 'VariableDeclaration') {
                 for (const d of decl.declarations) {
                     if (d.id.type === 'Identifier') {
-                        declarations.set(d.id.name, d.init);
+                        locals.set(d.id.name, d.id.name);
                         exportsMap.set(d.id.name, d.init);
                     }
                 }
             } else if (decl?.type === 'FunctionDeclaration' && decl.id) {
+                locals.set(decl.id.name, decl.id.name);
                 exportsMap.set(decl.id.name, undefined);
             } else if (!decl) {
                 for (const spec of node.specifiers) {
                     const local = spec.local.name ?? spec.local.value;
-                    exportsMap.set(spec.exported.name ?? spec.exported.value, declarations.get(local));
+                    const exported = spec.exported.name ?? spec.exported.value;
+                    if (exported === 'default') {
+                        defaultNode = spec.local;
+                    } else {
+                        locals.set(exported, local);
+                        exportsMap.set(exported, declarations.get(local));
+                    }
                 }
+            }
+        }
+    }
+
+    const metaName = unwrap(defaultNode)?.type === 'Identifier' ? unwrap(defaultNode).name : undefined;
+    if (metaName) {
+        for (const [exportName, local] of locals) {
+            if (local === metaName) {
+                exportsMap.delete(exportName);
             }
         }
     }
@@ -184,16 +233,19 @@ function parseCsfCode(fileName, code) {
     if (!defaultNode) {
         return undefined;
     }
-    const metaNode = defaultNode.type === 'Identifier' ? declarations.get(defaultNode.name) : defaultNode;
-    const meta = /** @type {{ title?: string; id?: string; tags?: string[] }} */ (readProps(metaNode));
+    const meta =
+        /** @type {Pick<ComponentAnnotations, 'title' | 'id' | 'tags' | 'includeStories' | 'excludeStories'>} */ (
+            readProps(defaultNode, declarations)
+        );
+    const order = literal(exportsMap.get('__namedExportsOrder'), declarations);
 
     /** @type {ParsedCsf['stories']} */
     const stories = [];
-    for (const [exportName, init] of exportsMap) {
-        if (exportName === 'default' || exportName.startsWith('__')) {
+    for (const exportName of sortExports([...exportsMap.keys()], order)) {
+        if (!isExportStory(exportName, meta)) {
             continue;
         }
-        const props = readProps(init);
+        const props = readProps(exportsMap.get(exportName), declarations);
         stories.push({
             exportName,
             name: typeof props.name === 'string' ? props.name : storyNameFromExport(exportName),

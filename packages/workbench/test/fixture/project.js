@@ -10,6 +10,9 @@ export default {
             canvasElement.append(element);
             return () => element.remove();
         },
+        update: ({ args }, canvasElement) => {
+            Object.assign(canvasElement.firstElementChild, args);
+        },
         toSource: ({ component, args }) =>
             `<${component}${Object.entries(args)
                 .map(([name, value]) => ` ${name}="${value}"`)

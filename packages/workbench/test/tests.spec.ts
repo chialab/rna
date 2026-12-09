@@ -1,3 +1,4 @@
+import { rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,5 +149,45 @@ describe('testsPlugin', () => {
         expect(math?.tests[1]?.error).toContain('expected 2 to be 3');
         // Only the asked files run.
         expect(snapshot.files['tests/root.check.js']?.state).toBe('idle');
+    }, 60000);
+
+    test('follows the files that are added, changed and removed', async () => {
+        const testFile = join(root, 'tests/live.check.js');
+        const valueFile = join(root, 'tests/live-value.js');
+        const runLive = async () => {
+            const done = next((snapshot) => snapshot.status === 'idle');
+            send({ type: 'run', files: ['tests/live.check.js'] });
+            return (await done).files['tests/live.check.js'];
+        };
+        try {
+            await writeFile(valueFile, 'export default 1;\n');
+            const listed = next((snapshot) => 'tests/live.check.js' in snapshot.files);
+            await writeFile(
+                testFile,
+                "import { expect, test } from 'vitest';\nimport value from './live-value.js';\n\ntest('value', () => {\n    expect(value).toBe(1);\n});\n"
+            );
+            await listed;
+            expect((await runLive())?.state).toBe('passed');
+
+            // A change of a module of the test.
+            await writeFile(valueFile, 'export default 2;\n');
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            expect((await runLive())?.state).toBe('failed');
+
+            // A change of the test.
+            await writeFile(
+                testFile,
+                "import { expect, test } from 'vitest';\nimport value from './live-value.js';\n\ntest('value', () => {\n    expect(value).toBe(2);\n});\n"
+            );
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            expect((await runLive())?.state).toBe('passed');
+
+            const removed = next((snapshot) => !('tests/live.check.js' in snapshot.files));
+            await rm(testFile);
+            await removed;
+        } finally {
+            await rm(testFile, { force: true });
+            await rm(valueFile, { force: true });
+        }
     }, 60000);
 });

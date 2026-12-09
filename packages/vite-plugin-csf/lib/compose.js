@@ -1,7 +1,7 @@
 import { storyNameFromExport, toId } from './ids.js';
 
 /**
- * @import { Args, ArgTypes, ComponentAnnotations, Parameters, ProjectAnnotations, StoryAnnotations, StoryContext } from './types.js'
+ * @import { Args, ArgTypes, ComponentAnnotations, Parameters, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
  */
 
 /**
@@ -155,24 +155,33 @@ export function composeStory(exportName, story, meta, project) {
             },
         };
 
+        // One context for the decorators and the render, as Storybook's `decorateStory` does: the updates that a
+        // decorator gives to its `storyFn` accumulate in it, so the inner decorators and the render get the same
+        // context, also when a decorator calls its `storyFn` again. The `args` of an update are merged with the args,
+        // not a replacement of them.
+        /** @type {StoryContext<TRendered>} */
+        let current = context;
         /**
-         * @param {Partial<StoryContext<TRendered>>} [update]
-         * @returns {TRendered}
+         * @param {(context: StoryContext<TRendered>) => TRendered} storyFn
+         * @returns {StoryFn<TRendered>}
          */
-        const base = (update) => {
-            const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
-            return render(ctx.args, ctx);
+        const bind = (storyFn) => (update) => {
+            current = { ...current, ...update, args: { ...current.args, ...update?.args } };
+            return storyFn(current);
         };
+        /** @type {(context: StoryContext<TRendered>) => TRendered} */
         const decorated = decorators.reduce(
-            (storyFn, decorator) => (update) =>
-                decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
-            base
+            (storyFn, decorator) => {
+                const next = bind(storyFn);
+                return (/** @type {StoryContext<TRendered>} */ ctx) => decorator(next, ctx);
+            },
+            /** @type {(context: StoryContext<TRendered>) => TRendered} */ ((ctx) => render(ctx.args, ctx))
         );
 
         /** @type {TRendered} */
         let result;
         try {
-            result = decorated();
+            result = decorated(context);
         } catch (error) {
             cleanup().catch(console.error);
             throw error;

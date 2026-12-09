@@ -196,12 +196,13 @@ export default function testsPlugin(options: TestsOptions): Plugin {
                     list();
                     void run(request.files);
                 } else if (request.type === 'cancel') {
-                    void vitest?.then((instance) => instance.cancelCurrentRun('keyboard-input'));
+                    // A Vitest that failed to start has nothing to cancel: the run reports its error.
+                    void vitest?.then((instance) => instance.cancelCurrentRun('keyboard-input')).catch(() => undefined);
                 }
             });
 
             server.httpServer?.once('close', () => {
-                void vitest?.then((instance) => instance.close());
+                void vitest?.then((instance) => instance.close()).catch(() => undefined);
             });
         },
     };

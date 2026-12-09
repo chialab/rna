@@ -73,7 +73,14 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
         let tags = parsed.tags;
         if (parsed.of) {
             const target = resolveModule(file, parsed.of);
-            const meta = target ? parseCsf(target, readFileSync(target, 'utf8')) : undefined;
+            let meta: ReturnType<typeof parseCsf>;
+            try {
+                meta = target ? parseCsf(target, readFileSync(target, 'utf8')) : undefined;
+            } catch (error) {
+                // A stories module with a syntax error (while it is edited): the page comes back once it is fixed.
+                console.warn(`[workbench] ${importPath}: ${(error as Error).message}, skipped.`);
+                continue;
+            }
             title ||= meta?.title;
             // As in Storybook, the page of the stories has the tags of their meta too (`deprecated`, `stable`…).
             tags = [...new Set([...(meta?.tags ?? []), ...parsed.tags])];

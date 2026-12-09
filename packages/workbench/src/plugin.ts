@@ -5,11 +5,11 @@ import cemPlugin, { type CemPluginOptions } from '@chialab/vite-plugin-cem';
 import csfPlugin, { type CsfOptions } from '@chialab/vite-plugin-csf/vite';
 import type { Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
-import staticPlugin from './static.ts';
+import pagesPlugin from './pages.ts';
 
 export type { BrandLink, GlobalType, TagColor, TagOptions, ViewportPreset, WorkbenchConfig } from './options.ts';
 export { defineConfig } from './options.ts';
-export { APP_DIR, WORKBENCH_PATH } from './static.ts';
+export { APP_DIR, WORKBENCH_PATH } from './pages.ts';
 
 const DNA = '@chialab/dna';
 
@@ -58,7 +58,7 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
     return [
         configPlugin(options),
         csfPlugin({ stories: options.stories, project: options.project }),
-        ...staticPlugin({ title: options.config?.title ?? 'Workbench' }),
+        ...pagesPlugin({ title: options.config?.title ?? 'Workbench' }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         {
             name: 'workbench-deps',

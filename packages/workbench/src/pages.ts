@@ -16,7 +16,7 @@ export const APP_DIR: string = dirname(fileURLToPath(import.meta.url));
 const PAGES = ['index.html', 'preview/preview.html'];
 const SHELL = 'index.html';
 
-export interface StaticOptions {
+export interface PagesOptions {
     /** Title of the site. */
     title: string;
 }
@@ -52,7 +52,7 @@ export function pageSource(page: string): string {
  * the Storybook URLs of the shell (`/?path=/story/...`) are turned into routes by the shell. The build also emits a
  * `404.html`.
  */
-export default function staticPlugin(options: StaticOptions): Plugin[] {
+export default function pagesPlugin(options: PagesOptions): Plugin[] {
     let root = process.cwd();
     let base = '/';
     let csf: CsfApi | undefined;

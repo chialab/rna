@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, normalizePath } from 'vite';
+import { build, createBuilder, normalizePath } from 'vite';
 import { describe, expect, test } from 'vitest';
 import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
 
@@ -122,6 +122,11 @@ describe('elements modules', () => {
         expect(await exported(`${ELEMENTS_ID}/x-other`)).toBeUndefined();
     });
 
+    test('a malformed element id is an unknown element, not an error', async () => {
+        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/%E0`)).toBe(`\0${ELEMENTS_ID}/%E0`);
+        expect(await exported(`${ELEMENTS_ID}/%`)).toBeUndefined();
+    });
+
     test('the api gives the manifest of all the sources, with the inherited members', async () => {
         const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
         expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);
@@ -223,6 +228,109 @@ describe('build', () => {
         });
         const manifest = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
         expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+    });
+
+    test('analyzes the sources again after a change in watch mode, also outside the module graph', async () => {
+        const root = fixture();
+        // The build imports `base` only: `tabs` is not in its module graph.
+        writeFileSync(join(root, 'main.ts'), `import './base/index.ts';\n`);
+        const watcher = /** @type {import('rolldown').RolldownWatcher} */ (
+            await build({
+                root,
+                logLevel: 'silent',
+                plugins: [
+                    cemPlugin({ sources: ['*/index.ts'], modulePath: (sourceFile) => modulePath(sourceFile.fileName) }),
+                ],
+                build: {
+                    outDir: 'dist',
+                    lib: { entry: 'main.ts', formats: ['es'], fileName: 'main' },
+                    rolldownOptions: { external: ['base'] },
+                    watch: {},
+                },
+            })
+        );
+        /** @returns {Promise<void>} */
+        const built = () =>
+            new Promise((resolve, reject) => {
+                /** @param {import('rolldown').RolldownWatcherEvent} event */
+                const listener = (event) => {
+                    if (event.code === 'END' || event.code === 'ERROR') {
+                        watcher.off('event', listener);
+                        if (event.code === 'ERROR') {
+                            reject(event.error);
+                        } else {
+                            resolve();
+                        }
+                    }
+                };
+                watcher.on('event', listener);
+            });
+        /** The tags of the manifest of the last build. */
+        const tags = () =>
+            JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8')).modules.flatMap(
+                (/** @type {import('custom-elements-manifest').Module} */ module) =>
+                    module.declarations?.map((declaration) => ('tagName' in declaration ? declaration.tagName : ''))
+            );
+        try {
+            await built();
+            expect(tags()).toEqual(['x-button', 'x-tab']);
+            const file = join(root, 'tabs/index.ts');
+            writeFileSync(
+                file,
+                `${readFileSync(file, 'utf8')}export class Menu extends HTMLElement {}\ncustomElements.define('x-menu', Menu);\n`
+            );
+            await built();
+            expect(tags().sort()).toEqual(['x-button', 'x-menu', 'x-tab']);
+            // A source of the module graph.
+            const base = join(root, 'base/index.ts');
+            writeFileSync(
+                base,
+                `${readFileSync(base, 'utf8')}customElements.define('x-link', class extends HTMLElement {});\n`
+            );
+            await built();
+            expect(tags().sort()).toEqual(['x-button', 'x-link', 'x-menu', 'x-tab']);
+        } finally {
+            await watcher.close();
+        }
+    });
+
+    test('analyzes the sources once for all the environments, and emits their manifest with the client', async () => {
+        const root = fixture();
+        // A config file: every environment resolves it again, with new instances of the plugins.
+        writeFileSync(
+            join(root, 'vite.config.js'),
+            `import { appendFileSync } from 'node:fs';
+import cemPlugin from ${JSON.stringify(new URL('../lib/index.js', import.meta.url).href)};
+
+const build = { emitAssets: true, rolldownOptions: { input: 'main.ts', external: ['base'] } };
+
+export default {
+    plugins: [
+        cemPlugin({
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => sourceFile.fileName.match(/\\/(base|tabs)\\//)?.[1],
+            filter: (fileName) => {
+                appendFileSync(${JSON.stringify(join(root, 'analyzed.txt'))}, \`\${fileName}\\n\`);
+                return true;
+            },
+        }),
+    ],
+    build,
+    environments: { ssr: { build: { ...build, outDir: 'dist/server' } } },
+    builder: {
+        async buildApp(builder) {
+            await Promise.all(Object.values(builder.environments).map((env) => builder.build(env)));
+        },
+    },
+};
+`
+        );
+        const builder = await createBuilder({ root, logLevel: 'silent' });
+        await builder.buildApp();
+        expect(readFileSync(join(root, 'analyzed.txt'), 'utf8').trim().split('\n')).toHaveLength(2);
+        const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+        expect(existsSync(join(root, 'dist/server/custom-elements.json'))).toBe(false);
     });
 
     test('emits no manifest with `fileName: false`', async () => {

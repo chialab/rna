@@ -50,20 +50,33 @@ export const isMessage = <T extends (PreviewToShell | ShellToPreview)['type']>(
 ): data is Extract<PreviewToShell | ShellToPreview, { type: T }> =>
     typeof data === 'object' && data !== null && (data as { type?: unknown }).type === type;
 
-/** Keep only what can cross `postMessage`: drops functions, DOM nodes and cycles. */
+/**
+ * Keep only what can cross `postMessage` as JSON: drops functions, DOM nodes and cycles, writes BigInts as strings. An
+ * object referenced more than once, but not by itself, is kept every time: only the objects of the path from the root to
+ * a value are checked for cycles.
+ */
 export function toCloneable<T>(value: T): T {
-    const seen = new WeakSet<object>();
+    /** The objects from the root to the value being written: `JSON.stringify` walks the tree depth first. */
+    const ancestors: object[] = [];
     return JSON.parse(
-        JSON.stringify(value, (_key, item) => {
-            if (typeof item === 'function' || item instanceof Node) {
+        JSON.stringify(value, function (this: unknown, _key, item: unknown) {
+            if (typeof item === 'bigint') {
+                return item.toString();
+            }
+            if (typeof item === 'function' || (typeof Node !== 'undefined' && item instanceof Node)) {
                 return;
             }
-            if (typeof item === 'object' && item !== null) {
-                if (seen.has(item)) {
-                    return;
-                }
-                seen.add(item);
+            if (typeof item !== 'object' || item === null) {
+                return item;
             }
+            // The holder of the value (`this`) is the last ancestor: the ones after it are done.
+            while (ancestors.length && ancestors.at(-1) !== this) {
+                ancestors.pop();
+            }
+            if (ancestors.includes(item)) {
+                return;
+            }
+            ancestors.push(item);
             return item;
         }) ?? 'null'
     );

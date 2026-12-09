@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { globSync } from 'tinyglobby';
-import type { Plugin, ResolvedConfig } from 'vite';
+import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import type { Reporter, TestCase, TestModule, Vitest } from 'vitest/node';
 import {
     emptySnapshot,
@@ -208,6 +208,29 @@ export default function testsPlugin(options: TestsOptions): Plugin {
                     void vitest?.then((instance) => instance.cancelCurrentRun('keyboard-input'));
                 }
             });
+
+            // Vitest runs without its own watcher (`watch: false`): the changes reach it from the watcher of this server,
+            // or a new run would get the modules and the list of test files of the first one.
+            const invalidate = (file: string) => {
+                void vitest?.then((instance) => instance.invalidateFile(normalizePath(file))).catch(() => undefined);
+            };
+            // A test file that is added or removed changes the files that Vitest globs, and the ones of the panel.
+            const refresh = (file: string) => {
+                invalidate(file);
+                void vitest?.then((instance) => instance.clearSpecificationsCache()).catch(() => undefined);
+                const before = Object.keys(snapshot.files).length;
+                if (existsSync(file)) {
+                    list();
+                } else {
+                    delete snapshot.files[relative(root, file).replaceAll('\\', '/')];
+                }
+                if (Object.keys(snapshot.files).length !== before) {
+                    sendSoon();
+                }
+            };
+            server.watcher.on('change', invalidate);
+            server.watcher.on('add', refresh);
+            server.watcher.on('unlink', refresh);
 
             closers.set(server.config, async () => {
                 const instance = vitest;

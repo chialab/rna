@@ -13,6 +13,7 @@ import { followScheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
 import { buildToc, decorateCode, decorateLinks, markdownButton } from './chrome.ts';
 import type { DocsPage as BaseDocsPage } from './page.tsx';
+import * as styles from './styles.ts';
 
 /** The query string of the page: the initial values of the properties of the docs. */
 const params = new URLSearchParams(location.search);
@@ -34,34 +35,34 @@ const OUTLINE = [70, 55, -50, -60, 70, 45];
 const ghost = (element: HTMLElement): Template => (
     <div
         ref={element}
-        class="wb-docs-ghost"
+        class={styles.ghost}
         role="status"
         aria-label="Loading the page">
         <div
-            class="wb-docs-ghost-page"
+            class={styles.ghostPage}
             aria-hidden="true">
-            <div class="wb-docs-ghost-title" />
+            <div class={styles.ghostTitle} />
             {LINES[0]?.map((width) => (
                 <div
-                    class="wb-docs-ghost-line"
+                    class={styles.ghostLine}
                     style={{ width: `${width}%` }}
                 />
             ))}
-            <div class="wb-docs-ghost-canvas" />
-            <div class="wb-docs-ghost-heading" />
+            <div class={styles.ghostCanvas} />
+            <div class={styles.ghostHeading} />
             {LINES[1]?.map((width) => (
                 <div
-                    class="wb-docs-ghost-line"
+                    class={styles.ghostLine}
                     style={{ width: `${width}%` }}
                 />
             ))}
         </div>
         <div
-            class="wb-docs-ghost-outline"
+            class={styles.ghostOutline}
             aria-hidden="true">
             {OUTLINE.map((width) => (
                 <div
-                    class="wb-docs-ghost-line"
+                    class={styles.ghostOutlineLine}
                     style={{ width: `${Math.abs(width)}%`, marginInlineStart: width < 0 ? '1.5rem' : '0.75rem' }}
                 />
             ))}
@@ -128,7 +129,7 @@ export class Docs extends Component {
             <>
                 {this.view}
                 {this.ready || this.error ? null : ghost(this.ghost)}
-                {this.error ? <pre class="wb-docs-error-box">{this.error}</pre> : null}
+                {this.error ? <pre class={styles.errorBox}>{this.error}</pre> : null}
             </>
         );
     }

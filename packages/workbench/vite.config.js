@@ -14,7 +14,7 @@ import { defineConfig } from 'vite';
  * The pages and the other stylesheets are copied as they are.
  */
 const SRC = fileURLToPath(new URL('./src', import.meta.url));
-const TAILWIND = ['shell/shell.css'];
+const TAILWIND = ['shell/shell.css', 'docs/tailwind.css'];
 
 export default defineConfig({
     root: SRC,

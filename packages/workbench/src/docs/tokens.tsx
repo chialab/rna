@@ -1,4 +1,5 @@
-import { Component, customElement, property, type Template } from '@chialab/dna';
+import { Component, customElement, observe, property, type Template } from '@chialab/dna';
+import * as styles from './styles.ts';
 
 /**
  * Cards of the design tokens, for the docs of a theme: a custom property shown as what it is (a swatch, a shadow, a
@@ -10,7 +11,7 @@ export type TokenType = 'color' | 'background' | 'shadow' | 'radius' | 'spacing'
 
 const SAMPLE = 'Lorem ipsum dolor, sit amet consectetur adipisicing elit.';
 
-/** The CSS property that shows a token of the given type, on the card (`--wb-token` for a spacing, see `docs.css`). */
+/** The CSS property that shows a token of the given type, on the card (`--wb-token` for the bar of a spacing). */
 const PROPERTIES: Record<TokenType, string> = {
     background: 'background',
     color: 'color',
@@ -30,7 +31,7 @@ const Copyable = ({ text }: { text: string }): Template => (
     <button
         type="button"
         title="Copy"
-        class="wb-design-token-copy"
+        class={styles.tokenCopy}
         onclick={() => navigator.clipboard.writeText(text)}>
         {text}
     </button>
@@ -46,6 +47,21 @@ export class DesignTokenElement extends Component {
     /** The value to show, in place of the computed one. */
     @property({ type: String }) value?: string;
 
+    /** The classes of the card, by its type. */
+    private card = '';
+
+    connectedCallback(): void {
+        super.connectedCallback();
+        this.typeChanged();
+    }
+
+    @observe('type')
+    protected typeChanged(): void {
+        styles.removeClasses(this, this.card);
+        this.card = `${styles.tokenCard} ${this.type ? styles.tokenTypes[this.type] : styles.tokenFallback}`;
+        styles.addClasses(this, this.card);
+    }
+
     render(): Template {
         const value = this.value ?? getComputedStyle(this).getPropertyValue(this.name).trim();
         const property = this.type ? PROPERTIES[this.type] : undefined;
@@ -54,9 +70,9 @@ export class DesignTokenElement extends Component {
         }
         return (
             <>
-                {this.type === 'spacing' ? <div class="wb-design-token-bar" /> : null}
-                {this.type && TYPOGRAPHY.has(this.type) ? <p class="wb-design-token-sample">{SAMPLE}</p> : null}
-                <div class="wb-design-token-caption">
+                {this.type === 'spacing' ? <div class={styles.tokenBar} /> : null}
+                {this.type && TYPOGRAPHY.has(this.type) ? <p class={styles.tokenSample}>{SAMPLE}</p> : null}
+                <div class={this.type === 'background' ? styles.tokenPlate : styles.tokenCaption}>
                     <Copyable text={this.name} />
                     {value ? <Copyable text={value} /> : null}
                 </div>
@@ -71,6 +87,17 @@ export class DesignTokenElement extends Component {
 export class TokenGridElement extends Component {
     /** The tokens are a list. */
     @property({ type: Boolean }) list = false;
+
+    connectedCallback(): void {
+        super.connectedCallback();
+        this.listChanged();
+    }
+
+    @observe('list')
+    protected listChanged(): void {
+        styles.removeClasses(this, `${styles.tokenGrid} ${styles.tokenList}`);
+        styles.addClasses(this, this.list ? styles.tokenList : styles.tokenGrid);
+    }
 
     render(): Template {
         return <slot />;

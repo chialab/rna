@@ -26,6 +26,7 @@ import { idUrl, WORKBENCH_PATH } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
 import { isMessage } from '../shell/protocol.ts';
 import { codeBox } from './chrome.ts';
+import * as styles from './styles.ts';
 
 /**
  * The blocks of the MDX pages, `@chialab/workbench/blocks`. Every block but `Meta` is a custom element (`wb-*`, light
@@ -98,7 +99,7 @@ const FULLSCREEN_HEIGHT = '480px';
 /** The link of a canvas to its story in the workbench. */
 const OpenLink = ({ id }: { id: string }): Template => (
     <a
-        class="wb-canvas-open"
+        class={styles.canvasOpen}
         href={idUrl(import.meta.env.BASE_URL, entries, 'story', id)}
         target="_top">
         Open in the workbench
@@ -127,6 +128,7 @@ export class CanvasElement extends Component {
 
     connectedCallback(): void {
         super.connectedCallback();
+        styles.addClasses(this, styles.canvas);
         window.addEventListener('message', this.onMessage);
     }
 
@@ -153,7 +155,7 @@ export class CanvasElement extends Component {
     render(): Template {
         const story = this.story;
         if (!story) {
-            return this.of ? <p class="wb-docs-error">The story of this canvas is not loaded by the page.</p> : null;
+            return this.of ? <p class={styles.error}>The story of this canvas is not loaded by the page.</p> : null;
         }
         const { id } = story.composed;
         if (story.inline) {
@@ -161,7 +163,7 @@ export class CanvasElement extends Component {
                 <>
                     <div
                         ref={this.canvas}
-                        class="wb-canvas-story"
+                        class={styles.canvasStory}
                     />
                     <OpenLink id={id} />
                 </>
@@ -171,7 +173,7 @@ export class CanvasElement extends Component {
             <>
                 <iframe
                     ref={this.frame}
-                    class="wb-canvas-frame"
+                    class={styles.canvasFrame}
                     title={story.composed.name}
                     src={`${PREVIEW_URL}?id=${encodeURIComponent(id)}&embed`}
                     loading="lazy"
@@ -229,6 +231,11 @@ export class ArgTypesElement extends Component {
     /** Resolves when the API of the element is loaded. */
     loaded: Promise<void> = Promise.resolve();
 
+    connectedCallback(): void {
+        super.connectedCallback();
+        styles.addClasses(this, styles.block);
+    }
+
     @observe('of')
     protected ofChanged(): void {
         const tag = this.of;
@@ -250,7 +257,7 @@ export class ArgTypesElement extends Component {
             return null;
         }
         if (!this.reference?.sections.length) {
-            return <p class="wb-docs-empty">This component has no documented API.</p>;
+            return <p class={styles.empty}>This component has no documented API.</p>;
         }
         return this.reference.sections.map((section: ReferenceSection) => {
             const typed = section.items.some((item: ReferenceItem) => item.type);
@@ -259,18 +266,18 @@ export class ArgTypesElement extends Component {
                 <section>
                     <h4
                         id={`api-${section.id}`}
-                        class="wb-argtypes-title">
+                        class={styles.apiTitle}>
                         {section.title}
                     </h4>
-                    <table class="wb-argtypes-table">
+                    <table class={styles.apiTable}>
                         <thead>
                             <tr>
-                                <th class="wb-argtypes-name">Name</th>
+                                <th class={styles.apiColName}>Name</th>
                                 <th>Description</th>
                                 {typed ? (
-                                    <th class="wb-argtypes-type">{section.id === 'methods' ? 'Signature' : 'Type'}</th>
+                                    <th class={styles.apiColType}>{section.id === 'methods' ? 'Signature' : 'Type'}</th>
                                 ) : null}
-                                {defaults ? <th class="wb-argtypes-default">Default</th> : null}
+                                {defaults ? <th class={styles.apiColDefault}>Default</th> : null}
                             </tr>
                         </thead>
                         <tbody>
@@ -278,9 +285,7 @@ export class ArgTypesElement extends Component {
                                 <tr>
                                     <td>
                                         <code>{item.name}</code>
-                                        {item.deprecated ? (
-                                            <span class="wb-argtypes-deprecated">deprecated</span>
-                                        ) : null}
+                                        {item.deprecated ? <span class={styles.deprecated}>deprecated</span> : null}
                                     </td>
                                     <td>
                                         {item.description ?? ''}
@@ -337,6 +342,7 @@ export class CodeGroupElement extends Component {
 
     connectedCallback(): void {
         super.connectedCallback();
+        styles.addClasses(this, `${styles.group} ${styles.groupCode}`);
         groups.add(this);
     }
 
@@ -368,14 +374,14 @@ export class CodeGroupElement extends Component {
         return (
             <>
                 <div
-                    class="wb-code-group-tabs"
+                    class={styles.groupTabs}
                     role="tablist">
                     {list.map((item, index) => (
                         <button
                             ref={this.tabs[index]}
                             type="button"
                             role="tab"
-                            class="wb-code-group-tab"
+                            class={styles.groupTab}
                             aria-selected={item.label === current ? 'true' : 'false'}
                             tabIndex={item.label === current ? 0 : -1}
                             onclick={() => this.choose(item.label)}
@@ -437,20 +443,27 @@ export class AlertElement extends Component {
     /** `note`, `tip`, `important`, `warning` or `caution`. */
     @property({ type: String }) type = 'note';
 
+    /** The colors of the alert, by its type. */
+    private alertStyle = styles.alertFallback;
+
     connectedCallback(): void {
         super.connectedCallback();
+        styles.addClasses(this, styles.alert);
         this.typeChanged();
     }
 
     @observe('type')
     protected typeChanged(): void {
+        styles.removeClasses(this, this.alertStyle.box);
+        this.alertStyle = styles.alertTypes[this.type] ?? styles.alertFallback;
+        styles.addClasses(this, this.alertStyle.box);
         this.setAttribute('role', this.type === 'warning' || this.type === 'caution' ? 'alert' : 'note');
     }
 
     render(): Template {
         return (
             <>
-                <p class="wb-alert-title">{ALERT_TITLES[this.type] ?? this.type}</p>
+                <p class={`${styles.alertTitle} ${this.alertStyle.title}`}>{ALERT_TITLES[this.type] ?? this.type}</p>
                 <slot />
             </>
         );

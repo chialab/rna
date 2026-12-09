@@ -1,4 +1,5 @@
 import { escapeHtml } from '../utils.ts';
+import * as styles from './styles.ts';
 
 /**
  * The ids and the anchors of the headings of a docs page, and its "On this page" list: the same for the page in the
@@ -38,7 +39,7 @@ const textOf = (html: string): string =>
 
 /** The link of a heading to itself. */
 export const anchorHtml = (id: string): string =>
-    `<a class="wb-docs-anchor" href="#${escapeHtml(id)}" aria-label="Link to this section">#</a>`;
+    `<a class="wb-docs-anchor ${styles.anchor}" href="#${escapeHtml(id)}" aria-label="Link to this section">#</a>`;
 
 /** Give an id and an anchor to the `h2` and `h3` of some rendered markdown, and list them. */
 export function prepareHeadings(html: string): { html: string; headings: Heading[] } {
@@ -50,8 +51,8 @@ export function prepareHeadings(html: string): { html: string; headings: Heading
             const text = textOf(inner).trim();
             const id = uniqueId(text, used, /\sid="([^"]+)"/.exec(attributes)?.[1]);
             headings.push({ id, level: Number(level) as 2 | 3, text });
-            const rest = attributes.replace(/\sid="[^"]*"/, '');
-            return `<h${level}${rest} id="${escapeHtml(id)}">${inner}${anchorHtml(id)}</h${level}>`;
+            const rest = attributes.replace(/\sid="[^"]*"/, '').replace(/\sclass="[^"]*"/, '');
+            return `<h${level}${rest} class="${styles.heading}" id="${escapeHtml(id)}">${inner}${anchorHtml(id)}</h${level}>`;
         }
     );
     return { html: result, headings };
@@ -65,8 +66,8 @@ export function tocHtml(headings: Heading[]): string {
     const items = headings
         .map(
             (heading) =>
-                `<li><a class="wb-docs-toc-link" data-level="${heading.level}" href="#${escapeHtml(heading.id)}">${escapeHtml(heading.text)}</a></li>`
+                `<li><a class="${heading.level === 3 ? styles.tocSubLink : styles.tocLink}" href="#${escapeHtml(heading.id)}">${escapeHtml(heading.text)}</a></li>`
         )
         .join('');
-    return `<p class="wb-docs-toc-title">On this page</p><ul class="wb-docs-toc-list">${items}</ul>`;
+    return `<p class="${styles.tocTitle}">On this page</p><ul class="${styles.tocList}">${items}</ul>`;
 }

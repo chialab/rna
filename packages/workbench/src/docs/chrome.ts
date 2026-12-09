@@ -1,5 +1,6 @@
 import { linkTarget } from '../core/links.ts';
 import { anchorHtml, type Heading, tocHtml, uniqueId } from './headings.ts';
+import * as styles from './styles.ts';
 
 /**
  * What the docs page adds to the content of an MDX page once rendered: the copy buttons of the code blocks, the
@@ -19,7 +20,7 @@ let announcer: HTMLElement | undefined;
 function announce(message: string): void {
     if (!announcer?.isConnected) {
         announcer = document.createElement('div');
-        announcer.className = 'wb-docs-announcer';
+        announcer.className = styles.announcer;
         announcer.setAttribute('role', 'status');
         document.body.append(announcer);
     }
@@ -70,8 +71,8 @@ function button(className: string, label: string, title: string): HTMLButtonElem
 /** A box for a `<pre>`, with a button that copies its code. */
 export function codeBox(pre: HTMLPreElement): HTMLElement {
     const box = document.createElement('div');
-    box.className = 'wb-docs-code';
-    const action = button('wb-docs-copy', 'Copy', 'Copy the code');
+    box.className = `wb-docs-code ${styles.codeBox}`;
+    const action = button(styles.copyButton, 'Copy', 'Copy the code');
     action.addEventListener('click', () => copy(pre.textContent ?? '', action, 'Copy'));
     pre.replaceWith(box);
     box.append(pre, action);
@@ -109,9 +110,9 @@ export function decorateLinks(root: HTMLElement): void {
 /** A "Copy as Markdown" button, that copies the markdown of the page (`docs/<id>.md`, see `export.ts`). */
 export function markdownButton(id: string): HTMLElement {
     const bar = document.createElement('div');
-    bar.className = 'wb-docs-actions';
+    bar.className = styles.actionsBar;
     const label = 'Copy as Markdown';
-    const action = button('wb-docs-action', label, 'Copy the markdown of this page');
+    const action = button(styles.actionButton, label, 'Copy the markdown of this page');
     action.addEventListener('click', async () => {
         try {
             const response = await fetch(`${import.meta.env.BASE_URL}docs/${encodeURIComponent(id)}.md`);
@@ -142,6 +143,7 @@ export function buildToc(root: HTMLElement, nav: HTMLElement): boolean {
         const text = (anchored ? heading.firstChild?.textContent : heading.textContent)?.trim() ?? '';
         heading.id = uniqueId(text, used, heading.id);
         if (!anchored) {
+            heading.classList.add(...styles.heading.split(' '));
             heading.insertAdjacentHTML('beforeend', anchorHtml(heading.id));
         }
         return { id: heading.id, level: heading.tagName === 'H3' ? 3 : 2, text };

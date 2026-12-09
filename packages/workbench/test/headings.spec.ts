@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { prepareHeadings, slugify, tocHtml, uniqueId } from '../src/docs/headings.ts';
+import * as styles from '../src/docs/styles.ts';
+
+const anchor = (id: string): string =>
+    `<a class="wb-docs-anchor ${styles.anchor}" href="#${id}" aria-label="Link to this section">#</a>`;
 
 describe('slugify', () => {
     test('makes an id of a text, without accents and symbols', () => {
@@ -30,9 +34,9 @@ describe('prepareHeadings', () => {
         ]);
         expect(html).toBe(
             '<h1>Title</h1>' +
-                '<h2 id="usage">Usage<a class="wb-docs-anchor" href="#usage" aria-label="Link to this section">#</a></h2>' +
-                '<h3 id="a">A &amp; B<a class="wb-docs-anchor" href="#a" aria-label="Link to this section">#</a></h3>' +
-                '<h2 id="usage-2">Usage<a class="wb-docs-anchor" href="#usage-2" aria-label="Link to this section">#</a></h2>'
+                `<h2 class="${styles.heading}" id="usage">Usage${anchor('usage')}</h2>` +
+                `<h3 class="${styles.heading}" id="a">A &amp; B${anchor('a')}</h3>` +
+                `<h2 class="${styles.heading}" id="usage-2">Usage${anchor('usage-2')}</h2>`
         );
     });
 });
@@ -46,9 +50,9 @@ describe('tocHtml', () => {
                 { id: 'b', level: 3, text: 'B' },
             ])
         ).toBe(
-            '<p class="wb-docs-toc-title">On this page</p><ul class="wb-docs-toc-list">' +
-                '<li><a class="wb-docs-toc-link" data-level="2" href="#a">A &#60;b&#62;</a></li>' +
-                '<li><a class="wb-docs-toc-link" data-level="3" href="#b">B</a></li></ul>'
+            `<p class="${styles.tocTitle}">On this page</p><ul class="${styles.tocList}">` +
+                `<li><a class="${styles.tocLink}" href="#a">A &#60;b&#62;</a></li>` +
+                `<li><a class="${styles.tocSubLink}" href="#b">B</a></li></ul>`
         );
     });
 });

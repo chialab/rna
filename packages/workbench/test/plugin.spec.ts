@@ -61,7 +61,7 @@ describe('build', () => {
 
     it('emits the preview at the path of the workbench', async () => {
         const html = await read('workbench/preview/preview.html');
-        expect(html).toContain('<div id="workbench-root">');
+        expect(html).toContain('<wb-preview></wb-preview>');
         expect(html).toMatch(/src="\/docs\/assets\/preview-[\w-]+\.js"/);
         expect(html).toMatch(/href="\/docs\/assets\/preview-[\w-]+\.css"/);
     });

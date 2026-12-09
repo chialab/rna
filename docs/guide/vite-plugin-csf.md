@@ -127,7 +127,9 @@ const { source, unmount } = await mountStory('forms-button--primary', document.g
 
 ## Decorators
 
-`@chialab/vite-plugin-csf/decorators` has ready-made decorators. `withFetchMock` answers the `fetch` calls of a story with the routes of its `fetchMock` parameter: the first route whose `matcher` accepts the request answers, after `delay` milliseconds, and the other requests go to the network.
+`@chialab/vite-plugin-csf/decorators` has ready-made decorators. `withFetchMock` answers the `fetch` calls of a story with the routes of its `fetchMock` parameter: the first route whose `matcher(url, init)` accepts the request answers, after `delay` milliseconds, with a new copy of its `response`, and the other requests go to the network. The routes of all the stories mounted in a page are active, the ones of the last mounted story first, until the stories are unmounted.
+
+A decorator that changes something global puts it back with `context.onCleanup(fn)`: the functions run when the story is unmounted.
 
 ```ts
 import { withFetchMock } from '@chialab/vite-plugin-csf/decorators';

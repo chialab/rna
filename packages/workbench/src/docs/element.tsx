@@ -9,6 +9,7 @@ import { pageTitle } from '../core/title.ts';
 import { applyGlobals } from '../preview/globals.ts';
 import { applyFonts } from '../shell/brand.ts';
 import { highlightAll } from '../shell/highlight.ts';
+import { isMessage, sameGlobals } from '../shell/protocol.ts';
 import { applyScheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
 import { buildToc, decorateCode, decorateLinks, markdownButton } from './chrome.ts';
@@ -103,8 +104,9 @@ export class Docs extends Component {
         // The fonts of the workbench, on the element: the variables of the document are the project's.
         applyFonts(this);
         this.applyGlobals();
-        // With the automatic theme the page follows the shell and the system.
-        window.addEventListener('storage', this.applyGlobals);
+        // The globals chosen in the shell, without loading the page again.
+        window.addEventListener('message', this.onMessage);
+        // With the automatic theme the page follows the system.
         matchMedia('(prefers-color-scheme: dark)').addEventListener('change', this.applyGlobals);
         this.started = true;
         this.load().catch((error: unknown) => this.showError(error));
@@ -113,7 +115,7 @@ export class Docs extends Component {
     disconnectedCallback(): void {
         super.disconnectedCallback();
         this.started = false;
-        window.removeEventListener('storage', this.applyGlobals);
+        window.removeEventListener('message', this.onMessage);
         matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
     }
 
@@ -144,6 +146,18 @@ export class Docs extends Component {
     private applyGlobals = (): void => {
         applyGlobals({ ...this.globals, theme: this.globals.theme ?? 'auto' });
         applyScheme(document.documentElement.dataset.theme ?? 'auto', this);
+    };
+
+    private onMessage = (event: MessageEvent): void => {
+        if (event.source !== window.parent || event.origin !== location.origin) {
+            return;
+        }
+        if (isMessage(event.data, 'workbench:update-globals')) {
+            const globals = normalizeGlobals(globalTypes, event.data.globals);
+            if (!sameGlobals(globals, this.globals)) {
+                this.globals = globals;
+            }
+        }
     };
 
     private showError(error: unknown): void {

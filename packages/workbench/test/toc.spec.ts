@@ -4,7 +4,7 @@ import { buildToc, home, sidebarEntries } from '../src/shell/toc.ts';
 
 vi.mock('virtual:workbench/config', () => ({
     order: ['Interaction', 'Forms', 'Charts'],
-    hiddenTags: ['deprecated'],
+    tags: { deprecated: { hidden: true }, stable: { label: 'Stable' } },
 }));
 
 const entry = (title: string, name: string, tags: string[] = ['stable']): IndexEntry => ({

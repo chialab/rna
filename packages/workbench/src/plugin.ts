@@ -4,7 +4,7 @@ import type { Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
 import staticPlugin from './static.ts';
 
-export type { BrandLink, GlobalType, TagColor, ViewportPreset, WorkbenchConfig } from './options.ts';
+export type { BrandLink, GlobalType, TagColor, TagOptions, ViewportPreset, WorkbenchConfig } from './options.ts';
 export { defineConfig } from './options.ts';
 export { APP_DIR, WORKBENCH_PATH } from './static.ts';
 

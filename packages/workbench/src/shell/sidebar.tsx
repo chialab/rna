@@ -186,11 +186,12 @@ const Component = ({
                 />
             </span>
             {component.tags
-                .filter((tag) => tagStyles[tag])
-                .map((tag) => (
+                .map((tag) => tagStyles[tag])
+                .filter((style) => style?.label)
+                .map((style) => (
                     <span
-                        class={`rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${TAG_COLORS[tagStyles[tag]?.color ?? 'zinc']}`}>
-                        {tagStyles[tag]?.label}
+                        class={`rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${TAG_COLORS[style?.color ?? 'zinc']}`}>
+                        {style?.label}
                     </span>
                 ))}
         </summary>

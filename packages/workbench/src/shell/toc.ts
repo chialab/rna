@@ -1,4 +1,4 @@
-import { hiddenTags, order } from 'virtual:workbench/config';
+import { order, tags } from 'virtual:workbench/config';
 import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { fuzzyMatch } from '../core/fuzzy.ts';
 
@@ -33,7 +33,7 @@ export function buildToc(entries: IndexEntry[], query = ''): TocSection[] {
     const searching = query.trim().length > 0;
     const components = new Map<string, TocComponent>();
 
-    for (const entry of entries.filter((item) => !item.tags.some((tag) => hiddenTags.includes(tag)))) {
+    for (const entry of entries.filter((item) => !item.tags.some((tag) => tags[tag]?.hidden))) {
         let score = 0;
         if (searching) {
             const match = fuzzyMatch(query, `${entry.title} ${entry.name}`);

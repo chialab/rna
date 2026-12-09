@@ -27,10 +27,8 @@ export interface WorkbenchConfig {
     fonts?: { stylesheet?: string; sans: string; mono: string };
     /** Order of the sections and pages of the sidebar, by title (`Section` or `Section/Page`). */
     order?: string[];
-    /** Tags rendered as badges in the sidebar. */
-    tags?: Record<string, { label: string; color: TagColor }>;
-    /** Entries tagged with a hidden tag are not listed. */
-    hiddenTags?: string[];
+    /** How the sidebar shows the entries with a tag: with a badge, or not at all (`hidden`). */
+    tags?: Record<string, TagOptions>;
     viewports?: ViewportPreset[];
     /**
      * Color vision deficiency simulations (linear RGB matrices, applied with SVG filters, or CSS filters).
@@ -66,6 +64,14 @@ export interface ViewportPreset {
     height?: number;
 }
 
+export interface TagOptions {
+    /** Text of the badge of the tag: without it, the tag has no badge. */
+    label?: string;
+    color?: TagColor;
+    /** The entries with the tag are not listed. */
+    hidden?: boolean;
+}
+
 export type TagColor = 'zinc' | 'amber' | 'violet' | 'sky' | 'emerald' | 'rose';
 
 export type ResolvedConfig = Required<Omit<WorkbenchConfig, 'fonts'>> & Pick<WorkbenchConfig, 'fonts'>;
@@ -78,7 +84,6 @@ const defaults: ResolvedConfig = {
     links: [],
     order: [],
     tags: {},
-    hiddenTags: [],
     viewports: [
         { id: 'responsive', label: 'Responsive' },
         { id: 'mobile', label: 'Mobile (375×667)', width: 375, height: 667 },

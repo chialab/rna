@@ -104,8 +104,7 @@ What the shell and the preview show. It is plain data: `defineConfig` of `@chial
 | `links`        | Links under the title (`label`, `href`, `icon`): `icon` is `github`, `globe`, `book`, … or `<svg>` markup.                                              |
 | `fonts`        | `sans` and `mono` font families of the shell and of the preview, and the `stylesheet` that loads them.                                                  |
 | `order`        | Order of the sections and pages of the sidebar, by title (`Forms` or `Forms/Button`). The others come last, alphabetically.                             |
-| `tags`         | Tags shown as badges in the sidebar: `{ beta: { label: 'Beta', color: 'amber' } }`.                                                                     |
-| `hiddenTags`   | The stories with one of these tags are not listed.                                                                                                      |
+| `tags`         | How the sidebar shows the stories with a tag: a badge (`label`, `color`), or not at all (`hidden`): `{ beta: { label: 'Beta', color: 'amber' }, internal: { hidden: true } }`. |
 | `viewports`    | Sizes of the preview (`id`, `label`, `width`, `height`).                                                                                                |
 | `visions`      | Simulations of color vision deficiencies, as a color `matrix` or a CSS filter (`css`).                                                                  |
 | `layout`       | Sizes in pixels of the resizable panels (`toc`, `panel`) and the minimum width of the preview.                                                          |

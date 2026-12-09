@@ -15,7 +15,6 @@ declare module 'virtual:workbench/config' {
     export const fonts: ResolvedConfig['fonts'];
     export const order: ResolvedConfig['order'];
     export const tags: ResolvedConfig['tags'];
-    export const hiddenTags: ResolvedConfig['hiddenTags'];
     export const viewports: ResolvedConfig['viewports'];
     export const visions: ResolvedConfig['visions'];
     export const layout: ResolvedConfig['layout'];

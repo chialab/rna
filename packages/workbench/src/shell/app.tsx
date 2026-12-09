@@ -216,7 +216,7 @@ export class App extends RoutedApp {
         }
         if (this.selected) {
             // Globals apply on load: the preview is loaded again.
-            this.frameSrc = this.previewUrl(this.selected, this.overrides);
+            this.loadFrame(this.previewUrl(this.selected, this.overrides));
         }
     }
 
@@ -237,18 +237,28 @@ export class App extends RoutedApp {
         this.collectUpdatesStart();
         this.selected = entry;
         this.overrides = args;
-        this.info = undefined;
-        this.axe = undefined;
+        this.loadFrame(entry && this.previewUrl(entry, args));
         this.source = undefined;
         this.menuOpen = false;
         this.loadSource(entry);
         if (entry) {
             this.notFound = undefined;
             this.expanded.add(entry.title);
-            this.frameSrc = this.previewUrl(entry, args);
             document.title = pageTitle(entry, title);
         }
         this.collectUpdatesEnd();
+    }
+
+    /**
+     * Show a page in the frame, or none (a page not found). What the shell knew of the page it replaces is dropped: the
+     * args it rendered, and an axe run whose result will never come (the messages of the old frame are ignored).
+     */
+    private loadFrame(src: string | undefined) {
+        this.info = undefined;
+        this.axe = undefined;
+        if (src !== undefined) {
+            this.frameSrc = src;
+        }
     }
 
     private loadSource(entry: IndexEntry | undefined) {

@@ -104,11 +104,6 @@ function mdxPlugins(options: WorkbenchOptions): Plugin[] {
         {
             name: 'workbench-mdx-dna',
             enforce: 'pre',
-            // The JSX of DNA uses `class`, the pages are written with the `className` of React.
-            transform: {
-                filter: { id: /\.mdx$/ },
-                handler: (code) => (dna ? code.replace(/\bclassName=/g, 'class=') : undefined),
-            },
             // The JSX runtime of DNA, resolved from the workbench: the one of the project when it has it (`dedupe`).
             resolveId: {
                 filter: { id: new RegExp(`^${DNA}/jsx-(dev-)?runtime$`) },

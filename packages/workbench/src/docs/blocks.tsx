@@ -1,6 +1,6 @@
 import { project as baseProject } from 'virtual:csf/project';
 import { load } from 'virtual:custom-elements';
-import { globalTypes } from 'virtual:workbench/config';
+import { globalParams, globalTypes } from 'virtual:workbench/config';
 import { entries, importers } from 'virtual:workbench/index';
 import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
 import {
@@ -22,7 +22,7 @@ import {
 } from '@chialab/vite-plugin-csf/reference';
 import { docsHeight, docsInline } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
-import { idUrl, WORKBENCH_PATH } from '../core/routes.ts';
+import { idUrl, previewUrl } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
 import { isMessage } from '../shell/protocol.ts';
 import { codeBox } from './chrome.ts';
@@ -89,9 +89,6 @@ export async function loadStories(paths: string[]): Promise<void> {
         })
     );
 }
-
-/** The preview of the stories, from the base URL. */
-const PREVIEW_URL = `${import.meta.env.BASE_URL}${WORKBENCH_PATH}preview/preview.html`;
 
 /** The height of the frame of a fullscreen story: it fills the viewport, it has no height of its own. */
 const FULLSCREEN_HEIGHT = '480px';
@@ -175,7 +172,16 @@ export class CanvasElement extends Component {
                     ref={this.frame}
                     class={styles.canvasFrame}
                     title={story.composed.name}
-                    src={`${PREVIEW_URL}?id=${encodeURIComponent(id)}&embed`}
+                    src={previewUrl(
+                        import.meta.env.BASE_URL,
+                        { id, type: 'story' },
+                        {
+                            globals: this.globals,
+                            globalTypes,
+                            globalParams,
+                            embed: true,
+                        }
+                    )}
                     loading="lazy"
                     style={story.height ? { height: story.height } : undefined}
                 />
@@ -201,11 +207,16 @@ export class CanvasElement extends Component {
         this.observer.observe(this);
     }
 
-    private async mount(story: DocsStory): Promise<void> {
-        const globals: GlobalValues =
+    /** The globals of the page, for the story: the same for the inline and for the framed ones. */
+    private get globals(): GlobalValues {
+        return (
             this.closest<HTMLElement & { globals?: GlobalValues }>('wb-docs')?.globals ??
-            normalizeGlobals(globalTypes, {});
-        this.cleanup = await story.composed.run({ canvasElement: this.canvas, globals });
+            normalizeGlobals(globalTypes, {})
+        );
+    }
+
+    private async mount(story: DocsStory): Promise<void> {
+        this.cleanup = await story.composed.run({ canvasElement: this.canvas, globals: this.globals });
     }
 
     /** The preview of a framed story tells how tall the story is (`embed`): the frame follows it. */

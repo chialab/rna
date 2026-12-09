@@ -1,4 +1,4 @@
-import type { Args, ArgTypes } from '@chialab/vite-plugin-csf';
+import type { Args, ArgTypes, GlobalValues } from '@chialab/vite-plugin-csf';
 import type { AxeViolation } from '../core/axe.ts';
 
 /** Messages exchanged between the shell and the preview iframe (`postMessage`). */
@@ -41,7 +41,17 @@ export type UpdateArgsMessage = {
 
 export type RunAxeMessage = { type: 'workbench:run-axe' };
 
-export type ShellToPreview = UpdateArgsMessage | RunAxeMessage;
+/** The globals chosen in the shell: the preview or the docs page applies them without being loaded again. */
+export type UpdateGlobalsMessage = {
+    type: 'workbench:update-globals';
+    globals: GlobalValues;
+};
+
+export type ShellToPreview = UpdateArgsMessage | RunAxeMessage | UpdateGlobalsMessage;
+
+/** Whether two sets of globals have the same values. */
+export const sameGlobals = (a: GlobalValues, b: GlobalValues): boolean =>
+    Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
 
 /** Whether `data` is a message of this type. */
 export const isMessage = <T extends (PreviewToShell | ShellToPreview)['type']>(

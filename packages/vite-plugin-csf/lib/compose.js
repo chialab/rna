@@ -120,13 +120,16 @@ export function composeStory(exportName, story, meta, project) {
     const parameters = mergeParameters(project.parameters, meta.parameters, story.parameters);
     // Story decorators are the innermost, project decorators the outermost.
     const decorators = [...(story.decorators ?? []), ...(meta.decorators ?? []), ...(project.decorators ?? [])];
-    const render = story.render ?? meta.render ?? project.render ?? project.adapter.render;
+    const render = story.render ?? meta.render ?? project.render ?? project.adapter?.render;
 
     /**
      * @param {RenderOptions} [options]
      * @returns {RenderedStory<TRendered>}
      */
     const renderStory = ({ canvasElement, args: overrides, globals = {}, viewMode = 'story' } = {}) => {
+        if (!project.adapter) {
+            throw new Error(`Story "${id}" cannot be rendered: the project annotations have no adapter.`);
+        }
         if (!render) {
             throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
         }

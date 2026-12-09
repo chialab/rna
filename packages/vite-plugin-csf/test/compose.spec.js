@@ -290,6 +290,14 @@ describe('isExportStory', () => {
     });
 });
 
+describe('composeStory without an adapter', () => {
+    test('composes the story, and tells why it cannot be rendered', async () => {
+        const composed = composeStory('S', { args: { a: 1 } }, { title: 'T' }, {});
+        expect(composed.args).toEqual({ a: 1 });
+        await expect(composed.run({ canvasElement })).rejects.toThrow('the project annotations have no adapter');
+    });
+});
+
 describe('mergeParameters', () => {
     test('merges plain objects and replaces arrays', () => {
         expect(mergeParameters({ a: { b: 1, c: [1] } }, { a: { c: [2] }, d: 1 })).toEqual({

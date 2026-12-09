@@ -64,9 +64,10 @@ function renderField(spec: ControlSpec, value: unknown, onChange: (name: string,
                     class={`${field} wb:font-mono wb:text-xs`}
                     rows={4}
                     spellCheck={false}
-                    onchange={(event) => emit((event.target as HTMLTextAreaElement).value)}>
-                    {JSON.stringify(value, null, 2)}
-                </textarea>
+                    // The property, not the children: they are only the default value, which an edit no longer follows.
+                    value={JSON.stringify(value, null, 2) ?? ''}
+                    onchange={(event) => emit((event.target as HTMLTextAreaElement).value)}
+                />
             );
         default:
             return (

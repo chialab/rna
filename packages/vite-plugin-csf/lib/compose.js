@@ -174,7 +174,8 @@ export function composeStories(module, project) {
         return result;
     }
     for (const [exportName, value] of Object.entries(module)) {
-        if (exportName !== 'default' && !exportName.startsWith('__')) {
+        // The meta is not a story, also when it is a named export too (`export const meta = {}; export default meta;`).
+        if (exportName !== 'default' && !exportName.startsWith('__') && value !== meta) {
             result[exportName] = composeStory(
                 exportName,
                 /** @type {StoryAnnotations<TRendered>} */ (value ?? {}),

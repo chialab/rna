@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStory, mergeParameters } from '../lib/compose.js';
+import { composeStories, composeStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -91,6 +91,14 @@ describe('composeStory', () => {
         const cleanup = await composed.run({ canvasElement, onRendered: () => calls.push('rendered') });
         await cleanup();
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
+    });
+});
+
+describe('composeStories', () => {
+    test('does not compose the meta exported by name too', () => {
+        const meta = { title: 'T' };
+        const stories = composeStories({ default: meta, meta, Story: {}, __helper: {} }, create());
+        expect(Object.keys(stories)).toEqual(['Story']);
     });
 });
 

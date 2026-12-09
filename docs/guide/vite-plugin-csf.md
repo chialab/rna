@@ -96,7 +96,7 @@ export default defineConfig({
 
 The plugin gives the pages two modules (add `@chialab/vite-plugin-csf/client` to the `types` of the `tsconfig.json` for their types):
 
-- `virtual:csf/index`: the static index of the stories, read from their sources without running them (`entries`), a lazy `import()` of each stories module (`importers`) and of the source code of its stories (`sources`). A change of the stories updates it in dev.
+- `virtual:csf/index`: the static index of the stories, read from their sources without running them (`entries`), a lazy `import()` of each stories module (`importers`) and of the source code of its stories (`sources`). A change of the stories updates it in dev. The `title`, `id`, `name` and `tags` must be static: literals, or constants of the module. The stories are the named exports of the module, but the meta: the exports of other modules (`export { Story } from './other.stories'`) are not read.
 - `virtual:csf/project`: the project annotations (`project`).
 
 Other plugins get the index from the `api` of the plugin (`CSF_PLUGIN` is its name).

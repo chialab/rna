@@ -22,3 +22,12 @@ export function docsInline(parameters: Parameters | undefined): boolean {
     const story = (parameters as { docs?: { story?: { inline?: unknown } } } | undefined)?.docs?.story;
     return story?.inline !== false;
 }
+
+/**
+ * Whether the docs canvas runs the `play` function of the story: only when it declares
+ * `parameters.docs.story.autoplay: true`, as Storybook does since version 7.
+ */
+export function docsAutoplay(parameters: Parameters | undefined): boolean {
+    const story = (parameters as { docs?: { story?: { autoplay?: unknown } } } | undefined)?.docs?.story;
+    return story?.autoplay === true;
+}

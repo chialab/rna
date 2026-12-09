@@ -10,6 +10,26 @@ import { isValidElement } from 'react';
  */
 
 /**
+ * The text without its leading and trailing blank lines, the spaces of the other lines kept. Without a regular
+ * expression, which would be slow on long runs of new lines.
+ * @param {string} value
+ * @returns {string}
+ */
+function trimBlankLines(value) {
+    const lines = value.split('\n');
+    let start = 0;
+    let end = lines.length;
+    while (start < end && !lines[start].trim()) {
+        start++;
+    }
+    while (end > start && !lines[end - 1].trim()) {
+        end--;
+    }
+    const text = lines.slice(start, end).join('\n');
+    return end < lines.length && text.endsWith('\r') ? text.slice(0, -1) : text;
+}
+
+/**
  * The props the markdown reads of an element.
  * @typedef {{ children?: ReactNode; className?: string; href?: string; src?: string; alt?: string; title?: string; start?: number; [key: string]: unknown }} Props
  */
@@ -245,7 +265,7 @@ function toFlow(nodes) {
         flush();
         if (node.type === 'html') {
             // Without the blank lines around the markdown of a component: the blocks are joined by one.
-            const value = node.value.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, '');
+            const value = trimBlankLines(node.value);
             if (value) {
                 blocks.push({ ...node, value });
             }

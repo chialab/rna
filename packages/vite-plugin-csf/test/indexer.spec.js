@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'vitest';
+import { extractSources, parseCsf } from '../lib/indexer.js';
+
+describe('parseCsf', () => {
+    test('reads the meta through an identifier and the exported stories', () => {
+        const parsed = parseCsf(
+            'foo.stories.tsx',
+            `
+            import type { Meta } from 'x';
+            const meta: Meta = { title: 'Interaction/Foo', tags: ['stable'], component: 'dna-foo' };
+            export default meta;
+            export const FooStory = { name: 'Custom name', tags: ['new'], render: () => <dna-foo /> };
+            export const OtherStory = { render: () => null };
+            export function NotAnObject() {}
+            `
+        );
+        expect(parsed).toEqual({
+            title: 'Interaction/Foo',
+            id: undefined,
+            tags: ['stable'],
+            stories: [
+                { exportName: 'FooStory', name: 'Custom name', tags: ['new'] },
+                { exportName: 'OtherStory', name: 'Other Story', tags: [] },
+                { exportName: 'NotAnObject', name: 'Not An Object', tags: [] },
+            ],
+        });
+    });
+
+    test('supports an inline default export with satisfies', () => {
+        const parsed = parseCsf(
+            'bar.stories.ts',
+            `
+            export default { title: 'A/B' } satisfies Meta;
+            export const Yes = {};
+            export const __helper = {};
+            `
+        );
+        expect(parsed?.title).toBe('A/B');
+        expect(parsed?.stories.map((story) => story.exportName)).toEqual(['Yes']);
+    });
+
+    test('returns undefined without a default export and throws on syntax errors', () => {
+        expect(parseCsf('x.stories.ts', 'export const A = {};')).toBeUndefined();
+        expect(() => parseCsf('x.stories.ts', 'export default {')).toThrow();
+    });
+});
+
+describe('extractSources', () => {
+    test('returns the render function, or the whole story, dedented', () => {
+        const sources = extractSources(
+            'foo.stories.tsx',
+            `export default { title: 'Foo' };
+export const WithRender = {
+    render: (args) => (
+        <dna-foo {...args} />
+    ),
+};
+export const Plain = { args: { a: 1 } };
+`
+        );
+        expect(sources.WithRender).toBe('(args) => (\n    <dna-foo {...args} />\n)');
+        expect(sources.Plain).toBe('{ args: { a: 1 } }');
+    });
+});

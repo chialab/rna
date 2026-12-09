@@ -119,6 +119,9 @@
       "path": "./packages/vite-plugin-css-modules"
     },
     {
+      "path": "./packages/vite-plugin-csf"
+    },
+    {
       "path": "./packages/vite-plugin-hmr-dna"
     },
     {

@@ -1,0 +1,69 @@
+{
+  "name": "@chialab/vite-plugin-csf",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Component Story Format for any renderer: the types and the composition of the stories, their static index and their project annotations as Vite modules.",
+  "exports": {
+    ".": {
+      "types": "./types/types.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./cem": {
+      "types": "./types/cem.d.ts",
+      "default": "./lib/cem.js"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./decorators": {
+      "types": "./types/decorators.d.ts",
+      "default": "./lib/decorators.js"
+    },
+    "./page": {
+      "types": "./types/page.d.ts",
+      "default": "./lib/page.js"
+    },
+    "./reference": {
+      "types": "./types/reference.d.ts",
+      "default": "./lib/reference.js"
+    },
+    "./vite": {
+      "types": "./types/plugin.d.ts",
+      "default": "./lib/plugin.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "author": "Chialab <dev@chialab.io> (https://www.chialab.it)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chialab/rna",
+    "directory": "packages/vite-plugin-csf"
+  },
+  "keywords": [
+    "storybook",
+    "csf",
+    "stories",
+    "vite",
+    "web-components"
+  ],
+  "files": [
+    "lib",
+    "types",
+    "client.d.ts",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "custom-elements-manifest": "^2.1.0",
+    "rolldown": "^1.2.6",
+    "tinyglobby": "^0.2.17"
+  },
+  "peerDependencies": {
+    "vite": "^8.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.2.2"
+  }
+}

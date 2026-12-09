@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build, createServer, normalizePath, type Plugin } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // The compiled package (`pnpm build`): the pages of the workbench are its files.
-import workbench, { APP_DIR, type WorkbenchOptions } from '../dist/plugin.js';
+import workbench, { APP_DIR, hasProjectDna, type WorkbenchOptions } from '../dist/plugin.js';
 
 const root = fileURLToPath(new URL('./fixture', import.meta.url));
 
@@ -172,5 +172,47 @@ describe('dev', () => {
         expect(response.headers.get('location')).toBe(
             '/docs/workbench/preview/preview.html?id=fixture-button--primary&viewMode=story'
         );
+    });
+});
+
+describe('DNA', () => {
+    it('uses the DNA of the project, when it has one', async () => {
+        expect(hasProjectDna(root)).toBe(true);
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+            plugins: plugins(),
+        });
+        try {
+            expect(server.config.resolve.dedupe).toContain('@chialab/dna');
+            expect(server.config.optimizeDeps.include).toContain('@chialab/dna');
+            expect(server.config.optimizeDeps.include).not.toContain('@chialab/workbench > @chialab/dna');
+        } finally {
+            await server.close();
+        }
+    });
+
+    it('uses the DNA of the workbench, when the project has none', async () => {
+        const tmp = await mkdtemp(join(tmpdir(), 'workbench-'));
+        try {
+            expect(hasProjectDna(tmp)).toBe(false);
+            const server = await createServer({
+                root: tmp,
+                configFile: false,
+                logLevel: 'silent',
+                server: { middlewareMode: true, ws: false },
+                plugins: plugins({ stories: [] }),
+            });
+            try {
+                expect(server.config.resolve.dedupe).not.toContain('@chialab/dna');
+                expect(server.config.optimizeDeps.include).toContain('@chialab/workbench > @chialab/dna');
+            } finally {
+                await server.close();
+            }
+        } finally {
+            await rm(tmp, { recursive: true, force: true });
+        }
     });
 });

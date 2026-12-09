@@ -1,2 +1,2 @@
-import './element.ts';
+import './element.tsx';
 import './preview.css';

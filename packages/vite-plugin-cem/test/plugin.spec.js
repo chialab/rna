@@ -1,0 +1,247 @@
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, normalizePath } from 'vite';
+import { describe, expect, test } from 'vitest';
+import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
+
+/**
+ * @typedef {(...args: unknown[]) => unknown} Hook
+ */
+
+/**
+ * @param {import('vite').Plugin} plugin
+ * @param {'resolveId' | 'load' | 'configResolved'} name
+ * @returns {Hook}
+ */
+const hook = (plugin, name) => /** @type {Hook} */ (plugin[name]);
+
+/**
+ * A root with two modules: `base` defines `x-button`, `tabs` (which imports `base`) defines `x-tab`.
+ * @returns {string}
+ */
+function fixture() {
+    const root = mkdtempSync(join(tmpdir(), 'vite-plugin-cem-'));
+    for (const name of ['base', 'tabs']) {
+        mkdirSync(join(root, name));
+    }
+    writeFileSync(
+        join(root, 'base/index.ts'),
+        `/**\n * A button, not a </script>.\n */\nexport class Button extends HTMLElement {\n    label = '';\n}\ncustomElements.define('x-button', Button);\n`
+    );
+    writeFileSync(
+        join(root, 'tabs/index.ts'),
+        `import { Button } from 'base';\nexport class Tab extends Button {}\ncustomElements.define('x-tab', Tab);\n`
+    );
+    writeFileSync(join(root, 'main.ts'), `import './base/index.ts';\nimport './tabs/index.ts';\n`);
+    return root;
+}
+
+/**
+ * @param {string} fileName
+ * @returns {string | undefined}
+ */
+const modulePath = (fileName) => fileName.match(/\/(base|tabs)\//)?.[1];
+
+/**
+ * Build the fixture with the plugin.
+ * @param {string} root
+ * @param {import('../lib/index.js').CemPluginOptions} options
+ */
+async function buildFixture(root, options) {
+    await build({
+        root,
+        logLevel: 'silent',
+        plugins: [cemPlugin(options)],
+        build: {
+            outDir: 'dist',
+            lib: { entry: 'main.ts', formats: ['es'], fileName: 'main' },
+            // `tabs` imports `base` by its package name.
+            rolldownOptions: { external: ['base'] },
+        },
+    });
+}
+
+describe('elements modules', () => {
+    const root = fixture();
+    const plugin = cemPlugin({
+        sources: ['*/index.ts'],
+        modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+    });
+    hook(plugin, 'configResolved')({ root, command: 'serve' });
+
+    /**
+     * The default export of a module.
+     * @param {string} id
+     * @returns {Promise<import('custom-elements-manifest').Package | undefined>}
+     */
+    const exported = async (id) => {
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${id}`));
+        const value = code.match(/^export default (.*);\n$/)?.[1];
+        return value === 'undefined' ? undefined : new Function(`return ${value}`)();
+    };
+
+    test('resolves the module of the elements and the module of every element', () => {
+        expect(hook(plugin, 'resolveId')(ELEMENTS_ID)).toBe(`\0${ELEMENTS_ID}`);
+        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/x-button`)).toBe(`\0${ELEMENTS_ID}/x-button`);
+        expect(hook(plugin, 'resolveId')('virtual:other')).toBeUndefined();
+    });
+
+    test('the module of the elements lists the tags of the sources and imports their modules lazily', async () => {
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
+        expect(code).toContain('export const keys = ["x-button","x-tab"];');
+        expect(code).toContain(`"x-button": () => import("${ELEMENTS_ID}/x-button")`);
+    });
+
+    test('the module of an element is the manifest of its module, with its declaration and definition only', async () => {
+        const button = await exported(`${ELEMENTS_ID}/x-button`);
+        expect(button?.modules).toHaveLength(1);
+        expect(button?.modules[0]?.path).toBe('base');
+        expect(button?.modules[0]?.declarations?.map((declaration) => declaration.name)).toEqual(['Button']);
+        expect(button?.modules[0]?.exports?.map((item) => item.kind)).toEqual(['custom-element-definition']);
+    });
+
+    test('the module of an element escapes the characters that would close a script', async () => {
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}/x-button`));
+        expect(code).not.toContain('</script>');
+        const button = await exported(`${ELEMENTS_ID}/x-button`);
+        expect(button?.modules[0]?.declarations?.[0]?.description).toBe('A button, not a </script>.');
+    });
+
+    test('the declaration of an element has the members it inherits from the modules it imports', async () => {
+        const tab = await exported(`${ELEMENTS_ID}/x-tab`);
+        const declaration = tab?.modules[0]?.declarations?.[0];
+        expect(tab?.modules[0]?.path).toBe('tabs');
+        expect(
+            declaration && 'members' in declaration ? declaration.members?.map((member) => member.name) : []
+        ).toContain('label');
+    });
+
+    test('an unknown element has no module data', async () => {
+        expect(await exported(`${ELEMENTS_ID}/x-other`)).toBeUndefined();
+    });
+
+    test('the api gives the manifest of all the sources, with the inherited members', async () => {
+        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
+        expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);
+        const tab = manifest.modules[1]?.declarations?.find((declaration) => declaration.name === 'Tab');
+        expect(tab && 'members' in tab ? tab.members?.map((member) => member.name) : []).toContain('label');
+    });
+});
+
+describe('dev', () => {
+    test('a change of a source, with the native path of the watcher, discards the analysis', async () => {
+        const root = fixture();
+        const plugin = cemPlugin({
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+        });
+        hook(plugin, 'configResolved')({ root, command: 'serve' });
+        const watcher = new EventEmitter();
+        /** @type {unknown[]} */
+        const invalidated = [];
+        const mod = {};
+        hook(
+            plugin,
+            'configureServer'
+        )({
+            watcher,
+            moduleGraph: {
+                idToModuleMap: new Map([[`\0${ELEMENTS_ID}`, mod]]),
+                invalidateModule: (/** @type {unknown} */ item) => invalidated.push(item),
+            },
+        });
+        const load = async () => /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
+        expect(await load()).toContain('export const keys = ["x-button","x-tab"];');
+
+        const file = join(root, 'base/index.ts');
+        writeFileSync(
+            file,
+            `${readFileSync(file, 'utf8')}customElements.define('x-link', class extends HTMLElement {});\n`
+        );
+        watcher.emit('change', file);
+        expect(invalidated).toEqual([mod]);
+        expect(await load()).toContain('export const keys = ["x-button","x-link","x-tab"];');
+    });
+});
+
+describe('elementManifest', () => {
+    test('keeps the module of the element, its declaration and its definition', () => {
+        /** @type {import('custom-elements-manifest').Package} */
+        const manifest = {
+            schemaVersion: '2.1.0',
+            modules: [
+                {
+                    kind: 'javascript-module',
+                    path: 'a',
+                    declarations: [
+                        { kind: 'class', name: 'A', customElement: true, tagName: 'x-a' },
+                        { kind: 'class', name: 'B', customElement: true, tagName: 'x-b' },
+                        { kind: 'function', name: 'helper' },
+                    ],
+                    exports: [
+                        { kind: 'js', name: 'A', declaration: { name: 'A' } },
+                        { kind: 'custom-element-definition', name: 'x-a', declaration: { name: 'A' } },
+                        { kind: 'custom-element-definition', name: 'x-b', declaration: { name: 'B' } },
+                    ],
+                },
+            ],
+        };
+        expect(elementManifest(manifest, 'x-a')).toEqual({
+            schemaVersion: '2.1.0',
+            modules: [
+                {
+                    kind: 'javascript-module',
+                    path: 'a',
+                    declarations: [{ kind: 'class', name: 'A', customElement: true, tagName: 'x-a' }],
+                    exports: [{ kind: 'custom-element-definition', name: 'x-a', declaration: { name: 'A' } }],
+                },
+            ],
+        });
+        expect(elementManifest(manifest, 'x-c')).toBeUndefined();
+    });
+});
+
+describe('build', () => {
+    test('emits the manifest of the files of the build', async () => {
+        const root = fixture();
+        await buildFixture(root, {});
+        const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        // The paths are the ids of Vite, with `/` on Windows too.
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path).sort()).toEqual(
+            ['base/index.ts', 'main.ts', 'tabs/index.ts'].map((file) => normalizePath(join(root, file)))
+        );
+    });
+
+    test('emits the manifest of the sources, with their module paths', async () => {
+        const root = fixture();
+        await buildFixture(root, {
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+            fileName: 'elements.json',
+        });
+        const manifest = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+    });
+
+    test('emits no manifest with `fileName: false`', async () => {
+        const root = fixture();
+        await buildFixture(root, { fileName: false });
+        expect(existsSync(join(root, 'dist/custom-elements.json'))).toBe(false);
+    });
+});
+
+describe('defaultTagNames', () => {
+    test('reads the tags of decorators and of define calls', () => {
+        expect(
+            defaultTagNames(`
+@customElement('x-button')
+class Button {}
+customElements.define("x-tab", Tab);
+define('x-menu', Menu);
+document.createElement('x-other');
+`)
+        ).toEqual(['x-button', 'x-tab', 'x-menu']);
+    });
+});

@@ -1,6 +1,6 @@
 # vitest-csf-visual-regression
 
-A Vitest plugin to perform visual regression testing on Storybook stories.
+A Vitest plugin to perform visual regression testing on CSF stories: the ones of Storybook, or the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), without Storybook.
 
 ## Overview
 
@@ -22,7 +22,7 @@ The plugin is designed around a few core principles:
 
 - **Zero duplication**: stories remain unchanged and are not rewritten as tests.
 - **In-source testing**: tests are injected directly into the story module during Vite’s transform phase.
-- **Framework agnosticism**: while the default framework is `@storybook/react`, the plugin is configurable.
+- **Framework agnosticism**: while the default framework is `@storybook/react`, the plugin is configurable, and it also renders the stories of `vite-plugin-csf` with the adapter of their project.
 - **Deterministic rendering**: time, randomness, geolocation, layout, and animations are controlled to ensure stable snapshots.
 - **First-class visual regression**: screenshots are asserted using `expect(...).toMatchScreenshot()` in Vitest browser mode.
 
@@ -32,7 +32,7 @@ At a high level, the plugin works as follows:
 
 - Intercept CSF story files (`*.stories.{js,jsx,ts,tsx}`).
 - Append Vitest test code using in-source testing.
-- Import and render stories using Storybook’s renderStory.
+- Import and render stories using Storybook’s `renderStory`, or compose them with `composeStory` of `vite-plugin-csf` and render them with the adapter of the project.
 - Control the browser environment (network idle, animations, viewport sizing).
 - Capture and compare screenshots using Vitest’s browser expectations.
 - All of this happens transparently when running Vitest in browser mode.
@@ -158,14 +158,54 @@ export default defineConfig({
 
 :::
 
+### Stories of `vite-plugin-csf`
+
+With `project`, the stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), with no Storybook: every story is composed with its meta and the project annotations (`composeStory`), so it gets the args, decorators and parameters of its meta, and it is rendered by the adapter of the project, like in the preview of the [workbench](./workbench.md). A story without `render` is rendered by the `render` of its meta or of the adapter.
+
+::: code-group
+
+```ts[vite.config.ts]
+import csfVisualRegressionPlugin from '@chialab/vitest-csf-visual-regression';
+
+export default defineConfig({
+    plugins: [
+        csfVisualRegressionPlugin({
+            project: './workbench/project.ts',
+            previewFile: './workbench/visual-preview.ts',
+            include: ['src/**/*.stories.ts'],
+        }),
+    ],
+    // test: { browser: … }, as above
+});
+```
+
+```ts[tsconfig.json]
+{
+  "compilerOptions": {
+    "types": ["@chialab/vitest-csf-visual-regression/csf"]
+  }
+}
+```
+
+:::
+
+The `csf` types add the `visualRegression` field to the stories of `vite-plugin-csf` (`StoryExtensions`).
+
 ### Options
+
+#### `project`
+
+Type: `string | undefined`  
+Default: `undefined`
+
+The module of the project annotations of `vite-plugin-csf` (its default export). With it, the stories are composed and rendered without Storybook (see [Stories of `vite-plugin-csf`](#stories-of-vite-plugin-csf)), and `framework` is ignored.
 
 #### `framework`
 
 Type: `string`  
 Default: `'@storybook/react'`
 
-The Storybook framework to use. Adjust this value according to your project setup (e.g., `@storybook/vue3`, `@storybook/angular`, etc.).
+The Storybook framework to use, without `project`. Adjust this value according to your project setup (e.g., `@storybook/vue3`, `@storybook/angular`, etc.).
 
 #### `include` and `exclude`
 
@@ -180,6 +220,8 @@ Type: `string | undefined`
 Default: `undefined`
 
 Path to your Storybook preview file (e.g., `./.storybook/preview.js`). This file is imported to ensure that global decorators, parameters, and configurations are applied during story rendering in tests. If not provided, the default Storybook setup will be used.
+
+With `project`, it is a module of more project annotations for the tests (its default export, or its named exports): they override the ones of the project, and their decorators come after the ones of the project.
 
 #### `networkIdleTimeout`
 

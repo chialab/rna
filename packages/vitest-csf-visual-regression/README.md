@@ -1,6 +1,6 @@
 # Vitest CSF Visual Regression
 
-A Vitest plugin to perform visual regression testing on Storybook stories.
+A Vitest plugin to perform visual regression testing on CSF stories, of Storybook or of `@chialab/vite-plugin-csf`.
 
 [![NPM](https://img.shields.io/npm/v/@chialab/vitest-csf-visual-regression.svg)](https://www.npmjs.com/package/@chialab/vitest-csf-visual-regression)
 

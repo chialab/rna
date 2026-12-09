@@ -16,7 +16,7 @@ jobs:
       - name: Setup Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@latest
+          runtime: node@24
           cache: true
 
       - name: Setup Pages

@@ -121,7 +121,11 @@ export class App extends RoutedApp {
     /** The frame of the address on show, made when the address changes. */
     private frameOf(src: string): HTMLIFrameElement {
         if (this.frameRef?.src !== src) {
-            this.frameRef = { src, element: document.createElement('iframe') };
+            const element = document.createElement('iframe');
+            // The globals may have changed since the address was made, or the frame was loaded again: it gets the
+            // current ones.
+            element.addEventListener('load', () => this.syncGlobals(element));
+            this.frameRef = { src, element };
         }
         return this.frameRef.element;
     }
@@ -214,10 +218,20 @@ export class App extends RoutedApp {
         if (id === 'theme') {
             applyScheme(value, this);
         }
-        if (this.selected) {
-            // Globals apply on load: the preview is loaded again.
+        if (this.selected && id in globalParams) {
+            // A global the stories read from the URL (`globalParams`) applies on load: the preview is loaded again.
             this.loadFrame(this.previewUrl(this.selected, this.overrides));
+        } else {
+            // The story is rendered again with the globals: the result of axe was for the previous render.
+            this.axe = undefined;
+            this.syncGlobals(this.frame);
         }
+    }
+
+    /** Send the globals to the preview or the docs page: they apply them without being loaded again. */
+    private syncGlobals(frame: HTMLIFrameElement | undefined): void {
+        const message: ShellToPreview = { type: 'workbench:update-globals', globals: this.globals };
+        frame?.contentWindow?.postMessage(message, location.origin);
     }
 
     /** The page the frame shows for an entry: the preview of a story, or the docs page. */

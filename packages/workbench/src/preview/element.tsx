@@ -17,7 +17,7 @@ import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from '../shell/brand.ts';
-import { isMessage, type PreviewToShell, type ResizeMessage, toCloneable } from '../shell/protocol.ts';
+import { isMessage, type PreviewToShell, type ResizeMessage, sameGlobals, toCloneable } from '../shell/protocol.ts';
 import { applyGlobals } from './globals.ts';
 
 /** The query string of the page: the initial values of the properties of the preview. */
@@ -80,8 +80,7 @@ export class Preview extends Component {
         applyFonts(this);
         this.applyGlobals();
         window.addEventListener('message', this.onMessage);
-        // With the automatic theme the story follows the shell and the system.
-        window.addEventListener('storage', this.applyGlobals);
+        // With the automatic theme the story follows the system; the shell sends the globals chosen in it.
         matchMedia('(prefers-color-scheme: dark)').addEventListener('change', this.applyGlobals);
         if (this.embed && window.parent !== window) {
             // Embedded in a page of another origin: tell the host how tall the story is.
@@ -105,7 +104,6 @@ export class Preview extends Component {
         super.disconnectedCallback();
         this.started = false;
         window.removeEventListener('message', this.onMessage);
-        window.removeEventListener('storage', this.applyGlobals);
         matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
         this.resizeObserver?.disconnect();
         import.meta.hot?.off('vite:afterUpdate', this.schedule);
@@ -277,6 +275,11 @@ export class Preview extends Component {
             this.args = event.data.args;
         } else if (isMessage(event.data, 'workbench:run-axe')) {
             this.runAxe();
+        } else if (isMessage(event.data, 'workbench:update-globals')) {
+            const globals = normalizeGlobals(globalTypes, event.data.globals);
+            if (!sameGlobals(globals, this.globals)) {
+                this.globals = globals;
+            }
         }
     };
 }

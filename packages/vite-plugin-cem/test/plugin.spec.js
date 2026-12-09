@@ -27,7 +27,7 @@ function fixture() {
     }
     writeFileSync(
         join(root, 'base/index.ts'),
-        `export class Button extends HTMLElement {\n    label = '';\n}\ncustomElements.define('x-button', Button);\n`
+        `/**\n * A button, not a </script>.\n */\nexport class Button extends HTMLElement {\n    label = '';\n}\ncustomElements.define('x-button', Button);\n`
     );
     writeFileSync(
         join(root, 'tabs/index.ts'),
@@ -99,6 +99,13 @@ describe('elements modules', () => {
         expect(button?.modules[0]?.path).toBe('base');
         expect(button?.modules[0]?.declarations?.map((declaration) => declaration.name)).toEqual(['Button']);
         expect(button?.modules[0]?.exports?.map((item) => item.kind)).toEqual(['custom-element-definition']);
+    });
+
+    test('the module of an element escapes the characters that would close a script', async () => {
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}/x-button`));
+        expect(code).not.toContain('</script>');
+        const button = await exported(`${ELEMENTS_ID}/x-button`);
+        expect(button?.modules[0]?.declarations?.[0]?.description).toBe('A button, not a </script>.');
     });
 
     test('the declaration of an element has the members it inherits from the modules it imports', async () => {

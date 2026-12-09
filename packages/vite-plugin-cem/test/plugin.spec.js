@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, normalizePath } from 'vite';
+import { build, createRunnableDevEnvironment, createServer, normalizePath } from 'vite';
 import { describe, expect, test } from 'vitest';
 import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
 
@@ -131,7 +131,7 @@ describe('elements modules', () => {
 });
 
 describe('dev', () => {
-    test('a change of a source, with the native path of the watcher, discards the analysis', async () => {
+    test('a change of a source, with the native path of the watcher, discards the analysis in every environment', async () => {
         const root = fixture();
         const plugin = cemPlugin({
             sources: ['*/index.ts'],
@@ -141,15 +141,51 @@ describe('dev', () => {
         const watcher = new EventEmitter();
         /** @type {unknown[]} */
         const invalidated = [];
-        const mod = {};
+        /** @type {unknown[]} */
+        const sent = [];
+        /** @type {string[]} */
+        const evaluated = [];
+        /**
+         * The module graph of an environment, with a module of the elements.
+         * @param {unknown} mod
+         */
+        const moduleGraph = (mod) => ({
+            idToModuleMap: new Map([[`\0${ELEMENTS_ID}`, mod]]),
+            getModuleById: (/** @type {string} */ id) => (id === `\0${ELEMENTS_ID}` ? mod : undefined),
+            invalidateModule: (/** @type {unknown} */ item) => invalidated.push(item),
+        });
+        // The runner of the markdown evaluated the module of the elements and a page that imports it.
+        const nodes = new Map([
+            [`\0${ELEMENTS_ID}`, { id: `\0${ELEMENTS_ID}`, importers: new Set(['/page.mdx']) }],
+            ['/page.mdx', { id: '/page.mdx', importers: new Set() }],
+        ]);
+        const client = {};
+        const markdown = {};
         hook(
             plugin,
             'configureServer'
         )({
             watcher,
-            moduleGraph: {
-                idToModuleMap: new Map([[`\0${ELEMENTS_ID}`, mod]]),
-                invalidateModule: (/** @type {unknown} */ item) => invalidated.push(item),
+            environments: {
+                client: {
+                    config: { consumer: 'client' },
+                    moduleGraph: moduleGraph(client),
+                    hot: { send: (/** @type {unknown} */ payload) => sent.push(payload) },
+                },
+                ssr: {
+                    config: { consumer: 'server' },
+                    moduleGraph: { idToModuleMap: new Map(), getModuleById: () => undefined },
+                },
+                markdown: {
+                    config: { consumer: 'server' },
+                    moduleGraph: moduleGraph(markdown),
+                    runner: {
+                        evaluatedModules: {
+                            getModuleById: (/** @type {string} */ id) => nodes.get(id),
+                            invalidateModule: (/** @type {{ id: string }} */ node) => evaluated.push(node.id),
+                        },
+                    },
+                },
             },
         });
         const load = async () => /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
@@ -161,8 +197,47 @@ describe('dev', () => {
             `${readFileSync(file, 'utf8')}customElements.define('x-link', class extends HTMLElement {});\n`
         );
         watcher.emit('change', file);
-        expect(invalidated).toEqual([mod]);
+        expect(invalidated).toEqual([client, markdown]);
+        expect(evaluated).toEqual([`\0${ELEMENTS_ID}`, '/page.mdx']);
+        // The pages reload: they keep the controls of the elements they loaded.
+        expect(sent).toEqual([{ type: 'full-reload' }]);
         expect(await load()).toContain('export const keys = ["x-button","x-link","x-tab"];');
+    });
+    test('a runnable environment evaluates the modules of the elements again after a change', async () => {
+        const root = fixture();
+        writeFileSync(
+            join(root, 'page.js'),
+            `import button from '${ELEMENTS_ID}/x-button';\nexport default button.modules[0].declarations[0].members.map((member) => member.name);\n`
+        );
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+            plugins: [
+                cemPlugin({
+                    sources: ['*/index.ts'],
+                    modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+                    fileName: false,
+                }),
+            ],
+            environments: {
+                runner: {
+                    consumer: 'server',
+                    dev: { createEnvironment: (name, config) => createRunnableDevEnvironment(name, config) },
+                },
+            },
+        });
+        try {
+            const { runner } = /** @type {import('vite').RunnableDevEnvironment} */ (server.environments.runner);
+            expect((await runner.import(join(root, 'page.js'))).default).toEqual(['label']);
+            const file = join(root, 'base/index.ts');
+            writeFileSync(file, readFileSync(file, 'utf8').replace("label = '';", "label = '';\n    icon = '';"));
+            server.watcher.emit('change', file);
+            expect((await runner.import(join(root, 'page.js'))).default).toEqual(['icon', 'label']);
+        } finally {
+            await server.close();
+        }
     });
 });
 

@@ -1,7 +1,7 @@
 /**
  * @import { Module, Package } from 'custom-elements-manifest';
  * @import { SourceFile, Plugin as AnalyzerPlugin } from '@chialab/cem-analyzer';
- * @import { Plugin, FilterPattern } from 'vite';
+ * @import { Plugin, FilterPattern, DevEnvironment, RunnableDevEnvironment } from 'vite';
  */
 import { readFileSync } from 'node:fs';
 import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/cem-analyzer';
@@ -498,11 +498,58 @@ export default function cemPlugin({
             }
             // The paths of the watcher are native, the ones of the globs always have `/` (on Windows too).
             const watched = new Set(sources());
+            // The modules of the elements in every environment (`server.moduleGraph` has the client and ssr ones
+            // only): a runnable one (e.g. the markdown of the docs) executed them too, and so did the pages.
             const invalidate = () => {
                 current = undefined;
-                for (const [id, mod] of server.moduleGraph.idToModuleMap) {
-                    if (id.startsWith('\0') && elementsId(id.slice(1)) !== undefined) {
-                        server.moduleGraph.invalidateModule(mod);
+                // Vite 5 has no environments: its module graph is the one of the pages.
+                const environments = server.environments
+                    ? Object.values(server.environments)
+                    : [
+                          /** @type {DevEnvironment} */ (
+                              /** @type {unknown} */ ({
+                                  moduleGraph: server.moduleGraph,
+                                  config: { consumer: 'client' },
+                                  hot: server.ws,
+                              })
+                          ),
+                      ];
+                for (const environment of environments) {
+                    const ids = [...environment.moduleGraph.idToModuleMap.keys()].filter(
+                        (id) => id.startsWith('\0') && elementsId(id.slice(1)) !== undefined
+                    );
+                    for (const id of ids) {
+                        const mod = environment.moduleGraph.getModuleById(id);
+                        if (mod) {
+                            environment.moduleGraph.invalidateModule(mod);
+                        }
+                    }
+                    if (!ids.length) {
+                        continue;
+                    }
+                    if ('runner' in environment) {
+                        // The runner keeps the exports of the modules it evaluated, and of the ones that import them.
+                        const { evaluatedModules } = /** @type {RunnableDevEnvironment} */ (environment).runner;
+                        /** @type {string[]} */
+                        const queue = [...ids];
+                        const seen = new Set(queue);
+                        for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+                            const node = evaluatedModules.getModuleById(id);
+                            if (!node) {
+                                continue;
+                            }
+                            const importers = [...node.importers];
+                            evaluatedModules.invalidateModule(node);
+                            for (const importer of importers) {
+                                if (!seen.has(importer)) {
+                                    seen.add(importer);
+                                    queue.push(importer);
+                                }
+                            }
+                        }
+                    } else if (environment.config.consumer === 'client') {
+                        // The pages keep the controls of the elements they loaded.
+                        environment.hot.send({ type: 'full-reload' });
                     }
                 }
             };

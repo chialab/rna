@@ -75,7 +75,7 @@ const NO_EXTERNAL = ['@chialab/vite-plugin-csf-markdown'];
 /**
  * React renders the pages to markdown: it is a dependency of this package, not of the projects whose pages it renders.
  * The pages import its JSX runtime through `./react/` (see `compile.js`), where it resolves. In dev, the module runner
- * imports it with Node; in a build, it is external with its absolute path (`externalsPlugin`).
+ * imports it with Node; in a build, it is external with its absolute file URL (`externalsPlugin`).
  */
 const REACT = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
 
@@ -108,7 +108,7 @@ function pagesOfBuild() {
 
 /**
  * In the build, the bundle is imported from a folder where the dependencies of the packages are not resolvable
- * (pnpm only links the dependencies a package declares): the external ones are imported by their absolute path.
+ * (pnpm only links the dependencies a package declares): the external ones are imported by their absolute file URL.
  * @param {string[]} noExternal
  * @returns {Plugin}
  */
@@ -128,8 +128,9 @@ function externalsPlugin(noExternal) {
                     return resolved;
                 }
                 // Only the JavaScript modules: the others (styles, assets) are for Vite to load.
+                // By their file URL: Node does not import an absolute path of Windows (`C:/…`).
                 return resolved.id.includes('/node_modules/') && /\.[cm]?js$/.test(resolved.id)
-                    ? { id: resolved.id, external: 'absolute' }
+                    ? { id: pathToFileURL(resolved.id).href, external: true }
                     : resolved;
             },
         },
@@ -333,7 +334,7 @@ export default function markdownPlugin(options) {
                 environments: {
                     [MARKDOWN_ENVIRONMENT]: {
                         consumer: 'server',
-                        // In a build, `externalsPlugin` chooses the external modules, and imports them by their absolute paths.
+                        // In a build, `externalsPlugin` chooses the external modules, and imports them by their absolute file URLs.
                         resolve: command === 'serve' ? { noExternal, external: REACT } : { noExternal: true },
                         optimizeDeps: { noDiscovery: true, include: [] },
                         dev: {

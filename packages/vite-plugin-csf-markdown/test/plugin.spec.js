@@ -34,7 +34,7 @@ async function build(options = {}, plugins = [csf()], page = 'button') {
         const builder = await createBuilder({
             root: fixture,
             configFile: false,
-            // The bundle of the pages: its external modules are imported by their absolute paths.
+            // The bundle of the pages: its external modules are imported by their absolute file URLs.
             cacheDir: join(tmp, 'cache'),
             plugins: [...plugin.plugins, ...plugins],
             publicDir: false,

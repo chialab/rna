@@ -109,7 +109,7 @@ The module of the project annotations of the stories, as in [`vite-plugin-csf`](
 
 #### `theme`
 
-The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It wins over the defaults of the frame (font, colors, box sizing), also from a cascade layer. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`).
+The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It wins over the defaults of the frame (font, colors, box sizing), also from a cascade layer. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`). With the dark theme the document of the frame has the `dark` class, as the site: a theme that maps its tokens on the variables of VitePress can import them (`vitepress/dist/client/theme-default/styles/vars.css`) and follow the theme of the site in the frame too.
 
 #### `config`
 

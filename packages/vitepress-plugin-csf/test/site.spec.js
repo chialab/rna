@@ -190,5 +190,14 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(await tab.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe('monospace');
             expect(errors).toEqual([]);
         });
+
+        it('gives the frame the dark class of VitePress with the dark theme', async () => {
+            const globals = encodeURIComponent(JSON.stringify({ theme: 'dark' }));
+            const { tab, errors } = await page(`/__csf/preview.html?id=fixture-button--danger&globals=${globals}`);
+            await tab.locator('button', { hasText: 'Delete' }).waitFor({ timeout: 10_000 });
+            expect(await tab.evaluate(() => document.documentElement.className)).toBe('dark');
+            expect(await tab.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+            expect(errors).toEqual([]);
+        });
     });
 });

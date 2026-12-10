@@ -1,7 +1,7 @@
 import { project } from 'virtual:csf/project';
 import { globalTypes } from 'virtual:vitepress-plugin-csf/config';
 import { normalizeGlobals } from '@chialab/vite-plugin-csf';
-import { applyGlobals, docsAutoplay } from '@chialab/vite-plugin-csf/preview';
+import { applyGlobals as applyPreviewGlobals, docsAutoplay } from '@chialab/vite-plugin-csf/preview';
 import { isMessage, parseJsonObject, toCloneable } from '@chialab/vite-plugin-csf/protocol';
 import { loadStory } from '../stories.js';
 import styles from './preview.css?inline';
@@ -18,6 +18,16 @@ import styles from './preview.css?inline';
  * the story is. Its element has the state of the story, for the styles and for the tools that take screenshots:
  * `layout` (the `layout` parameter), `ready` once the story is rendered and `played` once its `play` function ran.
  */
+
+/**
+ * The globals of the story on the document of the frame. The dark theme also gives it the `dark` class, as VitePress does
+ * to the site, so the themes that follow the variables of VitePress (`.dark { --vp-c-bg: … }`) work in the frame too.
+ * @param {Record<string, unknown>} globals
+ */
+const applyGlobals = (globals) => {
+    applyPreviewGlobals(globals);
+    document.documentElement.classList.toggle('dark', document.documentElement.dataset.theme === 'dark');
+};
 
 const style = document.createElement('style');
 style.textContent = styles;

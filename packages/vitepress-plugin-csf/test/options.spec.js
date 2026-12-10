@@ -20,7 +20,8 @@ describe('the options of the site', () => {
             markdown: { noExternal: ['my-library'], plugins: [plugin] },
         });
         const render = renderOptions(options, { page: 'src/page.mdx' });
-        expect(render.root).toBe('/project');
+        // The root of the options, with the drive on Windows.
+        expect(render.root).toBe(resolve('/project'));
         expect(render.input).toEqual({ page: 'src/page.mdx' });
         expect(render.blocks).toEqual(['@chialab/vitepress-plugin-csf/blocks']);
         expect(render.noExternal).toEqual(['my-library']);

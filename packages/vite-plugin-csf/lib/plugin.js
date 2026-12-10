@@ -3,11 +3,11 @@ import { resolve } from 'node:path';
 import { normalizePath } from 'vite';
 import { buildStoriesIndex, extractSources } from './indexer.js';
 
-export { buildArgTypesIndex } from './cem.js';
-export { buildStoriesIndex, extractSources, parseCsf, toImportPath } from './indexer.js';
+export { parseCsf, toImportPath } from './indexer.js';
+export { buildDocsIndex, parseMdx } from './mdx.js';
 
 /**
- * @import { Plugin } from 'vite'
+ * @import { Plugin, ViteDevServer } from 'vite'
  * @import { IndexEntry } from './types.js'
  */
 
@@ -36,11 +36,72 @@ const UNSAFE_CHARS = /[<>\u2028\u2029]/g;
  * @param {unknown} value
  * @returns {string}
  */
-function literal(value) {
+export function literal(value) {
     return (JSON.stringify(value) ?? 'undefined').replace(
         UNSAFE_CHARS,
         (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
     );
+}
+
+/**
+ * @typedef {Object} IndexWatcherOptions
+ * @property {string} id The id of the virtual module of the index.
+ * @property {RegExp} files The files whose changes can change the entries of the index.
+ * @property {() => unknown} entries The entries of the index, as they are now.
+ * @property {() => void} [onChange] Called on every change of one of the files, before the entries are compared: to
+ * drop what is cached of them.
+ */
+
+/**
+ * The entries a virtual module of an index was made with, to reload the pages only when a change of a file changes
+ * them: a changed module whose entries stay the same (its code, not its title or its stories) does not.
+ * @param {IndexWatcherOptions} options
+ */
+export function createIndexWatcher({ id, files, entries, onChange }) {
+    /**
+     * The entries of the module the pages have.
+     * @type {string | undefined}
+     */
+    let loaded;
+
+    return {
+        /**
+         * Keep the entries the module is made with: call it when the module is loaded.
+         * @param {unknown} value
+         */
+        loaded(value) {
+            loaded = JSON.stringify(value);
+        },
+
+        /**
+         * Watch the files of a dev server: when their entries change, invalidate the module in every environment and
+         * reload the pages.
+         * @param {ViteDevServer} server
+         */
+        watch(server) {
+            /** @param {string} file */
+            const invalidate = (file) => {
+                if (!files.test(file)) {
+                    return;
+                }
+                onChange?.();
+                if (loaded === undefined || JSON.stringify(entries()) === loaded) {
+                    return;
+                }
+                loaded = undefined;
+                for (const environment of Object.values(server.environments)) {
+                    const module = environment.moduleGraph.getModuleById(`\0${id}`);
+                    if (module) {
+                        environment.moduleGraph.invalidateModule(module);
+                    }
+                }
+                server.ws.send({ type: 'full-reload' });
+            };
+            server.watcher.on('add', invalidate);
+            server.watcher.on('change', invalidate);
+            server.watcher.on('unlink', invalidate);
+        },
+    };
 }
 
 export const CSF_PLUGIN = 'vite-plugin-csf';
@@ -60,11 +121,13 @@ const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
  */
 export default function csfPlugin(options) {
     let root = process.cwd();
-    /**
-     * The entries of the index the pages have, to know whether a changed module changes them.
-     * @type {string | undefined}
-     */
-    let loaded;
+    // A new or removed stories module changes the index; a changed one only when its title or its stories change (the
+    // modules are parsed again only when their code changed).
+    const watcher = createIndexWatcher({
+        id: INDEX_ID,
+        files: STORIES_FILE,
+        entries: () => buildStoriesIndex(root, options.stories).entries,
+    });
 
     return {
         name: CSF_PLUGIN,
@@ -108,7 +171,7 @@ export default function csfPlugin(options) {
                     return;
                 }
                 const { entries, importPaths } = buildStoriesIndex(root, options.stories);
-                loaded = JSON.stringify(entries);
+                watcher.loaded(entries);
                 const importers = importPaths.map(
                     (path) =>
                         `    ${literal(path)}: () => import(${literal(normalizePath(resolve(root, path.slice(1))))}),`
@@ -121,26 +184,7 @@ export default function csfPlugin(options) {
         },
 
         configureServer(server) {
-            // A new or removed stories module changes the index; a changed one only when its title or its stories
-            // change (the modules are parsed again only when their code changed).
-            /** @param {string} file */
-            const invalidate = (file) => {
-                if (!STORIES_FILE.test(file) || loaded === undefined) {
-                    return;
-                }
-                if (JSON.stringify(buildStoriesIndex(root, options.stories).entries) === loaded) {
-                    return;
-                }
-                const mod = server.moduleGraph.getModuleById(`\0${INDEX_ID}`);
-                if (mod) {
-                    loaded = undefined;
-                    server.moduleGraph.invalidateModule(mod);
-                    server.ws.send({ type: 'full-reload' });
-                }
-            };
-            server.watcher.on('add', invalidate);
-            server.watcher.on('change', invalidate);
-            server.watcher.on('unlink', invalidate);
+            watcher.watch(server);
         },
     };
 }

@@ -1,9 +1,9 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { literal } from '@chialab/vite-plugin-csf/vite';
 import type { Plugin } from 'vite';
 import { type ResolvedConfig, resolveConfig, type WorkbenchConfig } from './options.ts';
 import { shellPage } from './pages.ts';
-import { literal } from './utils.ts';
 
 export interface ConfigPluginOptions {
     /** The configuration of the shell, of the preview and of the docs. */
@@ -17,7 +17,6 @@ export interface ConfigPluginOptions {
     head?: string;
 }
 
-const CONFIG_ID = 'virtual:workbench/config';
 const THEME_ID = 'virtual:workbench/theme.css';
 const EMPTY_THEME = fileURLToPath(new URL('./empty.css', import.meta.url));
 
@@ -55,10 +54,8 @@ export default function configPlugin(
 
         load: {
             filter: { id: /^\0virtual:workbench\/config$/ },
-            handler(id) {
-                if (id === `\0${CONFIG_ID}`) {
-                    return configModule(config);
-                }
+            handler() {
+                return configModule(config);
             },
         },
 

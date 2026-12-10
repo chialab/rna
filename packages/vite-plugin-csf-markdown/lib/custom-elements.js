@@ -45,23 +45,6 @@ class CustomElementsRegistry {
         return pending.promise;
     }
 
-    initialize() {
-        // Nothing to upgrade.
-    }
-
-    /**
-     * @param {CustomElementConstructor} ctr
-     * @returns {string | null}
-     */
-    getName(ctr) {
-        for (const [name, decl] of this.elements) {
-            if (decl === ctr) {
-                return name;
-            }
-        }
-        return null;
-    }
-
     upgrade() {
         // Nothing to upgrade.
     }

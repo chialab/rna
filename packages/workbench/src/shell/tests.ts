@@ -36,7 +36,7 @@ export const tests = {
         listeners.add(listener);
         return () => listeners.delete(listener);
     },
-    /** Run these files, or all of them. */
+    /** Run these files, or all the ones of the stories. */
     run: (files?: string[]): void => request({ type: 'run', files }),
     cancel: (): void => request({ type: 'cancel' }),
 };

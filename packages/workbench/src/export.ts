@@ -5,7 +5,7 @@ import { marked } from 'marked';
 import type { Plugin } from 'vite';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
-import { escapeHtml, trimEnd, trimStart } from './utils.ts';
+import { escapeHtml } from './utils.ts';
 
 export interface ExportOptions {
     /**
@@ -84,8 +84,13 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
         });
     };
 
+    // The origin without its trailing slashes (no regular expression: linear on any input).
+    let site = options.site ?? '';
+    while (site.endsWith('/')) {
+        site = site.slice(0, -1);
+    }
     /** The absolute URL of a file of the site. */
-    const url = (path: string) => `${trimEnd(options.site ?? '', '/')}${base}${trimStart(path, '/')}`;
+    const url = (path: string) => `${site}${base}${path.replace(/^\/+/, '')}`;
     const markdownPath = (page: Page) => `docs/${page.entry.id}.md`;
 
     const files = (all: Page[]): Map<string, string> => {

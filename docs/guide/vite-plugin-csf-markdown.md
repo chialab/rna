@@ -118,6 +118,76 @@ const markdown = markdownPlugin({
 });
 ```
 
+## VitePress
+
+The pages of a [VitePress](https://vitepress.dev/) site, with the stories mounted live, in two steps.
+
+First, a build of the `markdown` environment writes the pages in the source folder of the site, before `vitepress build` (or `vitepress dev`), with blocks of the site: a `Canvas` that writes `<Story of="…" />` and the source (see [`components`](#components)), a `CodeGroup` that keeps the `::: code-group` of VitePress. Without `@chialab/vite-plugin-cem`, `<ArgTypes>` writes nothing:
+
+```ts
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
+import markdownPlugin, { MARKDOWN_ENVIRONMENT } from '@chialab/vite-plugin-csf-markdown';
+import { createBuilder } from 'vite';
+
+const markdown = markdownPlugin({
+    input: ['src/**/*.mdx'],
+    outDir: 'docs',
+    blocks: ['@storybook/addon-docs/blocks'],
+    components: './docs/.vitepress/blocks.ts',
+});
+
+const builder = await createBuilder({
+    configFile: false,
+    plugins: [...markdown.plugins, csfPlugin({ stories: ['src/**/*.stories.ts'], project: './.storybook/project.ts' })],
+});
+await builder.build(builder.environments[MARKDOWN_ENVIRONMENT]);
+```
+
+Then the site has the plugin of the stories, and a `Story` component that mounts a story by its id with `mountStory` of [`@chialab/vite-plugin-csf/page`](./vite-plugin-csf#a-story-in-any-page):
+
+```ts
+// docs/.vitepress/config.ts
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
+import { defineConfig } from 'vitepress';
+
+export default defineConfig({
+    vite: {
+        // The Vite root is the source folder of the site.
+        plugins: [csfPlugin({ stories: ['../src/**/*.stories.ts'], project: '../.storybook/project.ts' })],
+    },
+});
+```
+
+```ts
+// docs/.vitepress/theme/index.ts
+import DefaultTheme from 'vitepress/theme';
+import { defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue';
+
+const Story = defineComponent({
+    props: { of: { type: String, required: true } },
+    setup(props) {
+        const element = ref<HTMLElement>();
+        let unmount: (() => Promise<void>) | undefined;
+        onMounted(async () => {
+            // Only in the browser.
+            const { mountStory } = await import('@chialab/vite-plugin-csf/page');
+            ({ unmount } = await mountStory(props.of, element.value!));
+        });
+        onBeforeUnmount(() => unmount?.());
+        return () => h('div', { ref: element });
+    },
+});
+
+export default {
+    extends: DefaultTheme,
+    enhanceApp({ app }) {
+        app.component('Story', Story);
+    },
+};
+```
+
+VitePress builds the site with `build()` of Vite, one environment at a time, without `buildApp`: the `markdown` environment is built by its own build, not by the config of the site.
+
 ## Blocks
 
 | Block           | Markdown                                                                          |

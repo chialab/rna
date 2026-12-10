@@ -16,8 +16,8 @@
       "types": "./client.d.ts"
     },
     "./decorators": {
-      "types": "./types/decorators.d.ts",
-      "default": "./lib/decorators.js"
+      "types": "./types/fetch-mock.d.ts",
+      "default": "./lib/fetch-mock.js"
     },
     "./page": {
       "types": "./types/page.d.ts",
@@ -57,13 +57,16 @@
   ],
   "dependencies": {
     "custom-elements-manifest": "^2.1.0",
-    "rolldown": "^1.2.6",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-mdx": "^3.0.0",
+    "micromark-extension-mdxjs": "^3.0.0",
     "tinyglobby": "^0.2.17"
   },
   "peerDependencies": {
     "vite": "^8.0.0"
   },
   "devDependencies": {
+    "@types/mdast": "^4.0.4",
     "vite": "^8.2.2"
   }
 }

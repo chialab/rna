@@ -1,26 +1,34 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer, type ViteDevServer } from 'vite';
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
+import { createServer, type Plugin, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
-    filesOfModule,
     REQUEST_EVENT,
     SNAPSHOT_EVENT,
     summarize,
     type TestFileReport,
     type TestsSnapshot,
+    testsOfEntry,
 } from '../src/core/tests.ts';
-import testsPlugin from '../src/tests.ts';
+import testsPlugin, { collectTests, matchTests } from '../src/tests.ts';
+
+const root = fileURLToPath(new URL('./fixture', import.meta.url));
+
+/** The plugins of a server of the tests panel, with the stories of the fixture. */
+const plugins = (config: string): Plugin[] => [
+    csfPlugin({ stories: ['tests/**/*.stories.js'] }),
+    testsPlugin({ config: `tests/${config}` }),
+];
 
 const file = (
     state: TestFileReport['state'],
     ...tests: TestFileReport['tests'][number]['state'][]
 ): TestFileReport => ({
     file: 'packages/a/src/a.test.ts',
-    package: 'packages/a',
     state,
     tests: tests.map((s, i) => ({ name: `t${i}`, state: s })),
 });
@@ -49,33 +57,100 @@ describe('summarize', () => {
     });
 });
 
-describe('filesOfModule', () => {
+describe('testsOfEntry', () => {
     const snapshot: TestsSnapshot = {
         status: 'idle',
         files: {
-            a: file('idle'),
-            b: { ...file('idle'), file: 'packages/ab/src/b.test.ts', package: 'packages/ab' },
-            root: { ...file('idle'), file: 'test/root.test.ts', package: '' },
+            'a.test.ts': { ...file('idle'), file: 'a.test.ts' },
+            'b.test.ts': { ...file('idle'), file: 'b.test.ts' },
+            'c.test.ts': { ...file('idle'), file: 'c.test.ts' },
+        },
+        modules: {
+            '/a.stories.ts': {
+                files: ['a.test.ts'],
+                unmatched: ['./x.test.ts'],
+                stories: { One: { files: ['b.test.ts', 'a.test.ts'], unmatched: ['./y.test.ts'] } },
+            },
+            '/c.stories.ts': { files: ['c.test.ts'], unmatched: [], stories: {} },
         },
     };
+    const names = (result: ReturnType<typeof testsOfEntry>) => ({
+        files: result.files.map((item) => item.file),
+        unmatched: result.unmatched,
+    });
 
-    test('gives the tests of the closest package of a module', () => {
-        expect(filesOfModule(snapshot, '/packages/a/src/a.stories.ts').map((item) => item.file)).toEqual([
-            'packages/a/src/a.test.ts',
-        ]);
-        expect(filesOfModule(snapshot, '/packages/ab/src/b.stories.ts').map((item) => item.file)).toEqual([
-            'packages/ab/src/b.test.ts',
+    test('gives the tests of the meta and of the story, once', () => {
+        expect(names(testsOfEntry(snapshot, { importPath: '/a.stories.ts', exportName: 'One' }))).toEqual({
+            files: ['a.test.ts', 'b.test.ts'],
+            unmatched: ['./x.test.ts', './y.test.ts'],
+        });
+        expect(names(testsOfEntry(snapshot, { importPath: '/a.stories.ts', exportName: 'Two' }))).toEqual({
+            files: ['a.test.ts'],
+            unmatched: ['./x.test.ts'],
+        });
+    });
+
+    test('gives nothing for a module without tests', () => {
+        expect(names(testsOfEntry(snapshot, { importPath: '/d.stories.ts', exportName: 'One' }))).toEqual({
+            files: [],
+            unmatched: [],
+        });
+    });
+});
+
+describe('matchTests', () => {
+    const module = join(root, 'tests/math.stories.js');
+
+    test('matches paths and globs relative to the module, or to the root', () => {
+        expect(matchTests(root, module, './pkg/math.check.js')).toEqual({
+            files: ['tests/pkg/math.check.js'],
+            unmatched: [],
+        });
+        expect(matchTests(root, module, ['./**/*.check.js', '/tests/root.check.js'])).toEqual({
+            files: ['tests/pkg/math.check.js', 'tests/root.check.js'],
+            unmatched: [],
+        });
+        expect(matchTests(root, join(root, 'tests/pkg/x.stories.js'), '../root.check.js').files).toEqual([
+            'tests/root.check.js',
         ]);
     });
 
-    test('falls back to the tests of the root', () => {
-        expect(filesOfModule(snapshot, '/docs/home.mdx').map((item) => item.file)).toEqual(['test/root.test.ts']);
-        expect(filesOfModule({ status: 'idle', files: { a: file('idle') } }, '/docs/home.mdx')).toEqual([]);
+    test('reports the paths and globs that match nothing', () => {
+        expect(matchTests(root, module, ['./missing.check.js', './nothing/*.js'])).toEqual({
+            files: [],
+            unmatched: ['./missing.check.js', './nothing/*.js'],
+        });
+    });
+
+    test('ignores what is not a string', () => {
+        expect(matchTests(root, module, [42, './root.check.js'])).toEqual({
+            files: ['tests/root.check.js'],
+            unmatched: [],
+        });
+        expect(matchTests(root, module, undefined)).toEqual({ files: [], unmatched: [] });
+    });
+});
+
+describe('collectTests', () => {
+    test('reads the tests of the meta and of the stories, without the modules that have none', () => {
+        expect(collectTests(root, ['/tests/math.stories.js', '/button.stories.js'])).toEqual({
+            '/tests/math.stories.js': {
+                files: ['tests/pkg/math.check.js'],
+                unmatched: [],
+                stories: {
+                    Sum: { files: ['tests/root.check.js'], unmatched: ['./missing.check.js'] },
+                    Outside: { files: ['tests/outside.js'], unmatched: [] },
+                },
+            },
+        });
+    });
+
+    test('skips the modules that are missing', () => {
+        expect(collectTests(root, ['/tests/missing.stories.js'])).toEqual({});
     });
 });
 
 describe('testsPlugin', () => {
-    const root = fileURLToPath(new URL('./fixture', import.meta.url));
     let server: ViteDevServer;
     let socket: WebSocket;
     const snapshots: TestsSnapshot[] = [];
@@ -101,7 +176,7 @@ describe('testsPlugin', () => {
             logLevel: 'silent',
             cacheDir: join(tmpdir(), 'workbench-tests-spec'),
             server: { port: 0 },
-            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/vitest.config.js' })],
+            plugins: plugins('vitest.config.js'),
         });
         await server.listen();
         const address = server.httpServer?.address();
@@ -121,17 +196,22 @@ describe('testsPlugin', () => {
         await server.close();
     });
 
-    test('lists the test files with their package', async () => {
+    test('lists the test files of the stories', async () => {
         const answer = next(() => true);
         send({ type: 'init' });
         const snapshot = await answer;
         expect(snapshot.status).toBe('idle');
-        expect(Object.values(snapshot.files)).toEqual(
-            expect.arrayContaining([
-                { file: 'tests/pkg/math.check.js', package: 'tests/pkg', state: 'idle', tests: [] },
-                { file: 'tests/root.check.js', package: '', state: 'idle', tests: [] },
-            ])
-        );
+        expect(Object.values(snapshot.files)).toEqual([
+            { file: 'tests/pkg/math.check.js', state: 'idle', tests: [] },
+            { file: 'tests/root.check.js', state: 'idle', tests: [] },
+            { file: 'tests/outside.js', state: 'idle', tests: [] },
+        ]);
+        expect(snapshot.modules['/tests/math.stories.js']?.stories.Sum?.unmatched).toEqual(['./missing.check.js']);
+        expect(snapshot.modules['/tests/live.stories.js']).toEqual({
+            files: [],
+            unmatched: ['./live*.check.js'],
+            stories: {},
+        });
     });
 
     test('runs the files and reports their tests', async () => {
@@ -150,6 +230,17 @@ describe('testsPlugin', () => {
         expect(math?.tests[1]?.error).toContain('expected 2 to be 3');
         // Only the asked files run.
         expect(snapshot.files['tests/root.check.js']?.state).toBe('idle');
+    }, 60000);
+
+    test('reports the files that are not tests of the Vitest config', async () => {
+        const done = next((snapshot) => snapshot.status === 'idle');
+        send({ type: 'run', files: ['tests/outside.js', 'tests/root.check.js', 'tests/unknown.check.js'] });
+        const snapshot = await done;
+        expect(snapshot.files['tests/outside.js']).toMatchObject({ state: 'failed', tests: [] });
+        expect(snapshot.files['tests/outside.js']?.error).toContain('Vitest config');
+        expect(snapshot.files['tests/root.check.js']?.state).toBe('passed');
+        // Not a file of the stories: not run, not listed.
+        expect(snapshot.files['tests/unknown.check.js']).toBeUndefined();
     }, 60000);
 
     test('follows the files that are added, changed and removed', async () => {
@@ -186,6 +277,26 @@ describe('testsPlugin', () => {
             const removed = next((snapshot) => !('tests/live.check.js' in snapshot.files));
             await rm(testFile);
             await removed;
+
+            // A change of the `vitest` field of a stories module.
+            const stories = join(root, 'tests/live.stories.js');
+            const code = await readFile(stories, 'utf8');
+            try {
+                const changed = next(
+                    (snapshot) =>
+                        snapshot.modules['/tests/live.stories.js']?.stories.Story?.files[0] === 'tests/root.check.js'
+                );
+                await writeFile(
+                    stories,
+                    code.replace(
+                        'export const Story = {};',
+                        "export const Story = { vitest: '../tests/root.check.js' };"
+                    )
+                );
+                await changed;
+            } finally {
+                await writeFile(stories, code);
+            }
         } finally {
             await rm(testFile, { force: true });
             await rm(valueFile, { force: true });
@@ -195,7 +306,6 @@ describe('testsPlugin', () => {
 
 describe('testsPlugin, in middleware mode', () => {
     test('closes Vitest with the server', async () => {
-        const root = fileURLToPath(new URL('./fixture', import.meta.url));
         const httpServer = createHttpServer();
         const server = await createServer({
             root,
@@ -203,7 +313,7 @@ describe('testsPlugin, in middleware mode', () => {
             logLevel: 'silent',
             cacheDir: join(tmpdir(), 'workbench-tests-spec-middleware'),
             server: { middlewareMode: true, hmr: { server: httpServer } },
-            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/vitest.close.config.js' })],
+            plugins: plugins('vitest.close.config.js'),
         });
         httpServer.on('request', server.middlewares);
         await new Promise<void>((resolve) => httpServer.listen(0, resolve));
@@ -241,7 +351,6 @@ describe('testsPlugin, in middleware mode', () => {
 });
 
 describe('testsPlugin, when Vitest fails to start', () => {
-    const root = fileURLToPath(new URL('./fixture', import.meta.url));
     let server: ViteDevServer;
     let socket: WebSocket;
 
@@ -252,7 +361,7 @@ describe('testsPlugin, when Vitest fails to start', () => {
             logLevel: 'silent',
             cacheDir: join(tmpdir(), 'workbench-tests-spec-missing'),
             server: { port: 0 },
-            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/missing.config.js' })],
+            plugins: plugins('missing.config.js'),
         });
         await server.listen();
         const address = server.httpServer?.address();

@@ -107,7 +107,7 @@ The name of the generated manifest file. The manifest is emitted as a Vite asset
 Type: `string | Record<string, string> | ({ fileName: string }) => string`  
 Default: `undefined`
 
-Replaces the `path` field of a Custom Elements Manifest module with the provided value. If a string is provided, it will be used for all modules. If an object is provided, the key will be matched against the module path and the value will be used if a match is found. If a function is provided, it will be called with the original module path and should return the new module path.
+Replaces the `path` field of a Custom Elements Manifest module with the provided value. If a string is provided, it will be used for all modules. If an object is provided, the key will be matched against the module path and the value will be used if a match is found. If a function is provided, it will be called with the source file of the module (its `fileName` is the original module path) and should return the new module path.
 
 The files with the same module path are analyzed together, as one module (for example, the files of a package). With [`sources`](#sources), the function gets an object with the `fileName` only: the files are grouped before they are parsed.
 

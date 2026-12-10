@@ -62,6 +62,25 @@ describe('findStory', () => {
         expect(story?.args).toEqual({ label: 'Name' });
     });
 
+    test('calls `onImport` with the module and composes the stories once it is resolved', async () => {
+        const steps = [];
+        const project = {
+            ...create(),
+            inferArgTypes: () => {
+                steps.push('compose');
+                return {};
+            },
+        };
+        await findStory('forms-input--with-label', index(), project, {
+            onImport: async (module) => {
+                await Promise.resolve();
+                steps.push(`import ${module.default?.title}`);
+            },
+        });
+        expect(steps[0]).toBe('import Forms/Input');
+        expect(steps).toContain('compose');
+    });
+
     test('is undefined for an unknown id, or the id of a docs page', async () => {
         expect(await findStory('forms-input--missing', index(), create())).toBeUndefined();
         expect(await findStory('forms-input--docs', index(), create())).toBeUndefined();

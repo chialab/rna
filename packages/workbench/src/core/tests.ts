@@ -22,20 +22,35 @@ export interface TestCaseReport {
 export interface TestFileReport {
     /** Path relative to the root. */
     file: string;
-    /** The directory of its package (the closest `package.json`), relative to the root: `''` for the root. */
-    package: string;
     /** `idle` until the file is run. */
     state: TestState;
     tests: TestCaseReport[];
     duration?: number;
-    /** Failure of the file itself (import error, ...). */
+    /** Failure of the file itself (import error, a file that is not a test of the Vitest config…). */
     error?: string;
+}
+
+/** The test files of a `vitest` field of the stories (of the meta or of a story). */
+export interface TestsDeclaration {
+    /** The files that its paths and globs match, relative to the root. */
+    files: string[];
+    /** Its paths and globs that match no file. */
+    unmatched: string[];
+}
+
+/** The test files of a stories module: the ones of its meta, and the ones of each story. */
+export interface ModuleTests extends TestsDeclaration {
+    /** By export name: only the stories that have a `vitest` field. */
+    stories: Record<string, TestsDeclaration>;
 }
 
 export interface TestsSnapshot {
     /** `starting`: Vitest is being created; `running`: a run is in progress. */
     status: 'idle' | 'starting' | 'running';
+    /** The test files of the stories, every file once. */
     files: Record<string, TestFileReport>;
+    /** By import path of the stories modules (`/src/button.stories.ts`): only the ones that declare tests. */
+    modules: Record<string, ModuleTests>;
     /** Failure of the runner, or errors outside the tests. */
     error?: string;
 }
@@ -43,11 +58,11 @@ export interface TestsSnapshot {
 export type TestsRequest =
     /** List the test files, without running them. */
     | { type: 'init' }
-    /** Run these files, or all of them. */
+    /** Run these files, or all the ones of the stories. */
     | { type: 'run'; files?: string[] }
     | { type: 'cancel' };
 
-export const emptySnapshot = (): TestsSnapshot => ({ status: 'idle', files: {} });
+export const emptySnapshot = (): TestsSnapshot => ({ status: 'idle', files: {}, modules: {} });
 
 export interface TestsSummary {
     state: TestState;
@@ -88,19 +103,26 @@ export function summarize(files: TestFileReport[]): TestsSummary {
     return summary;
 }
 
+/** A story of the index, as the tests panel needs it. */
+export interface TestsEntry {
+    importPath: string;
+    exportName?: string;
+}
+
 /**
- * The test files of the package of a module (an import path of the index, `/packages/button/src/button.stories.ts`):
- * the ones of the closest package that contains it and has tests.
+ * The test files of a story: the ones of the meta of its module and its own ones, with the paths and the globs that
+ * match no file.
  */
-export function filesOfModule(snapshot: TestsSnapshot, importPath: string): TestFileReport[] {
-    const path = importPath.replace(/^\//, '');
-    const files = Object.values(snapshot.files);
-    const owner = files
-        .map((file) => file.package)
-        .filter((directory) => directory === '' || path.startsWith(`${directory}/`))
-        .reduce<string | undefined>(
-            (best, directory) => (best === undefined || directory.length > best.length ? directory : best),
-            undefined
-        );
-    return owner === undefined ? [] : files.filter((file) => file.package === owner);
+export function testsOfEntry(
+    snapshot: TestsSnapshot,
+    entry: TestsEntry
+): { files: TestFileReport[]; unmatched: string[] } {
+    const module = snapshot.modules[entry.importPath];
+    const story = entry.exportName ? module?.stories[entry.exportName] : undefined;
+    const declarations = [module, story].filter((item): item is TestsDeclaration => !!item);
+    const files = new Set(declarations.flatMap((item) => item.files));
+    return {
+        files: [...files].map((file) => snapshot.files[file]).filter((item): item is TestFileReport => !!item),
+        unmatched: [...new Set(declarations.flatMap((item) => item.unmatched))],
+    };
 }

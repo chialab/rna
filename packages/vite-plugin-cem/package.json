@@ -40,6 +40,7 @@
   "dependencies": {
     "@chialab/cem-analyzer": "^0.1.8",
     "custom-elements-manifest": "^2.1.0",
+    "picomatch": "^4.0.7",
     "tinyglobby": "^0.2.17"
   },
   "peerDependencies": {
@@ -52,6 +53,7 @@
     }
   },
   "devDependencies": {
+    "@types/picomatch": "^4.0.3",
     "rolldown": "^1.2.6",
     "typescript": "^6.0.3",
     "vite": "^8.2.2"

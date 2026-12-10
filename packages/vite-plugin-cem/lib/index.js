@@ -4,8 +4,10 @@
  * @import { Plugin, FilterPattern } from 'vite';
  */
 import { readFileSync } from 'node:fs';
+import { isAbsolute, posix, relative } from 'node:path';
 import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/cem-analyzer';
 import { applyInheritance } from '@chialab/cem-analyzer/helpers';
+import picomatch from 'picomatch';
 import { globSync } from 'tinyglobby';
 import { createFilter, normalizePath } from 'vite';
 
@@ -232,6 +234,21 @@ export default function cemPlugin({
     const toModulePath = modulePathOf(modulePath);
     // The order of the crawl of the globs depends on the file system: the sources are sorted by path.
     const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }).sort() : []);
+
+    /**
+     * The globs of the sources as absolute paths (with `/`, on Windows too), and their negations.
+     * @param {string[]} globs
+     * @returns {{ patterns: string[]; ignore: string[] }}
+     */
+    const absoluteGlobs = (globs) => {
+        const base = normalizePath(root);
+        /** @param {string} glob */
+        const absolute = (glob) => (isAbsolute(glob) ? normalizePath(glob) : posix.join(base, glob));
+        return {
+            patterns: globs.filter((glob) => !glob.startsWith('!')).map(absolute),
+            ignore: globs.filter((glob) => glob.startsWith('!')).map((glob) => absolute(glob.slice(1))),
+        };
+    };
 
     /**
      * @returns {Scan}
@@ -536,8 +553,17 @@ export default function cemPlugin({
             if (!sourceGlobs) {
                 return;
             }
+            const { patterns, ignore } = absoluteGlobs(sourceGlobs);
             // The paths of the watcher are native, the ones of the globs always have `/` (on Windows too).
-            const watched = new Set(sources());
+            const isSource = picomatch(patterns, { ignore });
+            // The watcher of Vite covers the root only.
+            for (const pattern of patterns) {
+                const { base } = picomatch.scan(pattern);
+                const path = relative(root, base);
+                if (path.startsWith('..') || isAbsolute(path)) {
+                    server.watcher.add(base);
+                }
+            }
             const invalidate = () => {
                 current = undefined;
                 for (const [id, mod] of server.moduleGraph.idToModuleMap) {
@@ -546,19 +572,9 @@ export default function cemPlugin({
                     }
                 }
             };
-            server.watcher.on('change', (file) => {
-                if (watched.has(normalizePath(file))) {
-                    invalidate();
-                }
-            });
-            for (const event of /** @type {const} */ (['add', 'unlink'])) {
+            for (const event of /** @type {const} */ (['change', 'add', 'unlink'])) {
                 server.watcher.on(event, (file) => {
-                    const files = sources();
-                    if (watched.has(normalizePath(file)) || files.includes(normalizePath(file))) {
-                        watched.clear();
-                        for (const source of files) {
-                            watched.add(source);
-                        }
+                    if (isSource(normalizePath(file))) {
                         invalidate();
                     }
                 });

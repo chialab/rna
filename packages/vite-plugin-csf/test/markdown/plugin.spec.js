@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
 import { createBuilder, createServer } from 'vite';
-import { describe, expect, it } from 'vitest';
-import markdownPlugin, { MARKDOWN_ENVIRONMENT } from '../../lib/markdown/index.js';
+import { afterAll, describe, expect, it } from 'vitest';
+import markdownPlugin, { MARKDOWN_ENVIRONMENT, renderPageVariants } from '../../lib/markdown/index.js';
 import csfPlugin from '../../lib/plugin.js';
 
 const fixture = fileURLToPath(new URL('../fixture/markdown', import.meta.url));
@@ -94,6 +94,56 @@ describe('blocks of the project', async () => {
 
     it('keep the other blocks of the package', () => {
         expect(markdown).toContain('title: Button');
+    });
+});
+
+describe('variants of the blocks', () => {
+    const page = join(fixture, 'button.mdx');
+
+    // The cache of the Vite of `renderPageVariants`, in the root.
+    afterAll(() => rm(join(fixture, 'node_modules'), { recursive: true, force: true }));
+    const options = { components: './vitepress-blocks.js', variants: { plain: null }, blocks: ['fixture/blocks'] };
+
+    it('render every page with every set of blocks, from one build', async () => {
+        const pages = await renderPageVariants({
+            root: fixture,
+            input: { button: 'button.mdx' },
+            plugins: [csf()],
+            ...options,
+        });
+        expect([...pages.keys()]).toEqual(['', 'plain']);
+        const site = pages.get('')?.get(page);
+        const plain = pages.get('plain')?.get(page);
+        expect(site).toContain('<Story of="fixture-button--primary-action" />');
+        expect(site).toContain('::: code-group');
+        expect(plain).toContain('title: Button');
+        expect(plain).not.toContain('<Story');
+        expect(plain).not.toContain('::: code-group');
+        expect(plain).toBe(await build({ blocks: ['fixture/blocks'] }));
+    });
+
+    it('render a page with the blocks of a variant, in dev', async () => {
+        const plugin = markdownPlugin({ input: [], ...options });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: [...plugin.plugins, csf()],
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            const [site] = await plugin.api.render([page]);
+            const [plain] = await plugin.api.render([page], 'plain');
+            expect(site).toContain('<Story of="fixture-button--primary-action" />');
+            expect(plain).not.toContain('<Story');
+            expect(plain).toContain('title: Button');
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
     });
 });
 

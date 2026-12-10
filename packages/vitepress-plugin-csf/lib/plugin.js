@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderPages } from '@chialab/vite-plugin-csf/markdown';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { indexOf, markdownPlugins, renderOptions, resolveConfig } from './options.js';
+import { docsMarkdown, takeDocsMarkdown } from './docs.js';
+import { indexOf, markdownPlugins, resolveConfig } from './options.js';
 
 /**
  * @import { Plugin } from 'vite'
@@ -38,31 +38,7 @@ const previewHtml = (script) => `<!doctype html>
 </html>
 `;
 
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
-
-/**
- * The plain markdown of the docs pages (`docs/<id>.md`, for the "Copy as Markdown" button), by id: the markdown blocks
- * of `@chialab/vite-plugin-csf/markdown`, without the components of the site.
- * @param {ResolvedOptions} options
- * @param {string} [id] Only the page with this id.
- * @returns {Promise<Map<string, string>>}
- */
-async function docsMarkdown(options, id) {
-    const docs = indexOf(options).entries.filter((entry) => entry.type === 'docs' && (!id || entry.id === id));
-    if (!docs.length) {
-        return new Map();
-    }
-    const pages = await renderPages(
-        renderOptions(options, Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)])))
-    );
-    return new Map(
-        docs.flatMap((entry) => {
-            const page = pages.get(normalizePath(resolve(options.root, entry.importPath.slice(1))));
-            return page === undefined ? [] : [[entry.id, `${page.replace(FRONTMATTER, '').trim()}\n`]];
-        })
-    );
-}
 
 /**
  * The source of `virtual:vitepress-plugin-csf/index`: the entries of the globs of the stories and of the docs (the
@@ -183,7 +159,7 @@ export default function (options) {
                             return;
                         }
                         const id = path.match(MARKDOWN_PAGE)?.[1];
-                        const markdown = id ? (await docsMarkdown(options, id)).get(id) : undefined;
+                        const markdown = id ? await docsMarkdown(options, id) : undefined;
                         if (markdown !== undefined) {
                             response.setHeader('Content-Type', 'text/plain; charset=utf-8');
                             response.end(markdown);
@@ -201,8 +177,9 @@ export default function (options) {
                 // VitePress builds the client and the server one at a time: only the client has the page of the frame.
                 if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
                     preview = this.emitFile({ type: 'chunk', id: PREVIEW_MAIN, name: 'csf-preview' });
-                    // The markdown of the docs pages is rendered by a build of its own: alongside the client.
-                    markdown = docsMarkdown(options);
+                    // The plain markdown of the docs pages comes from the render of the dynamic route, else from a
+                    // build of its own, alongside the client.
+                    markdown = takeDocsMarkdown(options);
                     markdown.catch(() => {});
                 }
             },
@@ -219,7 +196,7 @@ export default function (options) {
                 preview = undefined;
                 const pages = markdown;
                 markdown = undefined;
-                for (const [id, source] of await (pages ?? docsMarkdown(options))) {
+                for (const [id, source] of await (pages ?? takeDocsMarkdown(options))) {
                     this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
                 }
             },

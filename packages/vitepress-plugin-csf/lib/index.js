@@ -1,8 +1,5 @@
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { renderPages } from '@chialab/vite-plugin-csf/markdown';
-import { normalizePath } from 'vite';
-import { absoluteGlob, indexOf, renderOptions, resolveOptions } from './options.js';
+import { renderDocs } from './docs.js';
+import { absoluteGlob, indexOf, resolveOptions } from './options.js';
 import plugin from './plugin.js';
 
 export { defineConfig, ROUTE, resolveOptions } from './options.js';
@@ -17,9 +14,6 @@ export { defineConfig, ROUTE, resolveOptions } from './options.js';
  * @typedef {import('./options.js').SiteConfig} SiteConfig
  * @typedef {import('./options.js').Tag} Tag
  */
-
-/** The markdown blocks of the pages of the site (`markdown.js`). */
-const BLOCKS = normalizePath(fileURLToPath(new URL('./markdown.js', import.meta.url)));
 
 /**
  * The page of a story.
@@ -40,22 +34,12 @@ export function paths(input) {
         watch: [...options.docs, ...options.stories].map((glob) => absoluteGlob(options.root, glob)),
         async paths() {
             const { entries } = indexOf(options);
-            const docs = entries.filter((entry) => entry.type === 'docs');
-            const markdown = docs.length
-                ? await renderPages({
-                      ...renderOptions(
-                          options,
-                          Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)]))
-                      ),
-                      components: BLOCKS,
-                  })
-                : new Map();
+            // One build renders the pages with the blocks of the site and plain: the build of the site writes the
+            // plain markdown (`docs/<id>.md`) from it.
+            const { site } = await renderDocs(options);
             return entries.map((entry) => ({
                 params: { id: entry.id },
-                content:
-                    entry.type === 'docs'
-                        ? (markdown.get(normalizePath(resolve(options.root, entry.importPath.slice(1)))) ?? '')
-                        : storyPage(entry),
+                content: entry.type === 'docs' ? (site.get(entry.id) ?? '') : storyPage(entry),
             }));
         },
     };

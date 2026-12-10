@@ -1,0 +1,112 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderPageVariants } from '@chialab/vite-plugin-csf/markdown';
+import { normalizePath } from 'vite';
+import { indexOf, renderOptions } from './options.js';
+
+/**
+ * @import { ResolvedOptions } from './options.js'
+ */
+
+/**
+ * The markdown of the docs pages, by id: `site` with the blocks of the site (the content of the pages of the dynamic
+ * route), `plain` with the markdown blocks of `@chialab/vite-plugin-csf/markdown` alone (`docs/<id>.md`, for the "Copy
+ * as Markdown" button).
+ * @typedef {{ site: Map<string, string>; plain: Map<string, string> }} DocsMarkdown
+ */
+
+/** The markdown blocks of the pages of the site (`markdown.js`). */
+const BLOCKS = normalizePath(fileURLToPath(new URL('./markdown.js', import.meta.url)));
+
+const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
+
+/** The key of the renders of the docs on `globalThis`. */
+const CACHE = Symbol.for('@chialab/vitepress-plugin-csf/docs');
+
+/**
+ * The last render of the docs of every site, by its options: the dynamic route renders them while VitePress reads its
+ * config, the build of the site takes the plain markdown from there instead of rendering the pages again. On
+ * `globalThis`, for the module of the dynamic route and the one of the config may be loaded twice.
+ * @type {Map<string, Promise<DocsMarkdown>>}
+ */
+const rendered = Reflect.get(globalThis, CACHE) ?? new Map();
+Reflect.set(globalThis, CACHE, rendered);
+
+/**
+ * The key of the docs of a site.
+ * @param {ResolvedOptions} options
+ */
+const keyOf = (options) => JSON.stringify([options.root, options.docs, options.stories]);
+
+/**
+ * The markdown of the docs pages, with the blocks of the site and plain, from one build of the pages.
+ * @param {ResolvedOptions} options
+ * @param {string} [id] Only the page with this id.
+ * @param {boolean} [site] Render the pages with the blocks of the site too.
+ * @returns {Promise<DocsMarkdown>}
+ */
+async function render(options, id, site = true) {
+    const docs = indexOf(options).entries.filter((entry) => entry.type === 'docs' && (!id || entry.id === id));
+    /** @type {DocsMarkdown} */
+    const result = { site: new Map(), plain: new Map() };
+    if (!docs.length) {
+        return result;
+    }
+    const input = Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)]));
+    const pages = await renderPageVariants({
+        ...renderOptions(options, input),
+        ...(site ? { components: BLOCKS, variants: { plain: null } } : {}),
+    });
+    for (const entry of docs) {
+        const file = normalizePath(resolve(options.root, entry.importPath.slice(1)));
+        const page = pages.get('')?.get(file);
+        const plain = site ? pages.get('plain')?.get(file) : page;
+        if (site && page !== undefined) {
+            result.site.set(entry.id, page);
+        }
+        if (plain !== undefined) {
+            result.plain.set(entry.id, `${plain.replace(FRONTMATTER, '').trim()}\n`);
+        }
+    }
+    return result;
+}
+
+/**
+ * The markdown of every docs page of a site, with its blocks and plain, from one build: kept for `takeDocsMarkdown`.
+ * @param {ResolvedOptions} options
+ * @returns {Promise<DocsMarkdown>}
+ */
+export function renderDocs(options) {
+    const key = keyOf(options);
+    const docs = render(options);
+    rendered.set(key, docs);
+    docs.catch(() => {
+        if (rendered.get(key) === docs) {
+            rendered.delete(key);
+        }
+    });
+    return docs;
+}
+
+/**
+ * The plain markdown of the docs pages, by id: the one of the last `renderDocs` of the site, once (the build of a
+ * site), else a build of its own.
+ * @param {ResolvedOptions} options
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function takeDocsMarkdown(options) {
+    const key = keyOf(options);
+    const docs = rendered.get(key);
+    rendered.delete(key);
+    return (await (docs ?? render(options, undefined, false))).plain;
+}
+
+/**
+ * The plain markdown of a docs page (dev: a page, when asked).
+ * @param {ResolvedOptions} options
+ * @param {string} id
+ * @returns {Promise<string | undefined>}
+ */
+export async function docsMarkdown(options, id) {
+    return (await render(options, id, false)).plain.get(id);
+}

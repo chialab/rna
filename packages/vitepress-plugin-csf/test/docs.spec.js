@@ -1,0 +1,44 @@
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+
+const render = vi.hoisted(() => ({ calls: /** @type {any[]} */ ([]) }));
+
+vi.mock('@chialab/vite-plugin-csf/markdown', async (importOriginal) => {
+    const markdown = /** @type {typeof import('@chialab/vite-plugin-csf/markdown')} */ (await importOriginal());
+    return {
+        ...markdown,
+        /** @type {typeof markdown.renderPageVariants} */
+        renderPageVariants: (options) => {
+            render.calls.push(options);
+            return markdown.renderPageVariants(options);
+        },
+    };
+});
+
+const { renderDocs, takeDocsMarkdown } = await import('../lib/docs.js');
+const { resolveOptions } = await import('../lib/options.js');
+const { default: preview } = await import('./fixture/preview.js');
+
+describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
+    const options = resolveOptions({ ...preview, root: fileURLToPath(new URL('./fixture', import.meta.url)) });
+
+    it('renders the pages with the blocks of the site and plain, in one build', async () => {
+        render.calls.length = 0;
+        const { site, plain } = await renderDocs(options);
+        expect(render.calls).toHaveLength(1);
+        expect(site.get('fixture-button--docs')).toContain('<Story of="fixture-button--primary-action"');
+        expect(plain.get('fixture-button--docs')).toContain('# Button');
+        expect(plain.get('fixture-button--docs')).not.toContain('<Story');
+    });
+
+    it('writes the plain markdown of the build from the last render, once', async () => {
+        render.calls.length = 0;
+        const { plain } = await renderDocs(options);
+        expect(await takeDocsMarkdown(options)).toBe(plain);
+        expect(render.calls).toHaveLength(1);
+        const again = await takeDocsMarkdown(options);
+        expect(render.calls).toHaveLength(2);
+        expect(render.calls[1].variants).toBeUndefined();
+        expect(again).toEqual(plain);
+    });
+});

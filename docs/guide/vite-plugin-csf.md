@@ -251,6 +251,23 @@ export const Canvas = ({ of }) => {
 };
 ```
 
+#### `variants`
+
+Other sets of blocks, by name: every page is also rendered with each of them, from the same build. A variant is a module like [`components`](#components), or `null` for the blocks of the package alone. `api.render(files, variant)` gives the markdown of a variant, and `renderPageVariants` the pages of every variant (`''` is the one of `components`). For example the pages of a site, with its blocks, and a plain markdown copy of them, in one build:
+
+```js
+const pages = await renderPageVariants({
+    root,
+    input: { button: 'src/button.mdx' },
+    components: './docs/.vitepress/blocks.ts',
+    variants: { plain: null },
+});
+pages.get('').get(button); // with the blocks of the site
+pages.get('plain').get(button); // with the blocks of the package
+```
+
+The blocks of a variant are functions (React components that return markdown): the pages call them through the blocks of the build.
+
 #### `noExternal`
 
 The packages bundled with the pages, because they need the plugins of the environment (JSX, sub-imports, …). In a build, the other packages are external and imported by their absolute paths.

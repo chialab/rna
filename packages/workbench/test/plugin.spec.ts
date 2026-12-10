@@ -308,6 +308,28 @@ describe('dev', () => {
     });
 });
 
+describe('dependencies', () => {
+    it('scans the modules that the pages import through virtual modules, for the dependencies to optimize', async () => {
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+            plugins: plugins({ docsPage: './docs-page.js', mdx: { render: '@chialab/workbench/render' } }),
+        });
+        try {
+            const entries = [server.config.optimizeDeps.entries ?? []].flat();
+            expect(entries).toContain(normalizePath(join(root, 'project.js')));
+            expect(entries).toContain(normalizePath(join(root, 'docs-page.js')));
+            expect(entries).not.toContain(normalizePath(join(root, '@chialab/workbench/render')));
+            // The blocks are the modules of the pages, not an optimized copy of them.
+            expect(server.config.optimizeDeps.exclude).toContain('@chialab/workbench');
+        } finally {
+            await server.close();
+        }
+    });
+});
+
 describe('DNA', () => {
     it('uses the DNA of the project, when it has one', async () => {
         expect(hasProjectDna(root)).toBe(true);

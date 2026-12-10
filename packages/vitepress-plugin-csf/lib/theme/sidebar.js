@@ -131,10 +131,3 @@ export function buildInitialSidebar(entries) {
     sidebar['/'] = sections;
     return sidebar;
 }
-
-/**
- * The entries in the order of the sidebar, for the `[` and `]` shortcuts.
- * @param {IndexEntry[]} entries
- */
-export const sidebarEntries = (entries) =>
-    buildToc(entries).flatMap((section) => section.components.flatMap((component) => component.entries));

@@ -1,13 +1,12 @@
 import { entries } from 'virtual:vitepress-plugin-csf/index';
-import { useData, useRouter } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import { defineComponent, h, onBeforeUnmount, onMounted } from 'vue';
 import ArgTypes from './arg-types.js';
 import CopyMarkdown from './copy-markdown.js';
 import LinkTo from './link-to.js';
 import { loadClosedSections } from './section.js';
-import { buildInitialSidebar, buildSidebar, sidebarEntries } from './sidebar.js';
-import { loadGlobals, onStorage, usePageUrl } from './state.js';
+import { buildInitialSidebar, buildSidebar } from './sidebar.js';
+import { loadGlobals, onStorage } from './state.js';
 import Story from './story.js';
 import StoryPage from './story-page.js';
 import { connectTests } from './tests.js';
@@ -31,55 +30,10 @@ import './style.css';
  * @import { Theme } from 'vitepress'
  */
 
-/**
- * Whether a key event comes from a field, where the keys are text.
- * @param {KeyboardEvent} event
- */
-const inField = (event) => {
-    const target = /** @type {HTMLElement | null} */ (event.target);
-    return !!target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
-};
-
 /** The layout of the default theme, with the "Copy as Markdown" button. */
 const Layout = defineComponent({
     name: 'MdxLayout',
     setup() {
-        const router = useRouter();
-        const { params } = useData();
-        const pageUrl = usePageUrl();
-
-        /**
-         * The last navigation of the keys: the router changes the URL before it loads the page and its params, so a key
-         * pressed in the meantime waits for it, or it would move from the page before.
-         */
-        let navigation = Promise.resolve();
-
-        /** `[` and `]`: the previous and the next entry, in the order of the sidebar. */
-        const onKeyDown = (/** @type {KeyboardEvent} */ event) => {
-            if (
-                (event.key !== '[' && event.key !== ']') ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                inField(event)
-            ) {
-                return;
-            }
-            event.preventDefault();
-            const step = event.key === ']' ? 1 : -1;
-            navigation = navigation
-                .then(async () => {
-                    const list = sidebarEntries(entries);
-                    const index = list.findIndex((entry) => entry.id === params.value?.id);
-                    const next = index === -1 ? undefined : list[index + step];
-                    if (next) {
-                        await router.go(pageUrl(next.id));
-                    }
-                })
-                // A failed navigation does not stop the next ones.
-                .catch((error) => console.error(error));
-        };
-
         onMounted(() => {
             if (site && themeSidebar) {
                 site.value = {
@@ -91,11 +45,9 @@ const Layout = defineComponent({
             loadClosedSections();
             connectTests();
             addEventListener('storage', onStorage);
-            addEventListener('keydown', onKeyDown);
         });
         onBeforeUnmount(() => {
             removeEventListener('storage', onStorage);
-            removeEventListener('keydown', onKeyDown);
         });
 
         return () =>

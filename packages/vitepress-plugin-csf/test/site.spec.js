@@ -178,15 +178,5 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(await tab.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe('monospace');
             expect(errors).toEqual([]);
         });
-
-        it('moves to the next and to the previous entry with ] and [', async () => {
-            const { tab, errors } = await page('/components/fixture-button--docs.html');
-            await tab.locator('[data-story="fixture-button--primary-action"] button').waitFor({ timeout: 10_000 });
-            await tab.keyboard.press(']');
-            await tab.waitForURL('**/components/fixture-button--primary-action.html');
-            await tab.keyboard.press('[');
-            await tab.waitForURL('**/components/fixture-button--docs.html');
-            expect(errors).toEqual([]);
-        });
     });
 });

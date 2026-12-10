@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
-import { createBuilder, createServer } from 'vite';
+import { createBuilder, createServer, normalizePath } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import markdownPlugin, { MARKDOWN_ENVIRONMENT, renderPageVariants } from '../../lib/markdown/index.js';
 import csfPlugin from '../../lib/plugin.js';
@@ -98,7 +98,8 @@ describe('blocks of the project', async () => {
 });
 
 describe('variants of the blocks', () => {
-    const page = join(fixture, 'button.mdx');
+    // The pages are by their paths with `/`, on Windows too.
+    const page = normalizePath(join(fixture, 'button.mdx'));
 
     // The cache of the Vite of `renderPageVariants`, in the root.
     afterAll(() => rm(join(fixture, 'node_modules'), { recursive: true, force: true }));

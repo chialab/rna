@@ -1,11 +1,15 @@
+import { resolve } from 'node:path';
+import { normalizePath } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { absoluteGlob, renderOptions, resolveOptions } from '../lib/options.js';
 
 describe('the options of the site', () => {
     it('makes the globs absolute, the negations too', () => {
-        expect(absoluteGlob('/project', 'src/**/*.ts')).toBe('/project/src/**/*.ts');
-        expect(absoluteGlob('/project', '!**/*.stories.*')).toBe('!/project/**/*.stories.*');
-        expect(absoluteGlob('/project', '!src/**/*.test.ts')).toBe('!/project/src/**/*.test.ts');
+        // With the drive of the root on Windows, and `/`.
+        const root = normalizePath(resolve('/project'));
+        expect(absoluteGlob('/project', 'src/**/*.ts')).toBe(`${root}/src/**/*.ts`);
+        expect(absoluteGlob('/project', '!**/*.stories.*')).toBe(`!${root}/**/*.stories.*`);
+        expect(absoluteGlob('/project', '!src/**/*.test.ts')).toBe(`!${root}/src/**/*.test.ts`);
     });
 
     it('renders the pages with the plugins and the packages of the markdown option', () => {

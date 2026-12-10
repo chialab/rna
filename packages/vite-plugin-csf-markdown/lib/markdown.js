@@ -1,4 +1,3 @@
-import './custom-elements.js';
 import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
 import { defaultHandlers, toMarkdown } from 'mdast-util-to-markdown';
 import { isValidElement } from 'react';

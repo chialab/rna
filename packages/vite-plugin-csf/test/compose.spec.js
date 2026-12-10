@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
+import { combineTags, composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -287,6 +287,26 @@ describe('isExportStory', () => {
         expect(isExportStory('Story', { includeStories: ['Story'], excludeStories: ['Story'] })).toBe(false);
         expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
         expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
+    });
+});
+
+describe('combineTags', () => {
+    test('removes the tags negated after them, and the negations', () => {
+        expect(combineTags(['dev', 'test'], ['beta', '!test'], ['!beta', 'new', 'dev'])).toEqual(['dev', 'new']);
+        expect(combineTags(['!a'], undefined, ['a'])).toEqual(['a']);
+    });
+
+    test('are the tags of a composed story', () => {
+        const composed = composeStory(
+            'S',
+            { tags: ['!autodocs'] },
+            { title: 'T', tags: ['autodocs'] },
+            {
+                ...create(),
+                tags: ['dev'],
+            }
+        );
+        expect(composed.tags).toEqual(['dev']);
     });
 });
 

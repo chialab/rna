@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { globSync } from 'tinyglobby';
-import { normalizePath, type Plugin } from 'vite';
+import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import type { Reporter, TestCase, TestModule, Vitest } from 'vitest/node';
 import {
     emptySnapshot,
@@ -57,9 +57,18 @@ function packageOf(root: string, file: string, cache: Map<string, string>): stri
  * (and, in browser mode, its own browser).
  */
 export default function testsPlugin(options: TestsOptions): Plugin {
+    // The close of the Vitest of each server (a restart configures a new server before the old one closes).
+    const closers = new WeakMap<ResolvedConfig, () => Promise<void>>();
+
     return {
         name: 'workbench-tests',
         apply: 'serve',
+
+        // `server.close()` awaits this hook, in middleware mode too, and so does a restart: Vitest closes its server,
+        // its pool and its browser before the process exits.
+        async buildEnd() {
+            await closers.get(this.environment.getTopLevelConfig())?.();
+        },
 
         configureServer(server) {
             const root = server.config.root;
@@ -223,8 +232,10 @@ export default function testsPlugin(options: TestsOptions): Plugin {
             server.watcher.on('add', refresh);
             server.watcher.on('unlink', refresh);
 
-            server.httpServer?.once('close', () => {
-                void vitest?.then((instance) => instance.close());
+            closers.set(server.config, async () => {
+                const instance = vitest;
+                vitest = undefined;
+                await instance?.then((item) => item.close()).catch(() => undefined);
             });
         },
     };

@@ -9,7 +9,6 @@ export { defineConfig, ROUTE, resolveOptions } from './options.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
- * @import { UserConfig } from 'vitepress'
  */
 
 /**

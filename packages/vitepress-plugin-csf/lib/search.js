@@ -62,7 +62,9 @@ export function searchRender(input, render) {
             return '';
         }
         const markdown =
-            entry.type === 'story' ? storyMarkdown(entry) : ((await (docs ??= lastDocs(options))).site.get(entry.id) ?? '');
+            entry.type === 'story'
+                ? storyMarkdown(entry)
+                : ((await (docs ??= lastDocs(options))).site.get(entry.id) ?? '');
         const html = await md.renderAsync(markdown, env);
         return env.frontmatter?.search === false ? '' : html;
     };

@@ -22,7 +22,7 @@ import styles from './preview.css?inline';
 /**
  * The globals of the story on the document of the frame. The dark theme also gives it the `dark` class, as VitePress does
  * to the site, so the themes that follow the variables of VitePress (`.dark { --vp-c-bg: … }`) work in the frame too.
- * @param {Record<string, unknown>} globals
+ * @param {Parameters<typeof applyPreviewGlobals>[0]} globals
  */
 const applyGlobals = (globals) => {
     applyPreviewGlobals(globals);

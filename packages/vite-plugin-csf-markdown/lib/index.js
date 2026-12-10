@@ -9,6 +9,7 @@ import remarkDocs from './remark-docs.js';
 import { literal } from './utils.js';
 
 /**
+ * @import { ModuleRunner } from 'vite/module-runner'
  * @import { Plugin, RunnableDevEnvironment } from 'vite'
  */
 
@@ -252,6 +253,9 @@ export default function markdownPlugin(options) {
     let outDir;
     /** @type {RunnableDevEnvironment | undefined} */
     let environment;
+    /** The module runner of the pages, once a page was asked. */
+    /** @type {ModuleRunner | undefined} */
+    let runner;
     let built = pagesOfBuild();
     let settled = false;
 
@@ -265,11 +269,12 @@ export default function markdownPlugin(options) {
             if (!environment) {
                 throw new Error('The markdown environment is not running.');
             }
-            const runner = environment.runner;
+            runner ??= environment.runner;
+            const pageRunner = runner;
             return Promise.all(
                 files.map(async (file) => {
                     try {
-                        return String((await runner.import(file)).default);
+                        return String((await pageRunner.import(file)).default);
                     } catch (error) {
                         console.warn(`[csf-markdown] Unable to render ${file} to markdown:`, error);
                     }
@@ -296,16 +301,19 @@ export default function markdownPlugin(options) {
                         resolve: command === 'serve' ? { noExternal, external: REACT } : { noExternal: true },
                         optimizeDeps: { noDiscovery: true, include: [] },
                         dev: {
+                            // Without HMR: a full reload would import again, at once, every page the runner ever
+                            // rendered. A change invalidates the modules instead (`configureServer`), evaluated again
+                            // when a page is asked.
                             createEnvironment: (name, environmentConfig) =>
                                 createRunnableDevEnvironment(name, environmentConfig, {
-                                    // The pages are evaluated with their globals: when the api asks for them, and when the
-                                    // runner imports them again (a full reload).
+                                    // The pages are evaluated with their globals, when the api asks for them.
                                     runner(runnableEnvironment, runnerOptions) {
                                         const runner = createServerModuleRunner(runnableEnvironment, runnerOptions);
                                         const load = runner.import.bind(runner);
                                         runner.import = (url) => withPageGlobals(() => load(url));
                                         return runner;
                                     },
+                                    runnerOptions: { hmr: false },
                                 }),
                         },
                         build: {
@@ -350,6 +358,33 @@ export default function markdownPlugin(options) {
 
         configureServer(server) {
             environment = /** @type {RunnableDevEnvironment} */ (server.environments[MARKDOWN_ENVIRONMENT]);
+            /**
+             * The modules of a changed file and their importers, up to the pages, are evaluated again when asked.
+             * @param {string} file
+             */
+            const invalidate = (file) => {
+                const modules = runner?.evaluatedModules;
+                if (!modules) {
+                    return;
+                }
+                const stack = [...(modules.getModulesByFile(normalizePath(file)) ?? [])];
+                const seen = new Set();
+                for (let node = stack.pop(); node; node = stack.pop()) {
+                    if (seen.has(node)) {
+                        continue;
+                    }
+                    seen.add(node);
+                    modules.invalidateModule(node);
+                    for (const id of node.importers) {
+                        const importer = modules.getModuleById(id);
+                        if (importer) {
+                            stack.push(importer);
+                        }
+                    }
+                }
+            };
+            server.watcher.on('change', invalidate);
+            server.watcher.on('unlink', invalidate);
         },
 
         buildStart() {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pageTitle } from '../src/core/title.ts';
+import { shellPage } from '../src/pages.ts';
 
 describe('pageTitle', () => {
     it('names a story, its category and the project', () => {
@@ -27,6 +28,14 @@ describe('pageTitle', () => {
     it('lists nested categories from the innermost', () => {
         expect(pageTitle({ type: 'story', title: 'Forms/Inputs/Text', name: 'Empty' }, 'Catalog')).toBe(
             'Empty | Inputs | Forms | Catalog'
+        );
+    });
+});
+
+describe('shellPage', () => {
+    it('sets the title as it is, `$` included', () => {
+        expect(shellPage('<head><title>Workbench</title></head>', 'Costs $& $$ | Catalog')).toBe(
+            '<head><title>Costs $&#38; $$ | Catalog</title></head>'
         );
     });
 });

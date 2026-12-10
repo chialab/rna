@@ -121,13 +121,21 @@ export function fuzzyMatch(query: string, text: string): FuzzyMatch | null {
     return { score, indices: [...indices].sort((a, b) => a - b) };
 }
 
-/** Split a text into `{ text, match }` runs, to highlight the matched characters of a query. */
+/**
+ * Split a text into `{ text, match }` runs, to highlight the matched characters of a query. Every token is highlighted
+ * on its own: an entry matches a query with its title and its name together (`button primary`), so a label can match
+ * only some of the tokens.
+ */
 export function highlightParts(query: string, text: string): { text: string; match: boolean }[] {
-    const match = query.trim() ? fuzzyMatch(query, text) : null;
-    if (!match?.indices.length) {
+    const marked = new Set(
+        query
+            .split(/\s+/)
+            .filter(Boolean)
+            .flatMap((token) => matchToken(token, text)?.indices ?? [])
+    );
+    if (!marked.size) {
         return [{ text, match: false }];
     }
-    const marked = new Set(match.indices);
     const parts: { text: string; match: boolean }[] = [];
     for (let i = 0; i < text.length; i++) {
         const isMatch = marked.has(i);

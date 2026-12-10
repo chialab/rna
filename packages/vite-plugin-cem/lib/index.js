@@ -112,7 +112,7 @@ async function createSourceFile(id, code) {
 /**
  * The modules of the sources, read without analyzing them, in the order of the sources.
  * @typedef {Object} Scan
- * @property {Map<string, { files: { fileName: string; code: string }[]; dependencies: Set<string> }>} modules - Their files (the entrypoint first) and the modules they import, directly or not.
+ * @property {Map<string, { files: { fileName: string; code: string }[]; dependencies: Set<string>; entrypoint: boolean }>} modules - Their files (the entrypoint first, if one of them matches it) and the modules they import, directly or not.
  * @property {Map<string, string>} tags - The module that defines a tag.
  */
 
@@ -241,7 +241,8 @@ export default function cemPlugin({
     let root = process.cwd();
     let command = 'build';
 
-    const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }) : []);
+    // The order of the crawl of the globs depends on the file system: the sources are sorted by path.
+    const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }).sort() : []);
 
     /**
      * @returns {Scan}
@@ -259,11 +260,17 @@ export default function cemPlugin({
             const path = modulePathOf(modulePath, fileName);
             let module = result.modules.get(path);
             if (!module) {
-                module = { files: [], dependencies: new Set() };
+                module = { files: [], dependencies: new Set(), entrypoint: false };
                 result.modules.set(path, module);
                 specifiers.set(path, []);
             }
-            module.files[entrypoint.test(fileName) ? 'unshift' : 'push']({ fileName, code });
+            // The first file of the module that matches the entrypoint is its entrypoint.
+            if (!module.entrypoint && entrypoint.test(fileName)) {
+                module.entrypoint = true;
+                module.files.unshift({ fileName, code });
+            } else {
+                module.files.push({ fileName, code });
+            }
             specifiers.get(path)?.push(...[...code.matchAll(IMPORTS)].map((match) => /** @type {string} */ (match[1])));
             for (const tag of tagNames(code)) {
                 if (!result.tags.has(tag)) {

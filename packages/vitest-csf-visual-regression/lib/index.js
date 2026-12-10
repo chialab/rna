@@ -196,6 +196,7 @@ function renderCode({ project, framework, previewFile }) {
         ...preview,
         decorators: [...(projectAnnotations.decorators ?? []), ...(preview.decorators ?? [])],
     };
+    const projectTags = [...(projectAnnotations.tags ?? []), ...(preview.tags ?? [])];
     const isStory = (exportName, story) => exportName !== 'default' && !exportName.startsWith('__') && !!story && typeof story === 'object';
     const renderStory = (exportName, story, canvasElement) =>
         composeStory(exportName, story, stories.default ?? {}, annotations).run({ canvasElement });
@@ -210,6 +211,7 @@ function renderCode({ project, framework, previewFile }) {
         value: expect,
     });
 
+    const projectTags = ${previewFile ? '(previewAnnotations.default ?? previewAnnotations).tags ?? []' : '[]'};
     const isStory = (exportName, story) => exportName !== 'default' && !!story && typeof story === 'object' && typeof story.render === 'function';
     const renderStory = (exportName, story, canvasElement) => framework.renderStory(story, canvasElement);
     const setup = () => framework.setProjectAnnotations(${previewFile ? '[previewAnnotations]' : '[]'}).beforeAll();`;
@@ -252,43 +254,67 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
             vi.useRealGeolocation();
         });
 
+        const meta = stories.default ?? {};
+        // The exports that are stories for Storybook: \`includeStories\` and \`excludeStories\` of the meta.
+        const matches = (exportName, pattern) => Array.isArray(pattern) ? pattern.includes(exportName) : !!exportName.match(pattern);
+        // The tags of a story, combined as Storybook does: its default tags, then the ones of the project, of the meta
+        // and of the story, where \`!tag\` removes a tag.
+        const tagsOf = (story) =>
+            ['dev', 'test', ...projectTags, ...(meta.tags ?? []), ...(story.tags ?? [])].reduce((tags, tag) => {
+                if (tag.startsWith('!')) {
+                    tags.delete(tag.slice(1));
+                } else {
+                    tags.add(tag);
+                }
+                return tags;
+            }, new Set());
+        const isTested = (exportName, story) =>
+            (!meta.includeStories || matches(exportName, meta.includeStories)) &&
+            (!meta.excludeStories || !matches(exportName, meta.excludeStories)) &&
+            tagsOf(story).has('test');
+
         for (const storyName in stories) {
             const story = stories[storyName];
-            if (!isStory(storyName, story)) {
+            if (!isStory(storyName, story) || !isTested(storyName, story)) {
                 continue;
+            }
+            // The options of the meta are the defaults of the ones of its stories.
+            const options = { ...meta.visualRegression, ...story.visualRegression };
+            if (meta.visualRegression?.mock && story.visualRegression?.mock) {
+                options.mock = { ...meta.visualRegression.mock, ...story.visualRegression.mock };
             }
 
             test(story.name ?? storyName, async () => {
-                if (story.visualRegression?.mock) {
-                    if (story.visualRegression.mock?.date) {
+                if (options.mock) {
+                    if (options.mock.date) {
                         vi.useFakeTimers({
                             toFake: ['Date'],
                         });
-                        vi.setSystemTime(story.visualRegression.mock.date);
+                        vi.setSystemTime(options.mock.date);
                     }
-                    if (story.visualRegression.mock.random) {
-                        vi.useFakeRandom(story.visualRegression.mock.random === true ? undefined : story.visualRegression.mock.random);
+                    if (options.mock.random) {
+                        vi.useFakeRandom(options.mock.random === true ? undefined : options.mock.random);
                     }
-                    if ('geolocation' in story.visualRegression.mock) {
-                        vi.useFakeGeolocation(story.visualRegression.mock.geolocation);
+                    if ('geolocation' in options.mock) {
+                        vi.useFakeGeolocation(options.mock.geolocation);
                     }
                 }
-                if (story.visualRegression?.width) {
-                    canvasElement.style.width = typeof story.visualRegression.width === 'number' ? story.visualRegression.width + 'px' : story.visualRegression.width;
+                if (options.width) {
+                    canvasElement.style.width = typeof options.width === 'number' ? options.width + 'px' : options.width;
                 }
-                if (story.visualRegression?.height) {
-                    canvasElement.style.height = typeof story.visualRegression.height === 'number' ? story.visualRegression.height + 'px' : story.visualRegression.height;
+                if (options.height) {
+                    canvasElement.style.height = typeof options.height === 'number' ? options.height + 'px' : options.height;
                 }
-                if (story.visualRegression?.padding) {
-                    canvasElement.style.padding = typeof story.visualRegression.padding === 'number' ? story.visualRegression.padding + 'px' : story.visualRegression.padding;
+                if (options.padding) {
+                    canvasElement.style.padding = typeof options.padding === 'number' ? options.padding + 'px' : options.padding;
                 }
 
-                await story.visualRegression?.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
+                await options.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
                 await renderStory(storyName, story, canvasElement);
                 await commands._csfVisualRegressionWaitLoad({ timeout: ${networkIdleTimeout} });
-                await story.visualRegression?.afterRender?.({ canvasElement, page, commands, userEvent, vi });
+                await options.afterRender?.({ canvasElement, page, commands, userEvent, vi });
                 await commands._csfVisualRegressionSetSize();
-                await expect(page.elementLocator(canvasElement)).toMatchScreenshot(story.visualRegression);
+                await expect(page.elementLocator(canvasElement)).toMatchScreenshot(options);
             });
         }
     });

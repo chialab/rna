@@ -61,10 +61,10 @@ export function searchRender(input, render) {
         if (entry.tags.some((tag) => tags[tag]?.hidden)) {
             return '';
         }
-        const markdown =
-            entry.type === 'story'
-                ? storyMarkdown(entry)
-                : ((await (docs ??= lastDocs(options))).site.get(entry.id) ?? '');
+        if (entry.type === 'docs') {
+            docs ??= lastDocs(options);
+        }
+        const markdown = entry.type === 'story' ? storyMarkdown(entry) : ((await docs)?.site.get(entry.id) ?? '');
         const html = await md.renderAsync(markdown, env);
         return env.frontmatter?.search === false ? '' : html;
     };

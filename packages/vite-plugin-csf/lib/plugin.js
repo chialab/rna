@@ -15,7 +15,7 @@ export { buildStoriesIndex, extractSources, parseCsf, toImportPath } from './ind
  * @typedef {Object} CsfOptions
  * @property {string[]} stories Globs of the stories modules, relative to the Vite root.
  * @property {string} [project] Module whose default export are the project annotations (adapter, decorators, …) of the
- * stories.
+ * stories. Without it, `virtual:csf/project` has empty annotations: the stories have no adapter to render them.
  */
 
 /**
@@ -93,7 +93,12 @@ export default function csfPlugin(options) {
                     return `export default ${literal(extractSources(file, readFileSync(file, 'utf8')))};`;
                 }
                 if (id === `\0${PROJECT_ID}`) {
-                    const resolved = options.project ? await this.resolve(options.project) : null;
+                    if (!options.project) {
+                        // No project annotations: the pages that only read them (the markdown of the docs) still work;
+                        // a story cannot be rendered without the adapter.
+                        return 'export const project = {};\n';
+                    }
+                    const resolved = await this.resolve(options.project);
                     if (!resolved) {
                         throw new Error(`Cannot resolve the project annotations: ${options.project}`);
                     }

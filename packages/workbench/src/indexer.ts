@@ -22,14 +22,16 @@ export interface ParsedMdx {
  * `<Meta title="Home" />`, on one or more lines.
  */
 export function parseMdx(code: string): ParsedMdx {
-    // Code fences can contain JSX or imports: they are not part of the page.
-    const source = code.replace(/^(```|~~~)[\s\S]*?^\1/gm, '');
+    // Code fences can contain JSX or imports: they are not part of the page. A fence ends at a fence of the same
+    // character, at least as long (a fence of four backticks can show one of three), or at the end of the page.
+    const source = code.replace(/^ {0,3}(([`~])\2{2,})[\s\S]*?(?:^ {0,3}\1\2*[ \t]*$|(?![\s\S]))/gm, '');
     const namespaces: Record<string, string> = {};
     for (const match of source.matchAll(/^import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/gm)) {
         namespaces[match[1] as string] = match[2] as string;
     }
 
-    const attributes = source.match(/<Meta\b([^>]*)\/?>/)?.[1] ?? '';
+    // A `>` in the value of an attribute (`title="A > B"`) does not end the tag.
+    const attributes = source.match(/<Meta\b((?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*)>/)?.[1] ?? '';
     const of = attributes.match(/\bof=\{\s*(\w+)\s*\}/)?.[1];
     const title = attributes.match(/\btitle=(?:"([^"]*)"|'([^']*)')/);
     const tags = attributes.match(/\btags=\{\s*\[([^\]]*)\]\s*\}/)?.[1];
@@ -56,8 +58,9 @@ function resolveModule(from: string, specifier: string): string | undefined {
 
 /**
  * The entries of the MDX pages found by the globs, in the order of their paths. The title of a page is the one of its
- * `<Meta>`, or the one of the stories module of `<Meta of={...} />`; the modules it imports as namespaces are its
- * `related` stories (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning.
+ * `<Meta>`, or the one of the stories module of `<Meta of={...} />`; its tags are the ones of the meta of that module and
+ * the ones of its `<Meta>`; the modules it imports as namespaces are its `related` stories
+ * (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning.
  */
 export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
     const entries: IndexEntry[] = [];
@@ -69,9 +72,20 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
             .filter((resolved): resolved is string => !!resolved)
             .map((resolved) => toImportPath(root, resolved));
         let title = parsed.title;
-        if (!title && parsed.of) {
+        let tags = parsed.tags;
+        if (parsed.of) {
             const target = resolveModule(file, parsed.of);
-            title = target ? parseCsf(target, readFileSync(target, 'utf8'))?.title : undefined;
+            let meta: ReturnType<typeof parseCsf>;
+            try {
+                meta = target ? parseCsf(target, readFileSync(target, 'utf8')) : undefined;
+            } catch (error) {
+                // A stories module with a syntax error (while it is edited): the page comes back once it is fixed.
+                console.warn(`[workbench] ${importPath}: ${(error as Error).message}, skipped.`);
+                continue;
+            }
+            title ||= meta?.title;
+            // As in Storybook, the page of the stories has the tags of their meta too (`deprecated`, `stable`…).
+            tags = [...new Set([...(meta?.tags ?? []), ...parsed.tags])];
         }
         if (!title) {
             console.warn(`[workbench] ${importPath}: the page has no title (\`<Meta title="…" />\`), skipped.`);
@@ -83,7 +97,7 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
             title,
             name: 'Docs',
             importPath,
-            tags: parsed.tags,
+            tags,
             related,
         });
     }

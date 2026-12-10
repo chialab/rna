@@ -40,7 +40,15 @@ export const Primary: StoryObj = {
 };
 ```
 
-`composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, loaders, `play`) and return a story ready to run in a canvas element. The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`defaultGlobals`, `normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
+The stories are the named exports of the module, but the ones that start with `__`. As in Storybook, the `includeStories` and `excludeStories` of the meta (names, or a regular expression) leave out the other exports (helpers, data), and `__namedExportsOrder` sorts the stories. The index reads them from the source, so they must be static there.
+
+```ts
+export default { title: 'Forms/Button', excludeStories: /.*Data$/ } satisfies Meta;
+
+export const itemsData = ['a', 'b'];
+```
+
+`composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, loaders, `play`) and return a story ready to run in a canvas element (`run`), or to render without mounting it (`render`: the decorated result and its source, also in Node). `composeStories` returns the stories in the order of `__namedExportsOrder` when the module has it, in the order of the keys of the module otherwise: alphabetical for a module namespace (the index has the order of the source). The tags of a story are the ones of the project, of the meta and of the story (`combineTags`): as in Storybook, a `!tag` removes a `tag` that comes before it. The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`defaultGlobals`, `normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
 
 A project adds its own fields to the stories with a declaration of `StoryExtensions`:
 
@@ -96,7 +104,7 @@ export default defineConfig({
 
 The plugin gives the pages two modules (add `@chialab/vite-plugin-csf/client` to the `types` of the `tsconfig.json` for their types):
 
-- `virtual:csf/index`: the static index of the stories, read from their sources without running them (`entries`), a lazy `import()` of each stories module (`importers`) and of the source code of its stories (`sources`). A change of the stories updates it in dev.
+- `virtual:csf/index`: the static index of the stories, read from their sources without running them (`entries`), a lazy `import()` of each stories module (`importers`) and of the source code of its stories (`sources`). A change of the stories updates it in dev. The `title`, `id`, `name` and `tags` must be static: literals, or constants of the module. The stories are the named exports of the module, but the meta: the exports of other modules (`export { Story } from './other.stories'`) are not read.
 - `virtual:csf/project`: the project annotations (`project`).
 
 Other plugins get the index from the `api` of the plugin (`CSF_PLUGIN` is its name).
@@ -113,7 +121,7 @@ Globs of the stories modules, relative to the Vite root.
 
 Type: `string`
 
-The module whose default export are the project annotations.
+The module whose default export are the project annotations. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story cannot be rendered without an adapter.
 
 ## A story in any page
 
@@ -127,7 +135,9 @@ const { source, unmount } = await mountStory('forms-button--primary', document.g
 
 ## Decorators
 
-`@chialab/vite-plugin-csf/decorators` has ready-made decorators. `withFetchMock` answers the `fetch` calls of a story with the routes of its `fetchMock` parameter: the first route whose `matcher` accepts the request answers, after `delay` milliseconds, and the other requests go to the network.
+`@chialab/vite-plugin-csf/decorators` has ready-made decorators. `withFetchMock` answers the `fetch` calls of a story with the routes of its `fetchMock` parameter: the first route whose `matcher(url, init)` accepts the request answers, after `delay` milliseconds, with a new copy of its `response`, and the other requests go to the network. The routes of all the stories mounted in a page are active, the ones of the last mounted story first, until the stories are unmounted.
+
+A decorator that changes something global puts it back with `context.onUnmount(fn)`: the functions run when the story is unmounted.
 
 ```ts
 import { withFetchMock } from '@chialab/vite-plugin-csf/decorators';

@@ -70,6 +70,10 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
     });
 
+    it('composes the story: its render reads the parameters, its decorators apply', () => {
+        expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
+    });
+
     it('writes a source with a code fence in a longer fence', () => {
         expect(markdown).toContain('````tsx [Markdown]\n```js\nconsole.log(1);\n```\n````');
     });
@@ -96,6 +100,12 @@ describe('blocks of the project', async () => {
 describe('without the project annotations', () => {
     it('writes the stories without their source', async () => {
         const markdown = await build({}, []);
+        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).not.toContain('<button>Save</button>');
+    });
+
+    it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
+        const markdown = await build({}, [csfPlugin({ stories: ['*.stories.js'] })]);
         expect(markdown).toContain('```tsx [Primary Action]\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });

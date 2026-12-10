@@ -12,3 +12,10 @@ export const Secondary = { name: 'Second button', render: () => '<button>Cancel<
 
 /** No render: the one of the meta, with the args of the meta. */
 export const Danger = {};
+
+/** A render that reads the parameters, and a decorator: composed like in the workbench. */
+export const WithParameters = {
+    parameters: { label: 'Parameter' },
+    decorators: [(storyFn) => `<div>${storyFn()}</div>`],
+    render: (_args, { parameters }) => `<button>${parameters.label}</button>`,
+};

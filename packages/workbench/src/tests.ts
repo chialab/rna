@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { globSync } from 'tinyglobby';
-import type { Plugin } from 'vite';
+import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import type { Reporter, TestCase, TestModule, Vitest } from 'vitest/node';
 import {
     emptySnapshot,
@@ -57,9 +57,18 @@ function packageOf(root: string, file: string, cache: Map<string, string>): stri
  * (and, in browser mode, its own browser).
  */
 export default function testsPlugin(options: TestsOptions): Plugin {
+    // The close of the Vitest of each server (a restart configures a new server before the old one closes).
+    const closers = new WeakMap<ResolvedConfig, () => Promise<void>>();
+
     return {
         name: 'workbench-tests',
         apply: 'serve',
+
+        // `server.close()` awaits this hook, in middleware mode too, and so does a restart: Vitest closes its server,
+        // its pool and its browser before the process exits.
+        async buildEnd() {
+            await closers.get(this.environment.getTopLevelConfig())?.();
+        },
 
         configureServer(server) {
             const root = server.config.root;
@@ -196,12 +205,38 @@ export default function testsPlugin(options: TestsOptions): Plugin {
                     list();
                     void run(request.files);
                 } else if (request.type === 'cancel') {
-                    void vitest?.then((instance) => instance.cancelCurrentRun('keyboard-input'));
+                    // A Vitest that failed to start has nothing to cancel: the run reports its error.
+                    void vitest?.then((instance) => instance.cancelCurrentRun('keyboard-input')).catch(() => undefined);
                 }
             });
 
-            server.httpServer?.once('close', () => {
-                void vitest?.then((instance) => instance.close());
+            // Vitest runs without its own watcher (`watch: false`): the changes reach it from the watcher of this server,
+            // or a new run would get the modules and the list of test files of the first one.
+            const invalidate = (file: string) => {
+                void vitest?.then((instance) => instance.invalidateFile(normalizePath(file))).catch(() => undefined);
+            };
+            // A test file that is added or removed changes the files that Vitest globs, and the ones of the panel.
+            const refresh = (file: string) => {
+                invalidate(file);
+                void vitest?.then((instance) => instance.clearSpecificationsCache()).catch(() => undefined);
+                const before = Object.keys(snapshot.files).length;
+                if (existsSync(file)) {
+                    list();
+                } else {
+                    delete snapshot.files[relative(root, file).replaceAll('\\', '/')];
+                }
+                if (Object.keys(snapshot.files).length !== before) {
+                    sendSoon();
+                }
+            };
+            server.watcher.on('change', invalidate);
+            server.watcher.on('add', refresh);
+            server.watcher.on('unlink', refresh);
+
+            closers.set(server.config, async () => {
+                const instance = vitest;
+                vitest = undefined;
+                await instance?.then((item) => item.close()).catch(() => undefined);
             });
         },
     };

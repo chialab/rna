@@ -1,3 +1,5 @@
+import { rm, writeFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,5 +150,137 @@ describe('testsPlugin', () => {
         expect(math?.tests[1]?.error).toContain('expected 2 to be 3');
         // Only the asked files run.
         expect(snapshot.files['tests/root.check.js']?.state).toBe('idle');
+    }, 60000);
+
+    test('follows the files that are added, changed and removed', async () => {
+        const testFile = join(root, 'tests/live.check.js');
+        const valueFile = join(root, 'tests/live-value.js');
+        const runLive = async () => {
+            const done = next((snapshot) => snapshot.status === 'idle');
+            send({ type: 'run', files: ['tests/live.check.js'] });
+            return (await done).files['tests/live.check.js'];
+        };
+        try {
+            await writeFile(valueFile, 'export default 1;\n');
+            const listed = next((snapshot) => 'tests/live.check.js' in snapshot.files);
+            await writeFile(
+                testFile,
+                "import { expect, test } from 'vitest';\nimport value from './live-value.js';\n\ntest('value', () => {\n    expect(value).toBe(1);\n});\n"
+            );
+            await listed;
+            expect((await runLive())?.state).toBe('passed');
+
+            // A change of a module of the test.
+            await writeFile(valueFile, 'export default 2;\n');
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            expect((await runLive())?.state).toBe('failed');
+
+            // A change of the test.
+            await writeFile(
+                testFile,
+                "import { expect, test } from 'vitest';\nimport value from './live-value.js';\n\ntest('value', () => {\n    expect(value).toBe(2);\n});\n"
+            );
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            expect((await runLive())?.state).toBe('passed');
+
+            const removed = next((snapshot) => !('tests/live.check.js' in snapshot.files));
+            await rm(testFile);
+            await removed;
+        } finally {
+            await rm(testFile, { force: true });
+            await rm(valueFile, { force: true });
+        }
+    }, 60000);
+});
+
+describe('testsPlugin, in middleware mode', () => {
+    test('closes Vitest with the server', async () => {
+        const root = fileURLToPath(new URL('./fixture', import.meta.url));
+        const httpServer = createHttpServer();
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            cacheDir: join(tmpdir(), 'workbench-tests-spec-middleware'),
+            server: { middlewareMode: true, hmr: { server: httpServer } },
+            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/vitest.close.config.js' })],
+        });
+        httpServer.on('request', server.middlewares);
+        await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+        const address = httpServer.address();
+        const port = typeof address === 'object' ? address?.port : undefined;
+        const socket = new WebSocket(`ws://localhost:${port}/?token=${server.config.webSocketToken}`, 'vite-hmr');
+        await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+        try {
+            const done = new Promise<void>((resolve) => {
+                socket.addEventListener('message', (event) => {
+                    const message = JSON.parse(String(event.data));
+                    if (
+                        message.event === SNAPSHOT_EVENT &&
+                        message.data.files['tests/root.check.js']?.state === 'passed'
+                    ) {
+                        resolve();
+                    }
+                });
+            });
+            socket.send(
+                JSON.stringify({
+                    type: 'custom',
+                    event: REQUEST_EVENT,
+                    data: { type: 'run', files: ['tests/root.check.js'] },
+                })
+            );
+            await done;
+        } finally {
+            socket.close();
+            await server.close();
+            httpServer.close();
+        }
+        expect((globalThis as { __workbenchTestsClosed?: boolean }).__workbenchTestsClosed).toBe(true);
+    }, 60000);
+});
+
+describe('testsPlugin, when Vitest fails to start', () => {
+    const root = fileURLToPath(new URL('./fixture', import.meta.url));
+    let server: ViteDevServer;
+    let socket: WebSocket;
+
+    beforeAll(async () => {
+        server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            cacheDir: join(tmpdir(), 'workbench-tests-spec-missing'),
+            server: { port: 0 },
+            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/missing.config.js' })],
+        });
+        await server.listen();
+        const address = server.httpServer?.address();
+        const port = typeof address === 'object' ? address?.port : undefined;
+        socket = new WebSocket(`ws://localhost:${port}/?token=${server.config.webSocketToken}`, 'vite-hmr');
+        await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+    });
+
+    afterAll(async () => {
+        socket.close();
+        await server.close();
+    });
+
+    test('reports the error of a run cancelled while starting', async () => {
+        const done = new Promise<TestsSnapshot>((resolve) => {
+            socket.addEventListener('message', (event) => {
+                const message = JSON.parse(String(event.data));
+                if (message.event === SNAPSHOT_EVENT && message.data.status === 'idle' && message.data.error) {
+                    resolve(message.data);
+                }
+            });
+        });
+        const send = (data: unknown) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
+        send({ type: 'run' });
+        send({ type: 'cancel' });
+        expect((await done).error).toBeTruthy();
+        // The cancel of the failed start must not leave an unhandled rejection, which fails this run of the tests.
+        send({ type: 'cancel' });
+        await new Promise((resolve) => setTimeout(resolve, 100));
     }, 60000);
 });

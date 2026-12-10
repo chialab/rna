@@ -26,6 +26,7 @@ export interface StoryContext<TRendered = unknown> {
     globals: Globals;
     canvasElement?: HTMLElement;
     viewMode: 'story' | 'docs';
+    onUnmount?: (callback: () => void | Promise<void>) => void;
     /** Brand to keep `TRendered` in the type. */
     readonly __rendered?: TRendered;
 }
@@ -50,6 +51,10 @@ export interface ComponentAnnotations<TRendered = unknown> extends Annotations<T
     title?: string;
     id?: string;
     component?: string;
+    /** The named exports that are stories: their names, or a pattern of them. */
+    includeStories?: string[] | RegExp;
+    /** The named exports that are not stories (helpers, data): their names, or a pattern of them. */
+    excludeStories?: string[] | RegExp;
 }
 
 export interface StoryAnnotations<TRendered = unknown> extends Annotations<TRendered> {
@@ -64,6 +69,11 @@ export interface Adapter<TRendered = unknown> {
     /** Mount the result of the story function in the canvas. Return a cleanup function. */
     // biome-ignore lint/suspicious/noConfusingVoidType: an adapter that needs no cleanup returns nothing.
     mount(result: TRendered, canvasElement: HTMLElement, context: StoryContext<TRendered>): void | (() => void);
+    /**
+     * Render the result of the story function with other args in the canvas where it is mounted, in place (the elements
+     * of the story are kept). Without it, the story is unmounted and mounted again.
+     */
+    update?(result: TRendered, canvasElement: HTMLElement, context: StoryContext<TRendered>): void;
     /** Markup that documents what the story rendered, with the args it rendered with. */
     toSource?(result: TRendered, context: StoryContext<TRendered>): string;
 }

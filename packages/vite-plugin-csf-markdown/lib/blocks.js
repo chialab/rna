@@ -1,11 +1,11 @@
 import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
-import { storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
+import { composeStory, storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
 import { createElement, renderToString } from './render.js';
 
 /**
- * @import { StoryContext } from '@chialab/vite-plugin-csf'
+ * @import { ComponentAnnotations, StoryAnnotations, StoryContext } from '@chialab/vite-plugin-csf'
  * @import { ElementReference, ReferenceItem, ReferenceSection } from '@chialab/vite-plugin-csf/reference'
  * @import { FC, ReactNode } from 'react'
  */
@@ -15,18 +15,29 @@ import { createElement, renderToString } from './render.js';
  */
 
 /**
- * The API of every element, from the elements of `@chialab/vite-plugin-cem` (none without it): the markdown is
- * rendered synchronously, in Node, where their size is no concern.
- * @type {Record<string, ElementReference | undefined>}
+ * The API of the elements loaded for the pages (`loadArgTypes`), from the elements of `@chialab/vite-plugin-cem` (none
+ * without it).
+ * @type {Map<string, ElementReference | undefined>}
  */
-const reference = Object.fromEntries(
+const reference = new Map();
+
+/**
+ * Load the API of the given elements, before a page that shows it renders: the markdown is rendered synchronously, and
+ * the elements are analyzed only when they are loaded. The pages load the elements of their `<ArgTypes of>`; a block of
+ * a project that writes the API of other elements loads them too.
+ * @param {string[]} [tags] The tags of the elements; all of them when not given.
+ * @returns {Promise<void>}
+ */
+export async function loadArgTypes(tags = keys) {
     await Promise.all(
-        keys.map(async (tag) => {
-            const manifest = await load(tag);
-            return [tag, manifest ? buildReferenceIndex(manifest)[tag] : undefined];
-        })
-    )
-);
+        tags
+            .filter((tag) => !reference.has(tag) && keys.includes(tag))
+            .map(async (tag) => {
+                const manifest = await load(tag);
+                reference.set(tag, manifest ? buildReferenceIndex(manifest)[tag] : undefined);
+            })
+    );
+}
 
 /**
  * @typedef {Object} MetaProps
@@ -71,6 +82,21 @@ const reference = Object.fromEntries(
 const storyExports = new WeakMap();
 
 /**
+ * A string as a YAML value: as it is when YAML reads it as the same string, quoted otherwise (a `: ` or a ` #` in it,
+ * an indicator at the start, a value that YAML reads as a number, a boolean or null). A JSON string is a valid YAML
+ * string.
+ * @param {string} value
+ * @returns {string}
+ */
+function yamlString(value) {
+    const plain =
+        /^[^\s\-?:,[\]{}#&*!|>'"%@`][^\n]*$/.test(value) &&
+        !/:(\s|$)|\s#|\s$/.test(value) &&
+        !/^(?:[-+.]?\d|(?:true|false|yes|no|on|off|y|n|null|~)$|\.(?:inf|nan)$)/i.test(value);
+    return plain ? value : JSON.stringify(value);
+}
+
+/**
  * The front matter of the page, from the meta of its stories (`<Meta of>`) or from its props.
  * @type {FC<MetaProps>}
  */
@@ -84,25 +110,27 @@ export const Meta = (props = {}) => {
     /** @type {string[]} */
     const metadata = [];
     if (data.title) {
-        const [category, title] = data.title
+        // The last part of the title is the page, the parts before are its category (nested with `/`).
+        const parts = data.title
             .split('/')
             .map((part) => part.trim())
             .filter(Boolean);
+        const title = parts.pop();
         if (title) {
-            metadata.push(`title: ${title}`);
-            metadata.push(`category: ${category}`);
-        } else {
-            metadata.push(`title: ${category}`);
+            metadata.push(`title: ${yamlString(title)}`);
+        }
+        if (parts.length) {
+            metadata.push(`category: ${yamlString(parts.join('/'))}`);
         }
     }
     if (data.description) {
-        metadata.push(`description: ${data.description}`);
+        metadata.push(`description: ${yamlString(data.description)}`);
     }
     if (data.component) {
-        metadata.push(`component: ${data.component}`);
+        metadata.push(`component: ${yamlString(data.component)}`);
     }
     if (data.tags) {
-        metadata.push(`tags: ${Array.isArray(data.tags) ? data.tags.join(', ') : data.tags}`);
+        metadata.push(`tags: ${yamlString(Array.isArray(data.tags) ? data.tags.join(', ') : data.tags)}`);
     }
     if (!metadata.length) {
         return null;
@@ -117,17 +145,27 @@ export const Meta = (props = {}) => {
  */
 export function storyOf(story) {
     const known = storyExports.get(story);
-    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
-    const title = known?.meta?.id ?? known?.meta?.title;
-    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
     const meta = known?.meta;
-    const args = { ...project.args, ...meta?.args, ...story.args };
-    const context = /** @type {StoryContext} */ ({ name: name ?? '', args, component: meta?.component });
-    // The render of the story, of its meta, or of the adapter of the project, as when the story is composed.
-    const render = story.render ?? meta?.render ?? project.adapter?.render;
-    const vnode = render?.(args, context);
+    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
+    const title = meta?.id ?? meta?.title;
+    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
+    if (!project.adapter) {
+        // Without the project annotations, no source.
+        return { id, name, source: '' };
+    }
+    // Composed like the workbench composes it: the context of the render has the parameters, the args, the argTypes,
+    // the tags of the story, and the decorators apply.
+    const composed = composeStory(
+        known?.exportName ?? '',
+        /** @type {StoryAnnotations} */ (story),
+        /** @type {ComponentAnnotations} */ (meta ?? {}),
+        project
+    );
+    const rendered = composed.render({ viewMode: 'docs' });
+    // Not mounted: what the decorators registered is released now.
+    rendered.cleanup().catch(console.error);
     // The source as the adapter of the project writes it, like the source panel of the workbench.
-    const source = (project.adapter?.toSource?.(vnode, context) ?? '')
+    const source = (rendered.source ?? '')
         // The paths of the modules: only their names.
         .replace(/file:\/\/\/?(?:[^/"']+\/)+/g, '')
         .split('\n')
@@ -177,7 +215,7 @@ function bullet(section, item) {
  * @type {FC<{ of: string }>}
  */
 export const ArgTypes = ({ of }) => {
-    const component = of ? reference[of] : undefined;
+    const component = of ? reference.get(of) : undefined;
     if (!component) {
         return null;
     }

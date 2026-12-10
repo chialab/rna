@@ -67,6 +67,10 @@ export const TestsPanel = ({ entry }) => {
         return null;
     }
     const { files, unmatched } = entry ? testsOfEntry(snapshot, entry) : { files: [], unmatched: [] };
+    // A story without tests has no panel; the patterns that match no file are shown.
+    if (!files.length && !unmatched.length && !snapshot.error) {
+        return null;
+    }
     const busy = snapshot.status !== 'idle';
     return Section({
         id: 'tests',
@@ -119,15 +123,7 @@ export const TestsPanel = ({ entry }) => {
                           ),
                       ])
                   )
-                : unmatched.length
-                  ? []
-                  : [
-                        h('p', { class: 'vp-csf-muted vp-csf-pad' }, [
-                            'No tests: list them in the ',
-                            h('code', 'vitest'),
-                            ' field of the story or of its meta.',
-                        ]),
-                    ]),
+                : []),
         ]),
     });
 };

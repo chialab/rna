@@ -135,6 +135,29 @@ describe('elements modules', () => {
     });
 });
 
+describe('entrypoint', () => {
+    test('is the first file of a module that matches it, in the order of the paths', async () => {
+        const root = fixture();
+        mkdirSync(join(root, 'alpha'));
+        writeFileSync(
+            join(root, 'alpha/index.ts'),
+            `export class Alpha extends HTMLElement {}\ncustomElements.define('x-alpha', Alpha);\n`
+        );
+        // One module for all the sources: every file matches the default entrypoint.
+        const plugin = cemPlugin({ sources: ['*/index.ts'], modulePath: 'elements' });
+        hook(plugin, 'configResolved')({ root, command: 'serve' });
+        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
+        expect(manifest.modules.map((module) => module.path)).toEqual(['elements']);
+        // The declarations and the exports of the entrypoint come first.
+        expect(manifest.modules[0]?.declarations?.map((declaration) => declaration.name)).toEqual([
+            'Alpha',
+            'Button',
+            'Tab',
+        ]);
+        expect(manifest.modules[0]?.exports?.map((item) => item.name)).toEqual(['Alpha', 'x-alpha']);
+    });
+});
+
 describe('dev', () => {
     test('a change of a source, with the native path of the watcher, discards the analysis', async () => {
         const root = fixture();

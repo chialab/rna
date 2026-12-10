@@ -37,9 +37,12 @@ const storyMarkdown = (entry) => {
 export function searchRender(input, render) {
     const options = resolveOptions(input);
     const page = new RegExp(`^${options.route.replace(/^\//, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^/]+)\\.md$`);
+    /** @type {Map<string, IndexEntry> | undefined} The entries by id, indexed once for all the pages. */
+    let entries;
     return async (src, env, md) => {
         const id = env.relativePath?.match(page)?.[1];
-        const entry = id ? indexOf(options).entries.find((item) => item.id === id) : undefined;
+        entries ??= new Map(indexOf(options).entries.map((item) => [item.id, item]));
+        const entry = id ? entries.get(id) : undefined;
         if (!entry) {
             if (render) {
                 return render(src, env, md);

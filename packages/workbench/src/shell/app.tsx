@@ -3,14 +3,8 @@ import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
-import {
-    type Args,
-    changedGlobals,
-    type GlobalValues,
-    type IndexEntry,
-    normalizeGlobals,
-} from '@chialab/vite-plugin-csf';
-import { findEntry, parseLocation, routeUrl, WORKBENCH_PATH, withQuery } from '../core/routes.ts';
+import { type Args, type GlobalValues, type IndexEntry, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import { findEntry, parseLocation, previewUrl, routeUrl } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from './brand.ts';
 import { resolveControls } from './controls.ts';
@@ -29,9 +23,6 @@ import './splitter.ts';
 import { readStored, writeStored } from './storage.ts';
 import { tests } from './tests.ts';
 import { home, sidebarEntries, type TocComponent } from './toc.ts';
-
-/** The pages the shell frames (the preview of a story, a docs page), from the base URL. */
-const APP_URL = `${BASE_URL}${WORKBENCH_PATH}`;
 
 /** The search field, the links and the component headers of the sidebar, that the arrow keys move through. */
 const TOC_ITEMS = 'nav[aria-label="Stories"] :is(input[type=search], a[data-route], summary)';
@@ -236,14 +227,9 @@ export class App extends RoutedApp {
 
     /** The page the frame shows for an entry: the preview of a story, or the docs page. */
     private previewUrl(entry: IndexEntry, args: Args) {
-        const globals = changedGlobals(globalTypes, this.globals);
-        // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.
-        const params = Object.fromEntries(Object.entries(globalParams).map(([id, param]) => [param, this.globals[id]]));
-        if (entry.type === 'docs') {
-            // The hash of the page, opened with this URL, is a heading of the docs.
-            return `${withQuery(`${APP_URL}docs/docs.html`, { id: entry.id, globals, ...params })}${location.hash}`;
-        }
-        return withQuery(`${APP_URL}preview/preview.html`, { id: entry.id, args, globals, ...params });
+        const url = previewUrl(BASE_URL, entry, { args, globals: this.globals, globalTypes, globalParams });
+        // The hash of the page, opened with this URL, is a heading of the docs.
+        return entry.type === 'docs' ? `${url}${location.hash}` : url;
     }
 
     private show(entry: IndexEntry | undefined, args: Args = {}) {

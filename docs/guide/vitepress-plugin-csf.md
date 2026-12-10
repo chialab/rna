@@ -152,7 +152,7 @@ The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of
 
 ## Search
 
-The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their markdown, the pages of the stories with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its second argument. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
+The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their plain markdown, so that the sources of the stories and the API of the elements are searched too (the headings that the page does not have, like the tabs of a code group, become text of the section before them), the pages of the stories with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its second argument. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
 
 ```ts
 // .vitepress/config.ts

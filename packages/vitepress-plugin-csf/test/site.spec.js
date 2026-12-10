@@ -62,6 +62,9 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(index).toContain('"/components/fixture-button--danger.html#');
         expect(index).toContain('["danger",');
         expect(index).not.toContain('fixture-button--hidden');
+        // The API of the elements, from the plain markdown, in the sections of the page.
+        expect(index).toContain('["variant",');
+        expect(index).not.toMatch(/fixture-button--docs\.html#(properties|npm)/);
     });
 
     it('writes the sidebar of the section of the page only, with the badges of its tags', async () => {

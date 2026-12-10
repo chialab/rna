@@ -1,11 +1,11 @@
 import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
-import { storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
+import { composeStory, storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
 import { createElement, renderToString } from './render.js';
 
 /**
- * @import { StoryContext } from '@chialab/vite-plugin-csf'
+ * @import { ComponentAnnotations, StoryAnnotations, StoryContext } from '@chialab/vite-plugin-csf'
  * @import { ElementReference, ReferenceItem, ReferenceSection } from '@chialab/vite-plugin-csf/reference'
  * @import { FC, ReactNode } from 'react'
  */
@@ -117,17 +117,27 @@ export const Meta = (props = {}) => {
  */
 export function storyOf(story) {
     const known = storyExports.get(story);
-    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
-    const title = known?.meta?.id ?? known?.meta?.title;
-    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
     const meta = known?.meta;
-    const args = { ...project.args, ...meta?.args, ...story.args };
-    const context = /** @type {StoryContext} */ ({ name: name ?? '', args, component: meta?.component });
-    // The render of the story, of its meta, or of the adapter of the project, as when the story is composed.
-    const render = story.render ?? meta?.render ?? project.adapter?.render;
-    const vnode = render?.(args, context);
+    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
+    const title = meta?.id ?? meta?.title;
+    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
+    if (!project.adapter) {
+        // Without the project annotations, no source.
+        return { id, name, source: '' };
+    }
+    // Composed like the workbench composes it: the context of the render has the parameters, the args, the argTypes,
+    // the tags of the story, and the decorators apply.
+    const composed = composeStory(
+        known?.exportName ?? '',
+        /** @type {StoryAnnotations} */ (story),
+        /** @type {ComponentAnnotations} */ (meta ?? {}),
+        project
+    );
+    const rendered = composed.render({ viewMode: 'docs' });
+    // Not mounted: what the decorators registered is released now.
+    rendered.cleanup().catch(console.error);
     // The source as the adapter of the project writes it, like the source panel of the workbench.
-    const source = (project.adapter?.toSource?.(vnode, context) ?? '')
+    const source = (rendered.source ?? '')
         // The paths of the modules: only their names.
         .replace(/file:\/\/\/?(?:[^/"']+\/)+/g, '')
         .split('\n')

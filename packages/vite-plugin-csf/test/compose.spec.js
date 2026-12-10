@@ -128,6 +128,24 @@ describe('composeStory', () => {
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
     });
 
+    test('renders without mounting: the decorated result, its context and its source', () => {
+        const mounted = [];
+        const composed = composeStory(
+            'S',
+            { parameters: { label: 'story' }, decorators: [(storyFn) => `<div>${storyFn()}</div>`] },
+            { title: 'T' },
+            {
+                adapter: { ...create(mounted).adapter, toSource: (result) => `source: ${result}` },
+                render: (_args, { parameters }) => parameters.label,
+            }
+        );
+        const { result, context, source } = composed.render({ viewMode: 'docs', args: { a: 1 } });
+        expect(result).toBe('<div>story</div>');
+        expect(source).toBe('source: <div>story</div>');
+        expect(context).toMatchObject({ id: 't--s', viewMode: 'docs', args: { a: 1 }, globals: {} });
+        expect(mounted).toEqual([]);
+    });
+
     test('updates the args in place with the update of the adapter, without play', async () => {
         const calls = [];
         const project = {

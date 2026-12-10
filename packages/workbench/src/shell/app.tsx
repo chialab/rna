@@ -1,16 +1,10 @@
 import { globalParams, globalTypes, layout, title, visions } from 'virtual:workbench/config';
 import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
-import { keyboardNavigationBehavior } from '@chialab/loock';
+import { focusTrapBehavior, keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
-import {
-    type Args,
-    changedGlobals,
-    type GlobalValues,
-    type IndexEntry,
-    normalizeGlobals,
-} from '@chialab/vite-plugin-csf';
-import { findEntry, parseLocation, routeUrl, WORKBENCH_PATH, withQuery } from '../core/routes.ts';
+import { type Args, type GlobalValues, type IndexEntry, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import { findEntry, parseLocation, previewUrl, routeUrl } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from './brand.ts';
 import { resolveControls } from './controls.ts';
@@ -29,9 +23,6 @@ import './splitter.ts';
 import { readStored, writeStored } from './storage.ts';
 import { tests } from './tests.ts';
 import { home, sidebarEntries, type TocComponent } from './toc.ts';
-
-/** The pages the shell frames (the preview of a story, a docs page), from the base URL. */
-const APP_URL = `${BASE_URL}${WORKBENCH_PATH}`;
 
 /** The search field, the links and the component headers of the sidebar, that the arrow keys move through. */
 const TOC_ITEMS = 'nav[aria-label="Stories"] :is(input[type=search], a[data-route], summary)';
@@ -111,6 +102,19 @@ export class App extends RoutedApp {
 
     /** The search field of the sidebar. */
     private readonly searchField = document.createElement('input');
+    /** The sidebar: a drawer on small screens. */
+    private readonly drawer = document.createElement('aside');
+    /**
+     * The focus of the open drawer: it moves into the drawer (the search field, its first focusable element), Tab stays
+     * in it, and once it is closed the focus goes back where it was (the button that opened it). Escape closes it.
+     */
+    private readonly drawerFocus = focusTrapBehavior(this.drawer, {
+        // A click on the backdrop closes the drawer, it does not leave the focus out of it.
+        exitOnFocusOut: false,
+        onExit: () => {
+            this.menuOpen = false;
+        },
+    });
     /** The frame of the preview, with the address it was made for: a new one for every address (see `Stage`). */
     private frameRef?: { src: string; element: HTMLIFrameElement };
 
@@ -121,7 +125,11 @@ export class App extends RoutedApp {
     /** The frame of the address on show, made when the address changes. */
     private frameOf(src: string): HTMLIFrameElement {
         if (this.frameRef?.src !== src) {
-            this.frameRef = { src, element: document.createElement('iframe') };
+            const element = document.createElement('iframe');
+            // The globals may have changed since the address was made, or the frame was loaded again: it gets the
+            // current ones.
+            element.addEventListener('load', () => this.syncGlobals(element));
+            this.frameRef = { src, element };
         }
         return this.frameRef.element;
     }
@@ -151,6 +159,16 @@ export class App extends RoutedApp {
         }
     };
 
+    updatedCallback(): void {
+        super.updatedCallback();
+        // Once rendered: the drawer is visible, or hidden, and its elements can get the focus.
+        if (this.menuOpen !== this.drawerFocus.connected) {
+            (this.menuOpen ? this.drawerFocus.connect() : this.drawerFocus.disconnect(true)).catch((error: unknown) =>
+                console.error(error)
+            );
+        }
+    }
+
     /**
      * Only the links to an entry (`data-route`) are handled by the router; with a modifier key or another button they
      * keep the native behavior (new tab, ...).
@@ -170,6 +188,9 @@ export class App extends RoutedApp {
             this.info = event.data;
         } else if (isMessage(event.data, 'workbench:axe-result') && event.data.id === this.selected?.id) {
             this.axe = event.data;
+        } else if (isMessage(event.data, 'workbench:hash') && /^#[^#]*$/.test(event.data.hash)) {
+            // A heading of the docs page on show: the address of the shell follows it, without a new entry.
+            history.replaceState(history.state, '', `${location.pathname}${location.search}${event.data.hash}`);
         }
     };
 
@@ -214,22 +235,27 @@ export class App extends RoutedApp {
         if (id === 'theme') {
             applyScheme(value, this);
         }
-        if (this.selected) {
-            // Globals apply on load: the preview is loaded again.
+        if (this.selected && id in globalParams) {
+            // A global the stories read from the URL (`globalParams`) applies on load: the preview is loaded again.
             this.loadFrame(this.previewUrl(this.selected, this.overrides));
+        } else {
+            // The story is rendered again with the globals: the result of axe was for the previous render.
+            this.axe = undefined;
+            this.syncGlobals(this.frame);
         }
+    }
+
+    /** Send the globals to the preview or the docs page: they apply them without being loaded again. */
+    private syncGlobals(frame: HTMLIFrameElement | undefined): void {
+        const message: ShellToPreview = { type: 'workbench:update-globals', globals: this.globals };
+        frame?.contentWindow?.postMessage(message, location.origin);
     }
 
     /** The page the frame shows for an entry: the preview of a story, or the docs page. */
     private previewUrl(entry: IndexEntry, args: Args) {
-        const globals = changedGlobals(globalTypes, this.globals);
-        // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.
-        const params = Object.fromEntries(Object.entries(globalParams).map(([id, param]) => [param, this.globals[id]]));
-        if (entry.type === 'docs') {
-            // The hash of the page, opened with this URL, is a heading of the docs.
-            return `${withQuery(`${APP_URL}docs/docs.html`, { id: entry.id, globals, ...params })}${location.hash}`;
-        }
-        return withQuery(`${APP_URL}preview/preview.html`, { id: entry.id, args, globals, ...params });
+        const url = previewUrl(BASE_URL, entry, { args, globals: this.globals, globalTypes, globalParams });
+        // The hash of the page, opened with this URL, is a heading of the docs.
+        return entry.type === 'docs' ? `${url}${location.hash}` : url;
     }
 
     private show(entry: IndexEntry | undefined, args: Args = {}) {
@@ -385,6 +411,7 @@ export class App extends RoutedApp {
                 {/* A drawer on small screens, opened from the header; a resizable column from `md`. */}
                 {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: `aria-modal` is only set with the dialog role. */}
                 <aside
+                    ref={this.drawer}
                     class={`wb:fixed wb:inset-y-0 wb:left-0 wb:z-50 wb:w-80 wb:max-w-[85vw] wb:overflow-y-auto wb:bg-zinc-50 wb:shadow-xl wb:md:static wb:md:block wb:md:w-(--wb-toc) wb:md:max-w-none wb:md:shrink-0 wb:md:shadow-none ${this.menuOpen ? 'wb:block' : 'wb:hidden'}`}
                     style={{ '--wb-toc': `${this.tocWidth}px` }}
                     role={this.menuOpen ? 'dialog' : undefined}

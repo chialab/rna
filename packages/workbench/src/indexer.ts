@@ -58,8 +58,9 @@ function resolveModule(from: string, specifier: string): string | undefined {
 
 /**
  * The entries of the MDX pages found by the globs, in the order of their paths. The title of a page is the one of its
- * `<Meta>`, or the one of the stories module of `<Meta of={...} />`; the modules it imports as namespaces are its
- * `related` stories (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning.
+ * `<Meta>`, or the one of the stories module of `<Meta of={...} />`; its tags are the ones of the meta of that module and
+ * the ones of its `<Meta>`; the modules it imports as namespaces are its `related` stories
+ * (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning.
  */
 export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
     const entries: IndexEntry[] = [];
@@ -71,15 +72,20 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
             .filter((resolved): resolved is string => !!resolved)
             .map((resolved) => toImportPath(root, resolved));
         let title = parsed.title;
-        if (!title && parsed.of) {
+        let tags = parsed.tags;
+        if (parsed.of) {
             const target = resolveModule(file, parsed.of);
+            let meta: ReturnType<typeof parseCsf>;
             try {
-                title = target ? parseCsf(target, readFileSync(target, 'utf8'))?.title : undefined;
+                meta = target ? parseCsf(target, readFileSync(target, 'utf8')) : undefined;
             } catch (error) {
                 // A stories module with a syntax error (while it is edited): the page comes back once it is fixed.
                 console.warn(`[workbench] ${importPath}: ${(error as Error).message}, skipped.`);
                 continue;
             }
+            title ||= meta?.title;
+            // As in Storybook, the page of the stories has the tags of their meta too (`deprecated`, `stable`…).
+            tags = [...new Set([...(meta?.tags ?? []), ...parsed.tags])];
         }
         if (!title) {
             console.warn(`[workbench] ${importPath}: the page has no title (\`<Meta title="…" />\`), skipped.`);
@@ -91,11 +97,19 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
             title,
             name: 'Docs',
             importPath,
-            tags: parsed.tags,
+            tags,
             related,
         });
     }
     return entries;
+}
+
+export const INDEXER_PLUGIN = 'workbench-indexer';
+
+/** The api of the indexer, for the plugins that build on the docs pages (found by `INDEXER_PLUGIN`). */
+export interface IndexerApi {
+    /** The entries of the MDX pages, as `virtual:workbench/index` has them. */
+    docsIndex(): IndexEntry[];
 }
 
 const INDEX_ID = 'virtual:workbench/index';
@@ -104,16 +118,31 @@ const INDEX_ID = 'virtual:workbench/index';
  * The index of the workbench, `virtual:workbench/index`: the stories of `virtual:csf/index` and, after them, the MDX
  * pages found by the globs of `docs`, with a lazy `import()` of every page.
  */
-export default function indexerPlugin(docs: string[]): Plugin {
+export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
     let root = process.cwd();
     /** The entries the module was made with, to know whether a change of a file changes them. */
     let loaded: string | undefined;
+    /** The entries of the MDX pages, until a page or a stories module changes. */
+    let entries: IndexEntry[] | undefined;
+    const docsIndex = () => {
+        entries ??= buildDocsIndex(root, docs);
+        return entries;
+    };
 
     return {
-        name: 'workbench-indexer',
+        name: INDEXER_PLUGIN,
+
+        api: { docsIndex },
 
         configResolved(config) {
             root = config.root;
+        },
+
+        buildStart() {
+            // A new build of the watch mode: the pages may have changed.
+            if (this.meta.watchMode) {
+                entries = undefined;
+            }
         },
 
         resolveId: {
@@ -124,16 +153,16 @@ export default function indexerPlugin(docs: string[]): Plugin {
         load: {
             filter: { id: new RegExp(`^\0${INDEX_ID}$`) },
             handler() {
-                const entries = buildDocsIndex(root, docs);
-                loaded = JSON.stringify(entries);
-                const importers = entries.map(
+                const pages = docsIndex();
+                loaded = JSON.stringify(pages);
+                const importers = pages.map(
                     ({ importPath }) =>
                         `    ${literal(importPath)}: () => import(${literal(resolve(root, importPath.slice(1)))}),`
                 );
                 return `import { entries as stories, importers as storiesImporters, sources } from 'virtual:csf/index';
 
 export { sources };
-export const entries = [...stories, ...${literal(entries)}];
+export const entries = [...stories, ...${literal(pages)}];
 export const importers = {
     ...storiesImporters,
 ${importers.join('\n')}
@@ -146,10 +175,11 @@ ${importers.join('\n')}
             // A new or removed page changes the index; a changed one (or the stories module its title comes from) only
             // when its entry changes.
             const invalidate = (file: string) => {
-                if (loaded === undefined || !/\.(mdx|stories\.[cm]?[jt]sx?)$/.test(file)) {
+                if (!/\.(mdx|stories\.[cm]?[jt]sx?)$/.test(file)) {
                     return;
                 }
-                if (JSON.stringify(buildDocsIndex(root, docs)) === loaded) {
+                entries = undefined;
+                if (loaded === undefined || JSON.stringify(docsIndex()) === loaded) {
                     return;
                 }
                 loaded = undefined;

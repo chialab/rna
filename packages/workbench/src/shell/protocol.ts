@@ -1,4 +1,4 @@
-import type { Args, ArgTypes } from '@chialab/vite-plugin-csf';
+import type { Args, ArgTypes, GlobalValues } from '@chialab/vite-plugin-csf';
 import type { AxeViolation } from '../core/axe.ts';
 
 /** Messages exchanged between the shell and the preview iframe (`postMessage`). */
@@ -32,7 +32,14 @@ export type ResizeMessage = {
     layout?: string;
 };
 
-export type PreviewToShell = RenderedMessage | AxeResultMessage | ResizeMessage;
+/** The docs page followed a link to one of its headings: the shell replaces the hash of its address with it. */
+export type HashMessage = {
+    type: 'workbench:hash';
+    /** The hash of the heading, `#usage`. */
+    hash: string;
+};
+
+export type PreviewToShell = RenderedMessage | AxeResultMessage | ResizeMessage | HashMessage;
 
 export type UpdateArgsMessage = {
     type: 'workbench:update-args';
@@ -41,7 +48,17 @@ export type UpdateArgsMessage = {
 
 export type RunAxeMessage = { type: 'workbench:run-axe' };
 
-export type ShellToPreview = UpdateArgsMessage | RunAxeMessage;
+/** The globals chosen in the shell: the preview or the docs page applies them without being loaded again. */
+export type UpdateGlobalsMessage = {
+    type: 'workbench:update-globals';
+    globals: GlobalValues;
+};
+
+export type ShellToPreview = UpdateArgsMessage | RunAxeMessage | UpdateGlobalsMessage;
+
+/** Whether two sets of globals have the same values. */
+export const sameGlobals = (a: GlobalValues, b: GlobalValues): boolean =>
+    Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
 
 /** Whether `data` is a message of this type. */
 export const isMessage = <T extends (PreviewToShell | ShellToPreview)['type']>(
@@ -50,20 +67,33 @@ export const isMessage = <T extends (PreviewToShell | ShellToPreview)['type']>(
 ): data is Extract<PreviewToShell | ShellToPreview, { type: T }> =>
     typeof data === 'object' && data !== null && (data as { type?: unknown }).type === type;
 
-/** Keep only what can cross `postMessage`: drops functions, DOM nodes and cycles. */
+/**
+ * Keep only what can cross `postMessage` as JSON: drops functions, DOM nodes and cycles, writes BigInts as strings. An
+ * object referenced more than once, but not by itself, is kept every time: only the objects of the path from the root to
+ * a value are checked for cycles.
+ */
 export function toCloneable<T>(value: T): T {
-    const seen = new WeakSet<object>();
+    /** The objects from the root to the value being written: `JSON.stringify` walks the tree depth first. */
+    const ancestors: object[] = [];
     return JSON.parse(
-        JSON.stringify(value, (_key, item) => {
-            if (typeof item === 'function' || item instanceof Node) {
+        JSON.stringify(value, function (this: unknown, _key, item: unknown) {
+            if (typeof item === 'bigint') {
+                return item.toString();
+            }
+            if (typeof item === 'function' || (typeof Node !== 'undefined' && item instanceof Node)) {
                 return;
             }
-            if (typeof item === 'object' && item !== null) {
-                if (seen.has(item)) {
-                    return;
-                }
-                seen.add(item);
+            if (typeof item !== 'object' || item === null) {
+                return item;
             }
+            // The holder of the value (`this`) is the last ancestor: the ones after it are done.
+            while (ancestors.length && ancestors.at(-1) !== this) {
+                ancestors.pop();
+            }
+            if (ancestors.includes(item)) {
+                return;
+            }
+            ancestors.push(item);
             return item;
         }) ?? 'null'
     );

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
+import { combineTags, composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
 
 const canvasElement = {};
 
@@ -64,6 +64,41 @@ describe('composeStory', () => {
         expect(mounted[0]).toBe('project(meta(story(render)))');
     });
 
+    test('gives the decorators and the render one context, with the args of the updates merged', async () => {
+        const seen = [];
+        const composed = composeStory(
+            'S',
+            {
+                decorators: [
+                    (storyFn, context) => {
+                        seen.push(['inner', context.args, context.viewMode]);
+                        // The second call keeps the update of the outer decorator.
+                        storyFn();
+                        return storyFn({ args: { c: 3 } });
+                    },
+                ],
+            },
+            {
+                title: 'T',
+                args: { a: 1, b: 2 },
+                decorators: [(storyFn) => storyFn({ args: { a: 9 }, viewMode: 'docs' })],
+            },
+            {
+                ...create(),
+                render: (args, context) => {
+                    seen.push(['render', args, context.viewMode]);
+                    return '';
+                },
+            }
+        );
+        await composed.run({ canvasElement });
+        expect(seen).toEqual([
+            ['inner', { a: 9, b: 2 }, 'docs'],
+            ['render', { a: 9, b: 2 }, 'docs'],
+            ['render', { a: 9, b: 2, c: 3 }, 'docs'],
+        ]);
+    });
+
     test('runs render, mount, play in order and unmounts on cleanup', async () => {
         const calls = [];
         const project = {
@@ -91,6 +126,24 @@ describe('composeStory', () => {
         const cleanup = await composed.run({ canvasElement, onRendered: () => calls.push('rendered') });
         await cleanup();
         expect(calls).toEqual(['render', 'mount', 'rendered', 'play', 'unmount']);
+    });
+
+    test('renders without mounting: the decorated result, its context and its source', () => {
+        const mounted = [];
+        const composed = composeStory(
+            'S',
+            { parameters: { label: 'story' }, decorators: [(storyFn) => `<div>${storyFn()}</div>`] },
+            { title: 'T' },
+            {
+                adapter: { ...create(mounted).adapter, toSource: (result) => `source: ${result}` },
+                render: (_args, { parameters }) => parameters.label,
+            }
+        );
+        const { result, context, source } = composed.render({ viewMode: 'docs', args: { a: 1 } });
+        expect(result).toBe('<div>story</div>');
+        expect(source).toBe('source: <div>story</div>');
+        expect(context).toMatchObject({ id: 't--s', viewMode: 'docs', args: { a: 1 }, globals: {} });
+        expect(mounted).toEqual([]);
     });
 
     test('updates the args in place with the update of the adapter, without play', async () => {
@@ -234,6 +287,34 @@ describe('isExportStory', () => {
         expect(isExportStory('Story', { includeStories: ['Story'], excludeStories: ['Story'] })).toBe(false);
         expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
         expect(isExportStory('Story', { includeStories: /^S/g })).toBe(true);
+    });
+});
+
+describe('combineTags', () => {
+    test('removes the tags negated after them, and the negations', () => {
+        expect(combineTags(['dev', 'test'], ['beta', '!test'], ['!beta', 'new', 'dev'])).toEqual(['dev', 'new']);
+        expect(combineTags(['!a'], undefined, ['a'])).toEqual(['a']);
+    });
+
+    test('are the tags of a composed story', () => {
+        const composed = composeStory(
+            'S',
+            { tags: ['!autodocs'] },
+            { title: 'T', tags: ['autodocs'] },
+            {
+                ...create(),
+                tags: ['dev'],
+            }
+        );
+        expect(composed.tags).toEqual(['dev']);
+    });
+});
+
+describe('composeStory without an adapter', () => {
+    test('composes the story, and tells why it cannot be rendered', async () => {
+        const composed = composeStory('S', { args: { a: 1 } }, { title: 'T' }, {});
+        expect(composed.args).toEqual({ a: 1 });
+        await expect(composed.run({ canvasElement })).rejects.toThrow('the project annotations have no adapter');
     });
 });
 

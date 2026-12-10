@@ -1,7 +1,7 @@
 import { storyNameFromExport, toId } from './ids.js';
 
 /**
- * @import { Args, ArgTypes, ComponentAnnotations, Parameters, ProjectAnnotations, StoryAnnotations, StoryContext } from './types.js'
+ * @import { Args, ArgTypes, ComponentAnnotations, Parameters, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
  */
 
 /**
@@ -22,6 +22,25 @@ import { storyNameFromExport, toId } from './ids.js';
  */
 
 /**
+ * The options of a render of a story, without mounting it.
+ * @typedef {Object} RenderOptions
+ * @property {HTMLElement} [canvasElement] The element the story will be mounted in, if any.
+ * @property {Args} [args] Args that replace the ones of the story.
+ * @property {Record<string, unknown>} [globals]
+ * @property {'story' | 'docs'} [viewMode]
+ */
+
+/**
+ * A story rendered (decorated), not mounted.
+ * @template [TRendered=unknown]
+ * @typedef {Object} RenderedStory
+ * @property {TRendered} result What the render and the decorators returned, for the `mount` of the adapter.
+ * @property {StoryContext<TRendered>} context The context of the render.
+ * @property {string} [source] The source of the result, from the `toSource` of the adapter.
+ * @property {() => Promise<void>} cleanup Run what the decorators registered with `onUnmount`, in reverse order.
+ */
+
+/**
  * A story composed with its meta and the project annotations.
  * @template [TRendered=unknown]
  * @typedef {Object} ComposedStory
@@ -34,6 +53,8 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {ArgTypes} argTypes
  * @property {Parameters} parameters
  * @property {StoryAnnotations<TRendered>} story Raw story annotations, for extensions such as `visualRegression`.
+ * @property {(options?: RenderOptions) => RenderedStory<TRendered>} render Render the story (decorated), without
+ * mounting it: its result and its source, also where nothing is mounted (in Node).
  * @property {(options: RunOptions) => Promise<StoryRun>} run Run the story lifecycle: render (decorated), mount, play.
  * Returns a cleanup function, whose `update` renders the story again with other args (which replace the ones of the
  * run): in place with the `update` of the adapter, otherwise unmounted and mounted again. `play` does not run again.
@@ -75,6 +96,25 @@ function mergeArgTypes(...sources) {
 }
 
 /**
+ * The tags of a story, from the ones of the project, of the meta and of the story, in this order (same as Storybook's
+ * `combineTags`): a `!tag` removes the `tag` that comes before it, and it is not a tag itself.
+ * @param {(string[] | undefined)[]} sources
+ * @returns {string[]}
+ */
+export function combineTags(...sources) {
+    /** @type {Set<string>} */
+    const tags = new Set();
+    for (const tag of sources.flatMap((source) => source ?? [])) {
+        if (tag.startsWith('!')) {
+            tags.delete(tag.slice(1));
+        } else {
+            tags.add(tag);
+        }
+    }
+    return [...tags];
+}
+
+/**
  * Compose a story with its meta and the project annotations.
  * @template [TRendered=unknown]
  * @param {string} exportName
@@ -87,7 +127,7 @@ export function composeStory(exportName, story, meta, project) {
     const title = meta.title ?? 'Untitled';
     const name = story.name ?? storyNameFromExport(exportName);
     const id = toId(meta.id ?? title, storyNameFromExport(exportName));
-    const tags = [...new Set([...(project.tags ?? []), ...(meta.tags ?? []), ...(story.tags ?? [])])];
+    const tags = combineTags(project.tags, meta.tags, story.tags);
     /** @type {Args} */
     const args = { ...project.args, ...meta.args, ...story.args };
     const argTypes = mergeArgTypes(
@@ -99,7 +139,84 @@ export function composeStory(exportName, story, meta, project) {
     const parameters = mergeParameters(project.parameters, meta.parameters, story.parameters);
     // Story decorators are the innermost, project decorators the outermost.
     const decorators = [...(story.decorators ?? []), ...(meta.decorators ?? []), ...(project.decorators ?? [])];
-    const render = story.render ?? meta.render ?? project.render ?? project.adapter.render;
+    const render = story.render ?? meta.render ?? project.render ?? project.adapter?.render;
+
+    /**
+     * @param {RenderOptions} [options]
+     * @returns {RenderedStory<TRendered>}
+     */
+    const renderStory = ({ canvasElement, args: overrides, globals = {}, viewMode = 'story' } = {}) => {
+        if (!project.adapter) {
+            throw new Error(`Story "${id}" cannot be rendered: the project annotations have no adapter.`);
+        }
+        if (!render) {
+            throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
+        }
+        /** @type {(() => void | Promise<void>)[]} */
+        const cleanups = [];
+        const cleanup = async () => {
+            for (const fn of cleanups.splice(0).reverse()) {
+                await fn();
+            }
+        };
+        /** @type {StoryContext<TRendered>} */
+        const context = {
+            id,
+            title,
+            name,
+            component: meta.component,
+            tags,
+            args: { ...args, ...overrides },
+            argTypes,
+            parameters,
+            globals,
+            canvasElement,
+            viewMode,
+            onUnmount: (fn) => {
+                cleanups.push(fn);
+            },
+        };
+
+        // One context for the decorators and the render, as Storybook's `decorateStory` does: the updates that a
+        // decorator gives to its `storyFn` accumulate in it, so the inner decorators and the render get the same
+        // context, also when a decorator calls its `storyFn` again. The `args` of an update are merged with the args,
+        // not a replacement of them.
+        /** @type {StoryContext<TRendered>} */
+        let current = context;
+        /**
+         * @param {(context: StoryContext<TRendered>) => TRendered} storyFn
+         * @returns {StoryFn<TRendered>}
+         */
+        const bind = (storyFn) => (update) => {
+            current = { ...current, ...update, args: { ...current.args, ...update?.args } };
+            return storyFn(current);
+        };
+        /** @type {(context: StoryContext<TRendered>) => TRendered} */
+        const decorated = decorators.reduce(
+            (storyFn, decorator) => {
+                const next = bind(storyFn);
+                return (/** @type {StoryContext<TRendered>} */ ctx) => decorator(next, ctx);
+            },
+            /** @type {(context: StoryContext<TRendered>) => TRendered} */ ((ctx) => render(ctx.args, ctx))
+        );
+
+        /** @type {TRendered} */
+        let result;
+        try {
+            result = decorated(context);
+        } catch (error) {
+            cleanup().catch(console.error);
+            throw error;
+        }
+        /** @type {string | undefined} */
+        let source;
+        try {
+            source = project.adapter.toSource?.(result, context) || undefined;
+        } catch (error) {
+            console.error(error);
+        }
+        return { result, context, source, cleanup };
+    };
 
     return {
         id,
@@ -111,117 +228,48 @@ export function composeStory(exportName, story, meta, project) {
         argTypes,
         parameters,
         story,
+        render: renderStory,
         async run({ canvasElement, args: overrides, globals = {}, viewMode = 'story', play = true, onRendered }) {
-            if (!render) {
-                throw new Error(`Story "${id}" has no render function and the adapter has no default one.`);
-            }
-
-            /** @param {(() => void | Promise<void>)[]} cleanups */
-            const runCleanups = async (cleanups) => {
-                for (const fn of cleanups.splice(0).reverse()) {
-                    await fn();
-                }
-            };
-
-            /**
-             * The context of the story with these args, the result of its (decorated) render function, and the
-             * cleanups that the decorators registered while rendering.
-             * @param {Args | undefined} overrides
-             */
-            const renderWith = (overrides) => {
-                /** @type {(() => void | Promise<void>)[]} */
-                const cleanups = [];
-                /** @type {StoryContext<TRendered>} */
-                const context = {
-                    id,
-                    title,
-                    name,
-                    component: meta.component,
-                    tags,
-                    args: { ...args, ...overrides },
-                    argTypes,
-                    parameters,
-                    globals,
-                    canvasElement,
-                    viewMode,
-                    onUnmount: (fn) => {
-                        cleanups.push(fn);
-                    },
-                };
-
-                /**
-                 * @param {Partial<StoryContext<TRendered>>} [update]
-                 * @returns {TRendered}
-                 */
-                const base = (update) => {
-                    const ctx = { ...context, ...update, args: { ...context.args, ...update?.args } };
-                    return render(ctx.args, ctx);
-                };
-                const decorated = decorators.reduce(
-                    (storyFn, decorator) => (update) =>
-                        decorator((next) => storyFn({ ...update, ...next }), { ...context, ...update }),
-                    base
-                );
-
-                const result = decorated();
-                /** @type {string | undefined} */
-                let source;
-                try {
-                    source = project.adapter.toSource?.(result, context) || undefined;
-                } catch (error) {
-                    console.error(error);
-                }
-                return { context, result, source, cleanups };
-            };
-
-            /** @type {(() => void | Promise<void>)[]} */
-            let cleanups = [];
+            let rendered = renderStory({ canvasElement, args: overrides, globals, viewMode });
             /** @type {ReturnType<typeof project.adapter.mount>} */
             let unmount;
-            /** @type {StoryContext<TRendered>} */
-            let context;
             try {
-                const rendered = renderWith(overrides);
-                ({ context, cleanups } = rendered);
-                unmount = project.adapter.mount(rendered.result, canvasElement, context);
-                onRendered?.({ source: rendered.source, args: context.args });
+                unmount = project.adapter.mount(rendered.result, canvasElement, rendered.context);
+                onRendered?.({ source: rendered.source, args: rendered.context.args });
             } catch (error) {
                 // What the decorators registered is cleaned up when the story does not get mounted, too.
-                await runCleanups(cleanups);
+                await rendered.cleanup();
                 throw error;
             }
             if (play && story.play) {
-                await story.play(context);
+                await story.play(rendered.context);
             }
 
             return Object.assign(
                 async () => {
                     await unmount?.();
-                    await runCleanups(cleanups);
+                    await rendered.cleanup();
                 },
                 {
                     /** @param {Args} [overrides] */
                     async update(overrides) {
-                        /** @type {(() => void | Promise<void>)[]} */
-                        let next = [];
+                        const next = renderStory({ canvasElement, args: overrides, globals, viewMode });
                         try {
-                            const rendered = renderWith(overrides);
-                            next = rendered.cleanups;
                             if (project.adapter.update) {
-                                project.adapter.update(rendered.result, canvasElement, rendered.context);
+                                project.adapter.update(next.result, canvasElement, next.context);
                             } else {
                                 await unmount?.();
-                                unmount = project.adapter.mount(rendered.result, canvasElement, rendered.context);
+                                unmount = project.adapter.mount(next.result, canvasElement, next.context);
                             }
-                            onRendered?.({ source: rendered.source, args: rendered.context.args });
+                            onRendered?.({ source: next.source, args: next.context.args });
                         } catch (error) {
-                            await runCleanups(next);
+                            await next.cleanup();
                             throw error;
                         }
                         // The story is now the one of the new render: what the previous render registered is cleaned up.
-                        const previous = cleanups;
-                        cleanups = next;
-                        await runCleanups(previous);
+                        const previous = rendered;
+                        rendered = next;
+                        await previous.cleanup();
                     },
                 }
             );

@@ -6,6 +6,7 @@ import {
     iframeTarget,
     parseJsonObject,
     parseLocation,
+    previewUrl,
     routePath,
     routeUrl,
     withQuery,
@@ -116,5 +117,65 @@ describe('iframeTarget', () => {
         expect(iframeTarget('?id=a--docs&viewMode=docs', '/w/')).toBe(
             '/w/workbench/docs/docs.html?id=a--docs&viewMode=docs'
         );
+    });
+});
+
+describe('previewUrl', () => {
+    const globalTypes = [
+        {
+            id: 'theme',
+            label: 'Theme',
+            default: 'auto',
+            options: [
+                { value: 'auto', label: 'System' },
+                { value: 'dark', label: 'Dark' },
+            ],
+        },
+        {
+            id: 'locale',
+            label: 'Locale',
+            default: 'en',
+            options: [
+                { value: 'en', label: 'English' },
+                { value: 'it', label: 'Italiano' },
+            ],
+        },
+    ];
+    const globalParams = { locale: 'lng' };
+    const story = { id: 'a--b', type: 'story' } as const;
+
+    test('the preview of a story, with the args, the changed globals and the global params', () => {
+        const globals = { theme: 'auto', locale: 'it' };
+        expect(previewUrl('/', story, { args: { label: 'Hi' }, globals, globalTypes, globalParams })).toBe(
+            `/workbench/preview/preview.html?id=a--b&args=${encodeURIComponent('{"label":"Hi"}')}&globals=${encodeURIComponent('{"locale":"it"}')}&lng=it`
+        );
+        expect(
+            previewUrl('/', story, { globals: { theme: 'auto', locale: 'en' }, globalTypes, globalParams: {} })
+        ).toBe('/workbench/preview/preview.html?id=a--b');
+    });
+
+    test('an embedded preview, as the framed canvases of the docs', () => {
+        const globals = { theme: 'dark', locale: 'en' };
+        expect(previewUrl('/_/', story, { globals, globalTypes, globalParams: {}, embed: true })).toBe(
+            `/_/workbench/preview/preview.html?id=a--b&globals=${encodeURIComponent('{"theme":"dark"}')}&embed`
+        );
+        expect(previewUrl('/', story, { globals, globalTypes, globalParams: {}, embed: true, viewMode: 'docs' })).toBe(
+            `/workbench/preview/preview.html?id=a--b&viewMode=docs&globals=${encodeURIComponent('{"theme":"dark"}')}&embed`
+        );
+    });
+
+    test('the docs page, without args', () => {
+        expect(
+            previewUrl(
+                '/',
+                { id: 'a--docs', type: 'docs' },
+                {
+                    args: { label: 'Hi' },
+                    globals: { theme: 'dark', locale: 'en' },
+                    globalTypes,
+                    globalParams,
+                }
+            )
+        ).toBe(`/workbench/docs/docs.html?id=a--docs&globals=${encodeURIComponent('{"theme":"dark"}')}&lng=en`);
     });
 });

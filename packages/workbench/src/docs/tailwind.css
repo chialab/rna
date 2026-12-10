@@ -11,7 +11,7 @@
 
 /*
  * Dark scheme: the scale of the palette is flipped on the element of the docs (zinc 50 <-> 900, white <-> 950…), like
- * in the shell, with the `data-theme` of the workbench (`followScheme`).
+ * in the shell, with the `data-theme` of the document, which the element of the docs follows (`element.tsx`).
  */
 wb-docs[data-theme='dark'] {
     color-scheme: dark;

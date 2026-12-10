@@ -136,6 +136,29 @@ describe('elements modules', () => {
     });
 });
 
+describe('entrypoint', () => {
+    test('is the first file of a module that matches it, in the order of the paths', async () => {
+        const root = fixture();
+        mkdirSync(join(root, 'alpha'));
+        writeFileSync(
+            join(root, 'alpha/index.ts'),
+            `export class Alpha extends HTMLElement {}\ncustomElements.define('x-alpha', Alpha);\n`
+        );
+        // One module for all the sources: every file matches the default entrypoint.
+        const plugin = cemPlugin({ sources: ['*/index.ts'], modulePath: 'elements' });
+        hook(plugin, 'configResolved')({ root, command: 'serve' });
+        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
+        expect(manifest.modules.map((module) => module.path)).toEqual(['elements']);
+        // The declarations and the exports of the entrypoint come first.
+        expect(manifest.modules[0]?.declarations?.map((declaration) => declaration.name)).toEqual([
+            'Alpha',
+            'Button',
+            'Tab',
+        ]);
+        expect(manifest.modules[0]?.exports?.map((item) => item.name)).toEqual(['Alpha', 'x-alpha']);
+    });
+});
+
 describe('dev', () => {
     test('a change of a source, with the native path of the watcher, discards the analysis in every environment', async () => {
         const root = fixture();
@@ -144,7 +167,7 @@ describe('dev', () => {
             modulePath: (sourceFile) => modulePath(sourceFile.fileName),
         });
         hook(plugin, 'configResolved')({ root, command: 'serve' });
-        const watcher = new EventEmitter();
+        const watcher = Object.assign(new EventEmitter(), { add: () => {} });
         /** @type {unknown[]} */
         const invalidated = [];
         /** @type {unknown[]} */
@@ -245,6 +268,53 @@ describe('dev', () => {
             await server.close();
         }
     });
+
+    test('watches the sources outside the root, and matches the new and removed ones with the globs', async () => {
+        const root = fixture();
+        const app = join(root, 'app');
+        mkdirSync(app);
+        const plugin = cemPlugin({
+            sources: ['../*/index.ts', '!../tabs/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+        });
+        hook(plugin, 'configResolved')({ root: app, command: 'serve' });
+        /** @type {string[]} */
+        const added = [];
+        const watcher = Object.assign(new EventEmitter(), {
+            add: (/** @type {string} */ path) => added.push(path),
+        });
+        let invalidated = 0;
+        hook(
+            plugin,
+            'configureServer'
+        )({
+            watcher,
+            environments: {
+                client: {
+                    config: { consumer: 'client' },
+                    moduleGraph: {
+                        idToModuleMap: new Map([[`\0${ELEMENTS_ID}`, {}]]),
+                        getModuleById: () => ({}),
+                        invalidateModule: () => invalidated++,
+                    },
+                    hot: { send: () => {} },
+                },
+            },
+        });
+        expect(added).toEqual([normalizePath(root)]);
+        const load = async () => /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
+        expect(await load()).toContain('export const keys = ["x-button"];');
+
+        watcher.emit('change', join(root, 'main.ts'));
+        watcher.emit('change', join(root, 'tabs/index.ts'));
+        expect(invalidated).toBe(0);
+
+        mkdirSync(join(root, 'menu'));
+        writeFileSync(join(root, 'menu/index.ts'), `customElements.define('x-menu', class extends HTMLElement {});\n`);
+        watcher.emit('add', join(root, 'menu/index.ts'));
+        expect(invalidated).toBe(1);
+        expect(await load()).toContain('export const keys = ["x-button","x-menu"];');
+    });
 });
 
 describe('elementManifest', () => {
@@ -304,6 +374,26 @@ describe('build', () => {
         });
         const manifest = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
         expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+    });
+
+    test('groups the files with a mapping of native paths, with and without the sources', async () => {
+        const root = fixture();
+        // Native paths: with `\\` on Windows, where the ids of Vite and the paths of the globs have `/`.
+        const mapping = {
+            [join(root, 'base/index.ts')]: 'base',
+            [join(root, 'tabs/index.ts')]: 'tabs',
+            [join(root, 'main.ts')]: 'main',
+        };
+        await buildFixture(root, { modulePath: mapping });
+        const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path).sort()).toEqual([
+            'base',
+            'main',
+            'tabs',
+        ]);
+        await buildFixture(root, { sources: ['*/index.ts'], modulePath: mapping, fileName: 'elements.json' });
+        const elements = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
+        expect(elements.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
     });
 
     test('analyzes the sources again after a change in watch mode, also outside the module graph', async () => {

@@ -1,6 +1,6 @@
 import { project as baseProject } from 'virtual:csf/project';
 import { load } from 'virtual:custom-elements';
-import { globalTypes } from 'virtual:workbench/config';
+import { globalParams, globalTypes } from 'virtual:workbench/config';
 import { entries, importers } from 'virtual:workbench/index';
 import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
 import {
@@ -22,7 +22,7 @@ import {
 } from '@chialab/vite-plugin-csf/reference';
 import { docsAutoplay, docsHeight, docsInline } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
-import { idUrl, WORKBENCH_PATH } from '../core/routes.ts';
+import { idUrl, previewUrl } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
 import { isMessage } from '../shell/protocol.ts';
 import { codeBox } from './chrome.ts';
@@ -92,9 +92,6 @@ export async function loadStories(paths: string[]): Promise<void> {
         })
     );
 }
-
-/** The preview of the stories, from the base URL. */
-const PREVIEW_URL = `${import.meta.env.BASE_URL}${WORKBENCH_PATH}preview/preview.html`;
 
 /** The height of the frame of a fullscreen story: it fills the viewport, it has no height of its own. */
 const FULLSCREEN_HEIGHT = '480px';
@@ -178,7 +175,17 @@ export class CanvasElement extends Component {
                     ref={this.frame}
                     class={styles.canvasFrame}
                     title={story.composed.name}
-                    src={`${PREVIEW_URL}?id=${encodeURIComponent(id)}&viewMode=docs&embed`}
+                    src={previewUrl(
+                        import.meta.env.BASE_URL,
+                        { id, type: 'story' },
+                        {
+                            globals: this.globals,
+                            globalTypes,
+                            globalParams,
+                            embed: true,
+                            viewMode: 'docs',
+                        }
+                    )}
                     loading="lazy"
                     style={story.height ? { height: story.height } : undefined}
                 />
@@ -204,14 +211,19 @@ export class CanvasElement extends Component {
         this.observer.observe(this);
     }
 
-    private async mount(story: DocsStory): Promise<void> {
-        const globals: GlobalValues =
+    /** The globals of the page, for the story: the same for the inline and for the framed ones. */
+    private get globals(): GlobalValues {
+        return (
             this.closest<HTMLElement & { globals?: GlobalValues }>('wb-docs')?.globals ??
-            normalizeGlobals(globalTypes, {});
+            normalizeGlobals(globalTypes, {})
+        );
+    }
+
+    private async mount(story: DocsStory): Promise<void> {
         // The `play` functions do not run in the docs, as in Storybook, unless the story asks for it.
         this.cleanup = await story.composed.run({
             canvasElement: this.canvas,
-            globals,
+            globals: this.globals,
             viewMode: 'docs',
             play: story.autoplay,
         });
@@ -458,6 +470,8 @@ export class AlertElement extends Component {
     connectedCallback(): void {
         super.connectedCallback();
         styles.addClasses(this, styles.alert);
+        // Static content of the page, of every type: `alert` would have the screen readers announce it on load.
+        this.setAttribute('role', 'note');
         this.typeChanged();
     }
 
@@ -466,7 +480,6 @@ export class AlertElement extends Component {
         styles.removeClasses(this, this.alertStyle.box);
         this.alertStyle = styles.alertTypes[this.type] ?? styles.alertFallback;
         styles.addClasses(this, this.alertStyle.box);
-        this.setAttribute('role', this.type === 'warning' || this.type === 'caution' ? 'alert' : 'note');
     }
 
     render(): Template {

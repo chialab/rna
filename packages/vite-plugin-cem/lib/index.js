@@ -4,8 +4,10 @@
  * @import { Plugin, FilterPattern, RunnableDevEnvironment } from 'vite';
  */
 import { readFileSync } from 'node:fs';
+import { isAbsolute, posix, relative } from 'node:path';
 import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/cem-analyzer';
 import { applyInheritance } from '@chialab/cem-analyzer/helpers';
+import picomatch from 'picomatch';
 import { globSync } from 'tinyglobby';
 import { createFilter, normalizePath } from 'vite';
 
@@ -18,6 +20,26 @@ import { createFilter, normalizePath } from 'vite';
  */
 
 /**
+ * The module path of a source file, from the `modulePath` option. The paths of the files always have `/` (on Windows
+ * too), like the keys of a mapping once normalized.
+ * @param {ModulePath | undefined} modulePath
+ * @returns {(sourceFile: SourceFile) => string}
+ */
+function modulePathOf(modulePath) {
+    if (!modulePath) {
+        return (sourceFile) => sourceFile.fileName;
+    }
+    if (typeof modulePath === 'string') {
+        return () => modulePath;
+    }
+    if (typeof modulePath === 'function') {
+        return (sourceFile) => modulePath(sourceFile) ?? sourceFile.fileName;
+    }
+    const paths = new Map(Object.entries(modulePath).map(([fileName, path]) => [normalizePath(fileName), path]));
+    return (sourceFile) => paths.get(normalizePath(sourceFile.fileName)) ?? sourceFile.fileName;
+}
+
+/**
  * @param {SourceFile[]} sourceFiles
  * @param {ModulePath} [modulePath]
  * @return {Record<string, SourceFile[]>}
@@ -25,24 +47,12 @@ import { createFilter, normalizePath } from 'vite';
 function groupSourceFiles(sourceFiles, modulePath) {
     /** @type {Record<string, SourceFile[]>} */
     const grouped = {};
-
-    /**
-     * @type {((sourceFile: SourceFile) => string | null | void) | null}
-     */
-    const toPath = modulePath
-        ? typeof modulePath === 'function'
-            ? modulePath
-            : typeof modulePath === 'string'
-              ? () => modulePath
-              : (sourceFile) => modulePath[sourceFile.fileName]
-        : null;
-
+    const toPath = modulePathOf(modulePath);
     sourceFiles.forEach((sourceFile) => {
-        const path = toPath?.(sourceFile) ?? sourceFile.fileName;
+        const path = toPath(sourceFile);
         grouped[path] ??= [];
         grouped[path].push(sourceFile);
     });
-
     return grouped;
 }
 
@@ -112,7 +122,7 @@ async function createSourceFile(id, code) {
 /**
  * The modules of the sources, read without analyzing them, in the order of the sources.
  * @typedef {Object} Scan
- * @property {Map<string, { files: { fileName: string; code: string }[]; dependencies: Set<string> }>} modules - Their files (the entrypoint first) and the modules they import, directly or not.
+ * @property {Map<string, { files: { fileName: string; code: string }[]; dependencies: Set<string>; entrypoint: boolean }>} modules - Their files (the entrypoint first, if one of them matches it) and the modules they import, directly or not.
  * @property {Map<string, string>} tags - The module that defines a tag.
  */
 
@@ -190,26 +200,6 @@ export function elementManifest(manifest, tag) {
 }
 
 /**
- * The module path of a source file, from the `modulePath` option.
- * @param {ModulePath | undefined} modulePath
- * @param {string} fileName
- * @returns {string}
- */
-function modulePathOf(modulePath, fileName) {
-    if (!modulePath) {
-        return fileName;
-    }
-    if (typeof modulePath === 'string') {
-        return modulePath;
-    }
-    if (typeof modulePath === 'function') {
-        // The sources are not parsed to group them: the function gets the name of the file only.
-        return modulePath(/** @type {SourceFile} */ ({ fileName })) ?? fileName;
-    }
-    return modulePath[fileName] ?? fileName;
-}
-
-/**
  * Generate a Custom Elements Manifest for Vite builds.
  *
  * With `sources`, the sources are analyzed on demand, in dev and in builds, one module (package) at a time and once:
@@ -241,7 +231,24 @@ export default function cemPlugin({
     let root = process.cwd();
     let command = 'build';
 
-    const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }) : []);
+    const toModulePath = modulePathOf(modulePath);
+    // The order of the crawl of the globs depends on the file system: the sources are sorted by path.
+    const sources = () => (sourceGlobs ? globSync(sourceGlobs, { cwd: root, absolute: true }).sort() : []);
+
+    /**
+     * The globs of the sources as absolute paths (with `/`, on Windows too), and their negations.
+     * @param {string[]} globs
+     * @returns {{ patterns: string[]; ignore: string[] }}
+     */
+    const absoluteGlobs = (globs) => {
+        const base = normalizePath(root);
+        /** @param {string} glob */
+        const absolute = (glob) => (isAbsolute(glob) ? normalizePath(glob) : posix.join(base, glob));
+        return {
+            patterns: globs.filter((glob) => !glob.startsWith('!')).map(absolute),
+            ignore: globs.filter((glob) => glob.startsWith('!')).map((glob) => absolute(glob.slice(1))),
+        };
+    };
 
     /**
      * @returns {Scan}
@@ -256,14 +263,21 @@ export default function cemPlugin({
             if (sourceFilter && !sourceFilter(fileName, code)) {
                 continue;
             }
-            const path = modulePathOf(modulePath, fileName);
+            // The sources are not parsed to group them: a function gets the name of the file only.
+            const path = toModulePath(/** @type {SourceFile} */ ({ fileName }));
             let module = result.modules.get(path);
             if (!module) {
-                module = { files: [], dependencies: new Set() };
+                module = { files: [], dependencies: new Set(), entrypoint: false };
                 result.modules.set(path, module);
                 specifiers.set(path, []);
             }
-            module.files[entrypoint.test(fileName) ? 'unshift' : 'push']({ fileName, code });
+            // The first file of the module that matches the entrypoint is its entrypoint.
+            if (!module.entrypoint && entrypoint.test(fileName)) {
+                module.entrypoint = true;
+                module.files.unshift({ fileName, code });
+            } else {
+                module.files.push({ fileName, code });
+            }
             specifiers.get(path)?.push(...[...code.matchAll(IMPORTS)].map((match) => /** @type {string} */ (match[1])));
             for (const tag of tagNames(code)) {
                 if (!result.tags.has(tag)) {
@@ -539,8 +553,17 @@ export default function cemPlugin({
             if (!sourceGlobs) {
                 return;
             }
+            const { patterns, ignore } = absoluteGlobs(sourceGlobs);
             // The paths of the watcher are native, the ones of the globs always have `/` (on Windows too).
-            const watched = new Set(sources());
+            const isSource = picomatch(patterns, { ignore });
+            // The watcher of Vite covers the root only.
+            for (const pattern of patterns) {
+                const { base } = picomatch.scan(pattern);
+                const path = relative(root, base);
+                if (path.startsWith('..') || isAbsolute(path)) {
+                    server.watcher.add(base);
+                }
+            }
             // The modules of the elements in every environment (`server.moduleGraph` has the client and ssr ones
             // only): a runnable one (e.g. the markdown of the docs) executed them too, and so did the pages.
             const invalidate = () => {
@@ -584,19 +607,9 @@ export default function cemPlugin({
                     }
                 }
             };
-            server.watcher.on('change', (file) => {
-                if (watched.has(normalizePath(file))) {
-                    invalidate();
-                }
-            });
-            for (const event of /** @type {const} */ (['add', 'unlink'])) {
+            for (const event of /** @type {const} */ (['change', 'add', 'unlink'])) {
                 server.watcher.on(event, (file) => {
-                    const files = sources();
-                    if (watched.has(normalizePath(file)) || files.includes(normalizePath(file))) {
-                        watched.clear();
-                        for (const source of files) {
-                            watched.add(source);
-                        }
+                    if (isSource(normalizePath(file))) {
                         invalidate();
                     }
                 });

@@ -1,9 +1,11 @@
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ResolvedConfig, ViteDevServer } from 'vite';
 import { describe, expect, test, vi } from 'vitest';
-import { buildDocsIndex, parseMdx } from '../src/indexer.ts';
+import indexerPlugin, { buildDocsIndex, parseMdx } from '../src/indexer.ts';
 
 describe('parseMdx', () => {
     test('reads Meta of namespace imports, on one or more lines', () => {
@@ -113,6 +115,25 @@ describe('buildDocsIndex', () => {
         ]);
     });
 
+    test('gives a page of stories the tags of their meta, then the ones of its Meta', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'workbench-indexer-'));
+        try {
+            writeFileSync(
+                join(dir, 'button.stories.js'),
+                "export default { title: 'Button', tags: ['deprecated', 'beta'] };\nexport const A = {};\n"
+            );
+            writeFileSync(
+                join(dir, 'button.mdx'),
+                "import * as Stories from './button.stories.js';\n\n<Meta of={Stories} tags={['beta', 'new']} />\n"
+            );
+            expect(buildDocsIndex(dir, ['*.mdx'])).toMatchObject([
+                { id: 'button--docs', title: 'Button', tags: ['deprecated', 'beta', 'new'] },
+            ]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     test('skips a page whose stories module has a syntax error, with a warning', () => {
         const dir = mkdtempSync(join(tmpdir(), 'workbench-indexer-'));
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -129,5 +150,29 @@ describe('buildDocsIndex', () => {
             warn.mockRestore();
             rmSync(dir, { recursive: true, force: true });
         }
+    });
+});
+
+describe('indexerPlugin', () => {
+    const root = fileURLToPath(new URL('./fixture', import.meta.url));
+
+    test('builds the docs index once, until a page or a stories module changes', () => {
+        const plugin = indexerPlugin(['*.mdx']);
+        (plugin.configResolved as (config: ResolvedConfig) => void)({ root } as ResolvedConfig);
+        const watcher = new EventEmitter();
+        (plugin.configureServer as (server: ViteDevServer) => void)({ watcher } as unknown as ViteDevServer);
+
+        const index = plugin.api?.docsIndex();
+        expect(index?.map((entry) => entry.id)).toEqual([
+            'fixture-button--docs',
+            'guide-getting-started--docs',
+            'home--docs',
+        ]);
+        expect(plugin.api?.docsIndex()).toBe(index);
+        watcher.emit('change', `${root}/theme.css`);
+        expect(plugin.api?.docsIndex()).toBe(index);
+        watcher.emit('change', `${root}/home.mdx`);
+        expect(plugin.api?.docsIndex()).not.toBe(index);
+        expect(plugin.api?.docsIndex()).toEqual(index);
     });
 });

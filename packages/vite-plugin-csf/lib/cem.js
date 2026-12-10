@@ -10,20 +10,96 @@
  */
 
 /**
+ * The members of a union type: the text split at the `|` of the top level, not at the ones in quotes, in template
+ * literal types or in brackets (`'a|b' | (() => void)` has two members). A member in parentheses is split too.
  * @param {string} text
  * @returns {string[]}
  */
-const stripNullish = (text) =>
-    text
-        .split('|')
-        .map((part) => part.trim())
-        .filter((part) => part && part !== 'undefined' && part !== 'null');
+export function splitUnion(text) {
+    /** @type {string[]} */
+    const parts = [];
+    /** @type {string | undefined} */
+    let quote;
+    let depth = 0;
+    let start = 0;
+    for (let index = 0; index < text.length; index++) {
+        const char = text[index];
+        if (quote) {
+            if (char === '\\') {
+                index++;
+            } else if (char === quote) {
+                quote = undefined;
+            }
+        } else if (char === "'" || char === '"' || char === '`') {
+            quote = char;
+        } else if (char === '(' || char === '[' || char === '{' || char === '<') {
+            depth++;
+        } else if (char === ')' || char === ']' || char === '}' || (char === '>' && text[index - 1] !== '=')) {
+            depth--;
+        } else if (char === '|' && depth === 0) {
+            parts.push(text.slice(start, index));
+            start = index + 1;
+        }
+    }
+    parts.push(text.slice(start));
+    return parts.flatMap((input) => {
+        const part = input.trim();
+        if (part.startsWith('(') && part.endsWith(')') && isWrapped(part)) {
+            return splitUnion(part.slice(1, -1));
+        }
+        return part ? [part] : [];
+    });
+}
 
 /**
+ * Whether the parentheses at the start and at the end of a type are the same pair: `('a' | 'b')`, not `(a) => (b)`.
  * @param {string} part
  * @returns {boolean}
  */
-export const isStringLiteral = (part) => /^(['"`]).*\1$/.test(part);
+function isWrapped(part) {
+    let depth = 0;
+    /** @type {string | undefined} */
+    let quote;
+    for (let index = 0; index < part.length - 1; index++) {
+        const char = part[index];
+        if (quote) {
+            if (char === '\\') {
+                index++;
+            } else if (char === quote) {
+                quote = undefined;
+            }
+        } else if (char === "'" || char === '"' || char === '`') {
+            quote = char;
+        } else if (char === '(') {
+            depth++;
+        } else if (char === ')' && --depth === 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * The members of a union type but `undefined` and `null`.
+ * @param {string} text
+ * @returns {string[]}
+ */
+const stripNullish = (text) => splitUnion(text).filter((part) => part !== 'undefined' && part !== 'null');
+
+/**
+ * A string literal type: `'a'`, `"a"`, or a template literal type without placeholders (`\`a\``).
+ * @param {string} part
+ * @returns {boolean}
+ */
+export const isStringLiteral = (part) =>
+    /^'(?:[^'\\]|\\.)*'$/.test(part) || /^"(?:[^"\\]|\\.)*"$/.test(part) || /^`(?:[^`\\$]|\\.|\$(?!\{))*`$/.test(part);
+
+/**
+ * A string type that is not a literal: `string`, or a template literal type with placeholders (`\`${number}px\``).
+ * @param {string} part
+ * @returns {boolean}
+ */
+const isStringType = (part) => part === 'string' || (/^`[\s\S]*`$/.test(part) && !isStringLiteral(part));
 
 /**
  * @param {string} part
@@ -32,10 +108,11 @@ export const isStringLiteral = (part) => /^(['"`]).*\1$/.test(part);
 const isNumberLiteral = (part) => /^-?\d+(\.\d+)?$/.test(part);
 
 /**
+ * The value of a string literal type, without its quotes and escapes.
  * @param {string} part
  * @returns {string}
  */
-export const unquote = (part) => part.slice(1, -1);
+export const unquote = (part) => part.slice(1, -1).replace(/\\([\s\S])/g, '$1');
 
 /**
  * @param {Declaration} declaration
@@ -82,11 +159,12 @@ export function inferControl(typeText) {
     if (parts.every(isNumberLiteral)) {
         return { control: { type: 'select' }, options: parts.map(Number), type: 'number' };
     }
-    if (parts.length === 1 && parts[0] === 'number') {
-        return { control: { type: 'number' }, type: 'number' };
-    }
-    if (parts.length === 1 && parts[0] === 'string') {
+    // `'auto' | string`, `` `${number}px` ``: any string, the literals are only suggestions.
+    if (parts.every((part) => isStringLiteral(part) || isStringType(part))) {
         return { control: { type: 'text' }, type: 'string' };
+    }
+    if (parts.every((part) => isNumberLiteral(part) || part === 'number')) {
+        return { control: { type: 'number' }, type: 'number' };
     }
     return { control: false };
 }

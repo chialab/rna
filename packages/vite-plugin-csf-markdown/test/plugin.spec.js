@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +70,14 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
     });
 
+    it('composes the story: its render reads the parameters, its decorators apply', () => {
+        expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
+    });
+
+    it('writes a source with a code fence in a longer fence', () => {
+        expect(markdown).toContain('````tsx [Markdown]\n```js\nconsole.log(1);\n```\n````');
+    });
+
     it('writes a code group as a heading for every tab', () => {
         expect(markdown).toContain('#### npm\n\n```sh\nnpm install button\n```');
     });
@@ -89,9 +97,77 @@ describe('blocks of the project', async () => {
     });
 });
 
+describe('globals of the pages', () => {
+    /**
+     * Run with a time zone of the process, and check that the pages did not change it, nor left their globals.
+     * @param {() => Promise<string | undefined>} render
+     */
+    async function check(render) {
+        const timeZone = process.env.TZ;
+        process.env.TZ = 'Asia/Tokyo';
+        try {
+            const markdown = await render();
+            expect(markdown).toContain('Element: defined. Registry: object. Time zone: UTC.');
+            expect(typeof globalThis.customElements).toBe('undefined');
+            expect(process.env.TZ).toBe('Asia/Tokyo');
+            expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Asia/Tokyo');
+        } finally {
+            if (timeZone === undefined) {
+                delete process.env.TZ;
+            } else {
+                process.env.TZ = timeZone;
+            }
+        }
+    }
+
+    it('are set only while the pages render, in a build', async () => {
+        await check(() => build({}, [], 'globals'));
+    });
+
+    it('are set only while the pages render, in dev', async () => {
+        const plugin = markdownPlugin({ input: [] });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            await check(async () => (await plugin.api.render([join(fixture, 'globals.mdx')]))[0]);
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('front matter', () => {
+    it('quotes the values that YAML does not read as the same string', async () => {
+        const markdown = await build({}, [], 'meta');
+        expect(markdown).toContain(
+            '---\ntitle: "@scope: Input"\ncategory: Components/Forms\ndescription: "Inputs: text, numbers # and more"\ntags: "true"\n---'
+        );
+    });
+
+    it('writes the last part of the title as the title, the others as the category', async () => {
+        const markdown = await build();
+        expect(markdown).toContain('---\ntitle: Button\ncategory: Fixture\n---');
+    });
+});
+
 describe('without the project annotations', () => {
     it('writes the stories without their source', async () => {
         const markdown = await build({}, []);
+        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).not.toContain('<button>Save</button>');
+    });
+
+    it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
+        const markdown = await build({}, [csfPlugin({ stories: ['*.stories.js'] })]);
         expect(markdown).toContain('```tsx [Primary Action]\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
@@ -103,6 +179,34 @@ describe('API of the elements', () => {
         expect(markdown).toContain('### Element: `<fixture-button>`');
         expect(markdown).toContain('A button of the fixture.');
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
+        // The default value has backticks: the inline code has more.
+        expect(markdown).toContain('- **icon** (default: `` `<svg></svg>` ``) — The template of the icon.');
+    });
+
+    it('is loaded only for the elements of the page', async () => {
+        /** The elements of the project: their API is loaded (analyzed) only when asked. */
+        /** @type {import('vite').Plugin} */
+        const elements = {
+            name: 'elements',
+            resolveId: (id) => (id === 'virtual:custom-elements' ? '\0elements' : null),
+            load: (id) =>
+                id === '\0elements'
+                    ? `export const keys = ['fixture-button', 'other-element'];
+export const load = async (tag) => {
+    (globalThis.__csfMarkdownLoaded ??= []).push(tag);
+};`
+                    : null,
+        };
+        try {
+            globalThis.__csfMarkdownLoaded = [];
+            await build({ plugins: [elements] });
+            expect(globalThis.__csfMarkdownLoaded).toEqual(['fixture-button']);
+            globalThis.__csfMarkdownLoaded = [];
+            await build({ plugins: [elements] }, [], 'stub');
+            expect(globalThis.__csfMarkdownLoaded).toEqual([]);
+        } finally {
+            Reflect.deleteProperty(globalThis, '__csfMarkdownLoaded');
+        }
     });
 
     it('is not written without the analysis', async () => {
@@ -134,6 +238,49 @@ describe('dev', () => {
         } finally {
             await server.close();
             await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('dev, after a change', () => {
+    it('evaluates the pages again only when they are asked', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const value = join(root, 'value.js');
+        // Every evaluation of the module is counted.
+        const write = (text) =>
+            writeFile(
+                value,
+                `globalThis.__csfMarkdownRuns = (globalThis.__csfMarkdownRuns ?? 0) + 1;\nexport default '${text}';\n`
+            );
+        await write('one');
+        await writeFile(join(root, 'page.mdx'), "import value from './value.js';\n\nValue: {value}\n");
+        const plugin = markdownPlugin({ input: [] });
+        const server = await createServer({
+            root,
+            configFile: false,
+            cacheDir: join(root, 'cache'),
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            globalThis.__csfMarkdownRuns = 0;
+            expect((await plugin.api.render([join(root, 'page.mdx')]))[0]).toContain('Value: one');
+            expect(globalThis.__csfMarkdownRuns).toBe(1);
+
+            await write('two');
+            server.watcher.emit('change', value);
+            // Nothing is evaluated until a page is asked.
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            expect(globalThis.__csfMarkdownRuns).toBe(1);
+
+            expect((await plugin.api.render([join(root, 'page.mdx')]))[0]).toContain('Value: two');
+            expect(globalThis.__csfMarkdownRuns).toBe(2);
+        } finally {
+            Reflect.deleteProperty(globalThis, '__csfMarkdownRuns');
+            await server.close();
+            await rm(root, { recursive: true, force: true });
         }
     });
 });

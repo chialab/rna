@@ -17,6 +17,42 @@ import { escapeRegExp, literal } from './utils.js';
  * (`{ 'my-docs/blocks': '/abs/blocks.js' }`).
  */
 
+/**
+ * An mdast node: the types of mdast are not a dependency of the package.
+ * @typedef {any} Node
+ */
+
+/**
+ * The elements whose API a page shows (`<ArgTypes of="tag" />`), in `file.data.argTypes`: the page loads them before
+ * it renders. `true` when one of them is not a literal (`of={tag}`): the page loads them all.
+ * @returns {(tree: Node, file: { data: Record<string, unknown> }) => void}
+ */
+function remarkArgTypes() {
+    return (tree, file) => {
+        /** @type {Set<string>} */
+        const tags = new Set();
+        let all = false;
+        /** @param {Node} node */
+        const visit = (node) => {
+            if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name === 'ArgTypes') {
+                const of = node.attributes?.find(
+                    (/** @type {Node} */ attribute) => attribute.type !== 'mdxJsxAttribute' || attribute.name === 'of'
+                );
+                if (of?.type === 'mdxJsxAttribute' && typeof of.value === 'string') {
+                    tags.add(of.value);
+                } else if (of) {
+                    all = true;
+                }
+            }
+            for (const child of node.children ?? []) {
+                visit(child);
+            }
+        };
+        visit(tree);
+        file.data.argTypes = all || [...tags];
+    };
+}
+
 const HELPERS = normalizePath(fileURLToPath(new URL('./markdown.js', import.meta.url)));
 /** The JSX runtime of React, from this package: the projects of the pages do not depend on React. */
 const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.url)));
@@ -47,8 +83,9 @@ export default function mdxPlugin(options) {
             async handler(value, path) {
                 const compiled = await compile(
                     { path, value },
-                    { remarkPlugins: options.remarkPlugins, jsxImportSource: JSX_SOURCE }
+                    { remarkPlugins: [...(options.remarkPlugins ?? []), remarkArgTypes], jsxImportSource: JSX_SOURCE }
                 );
+                const argTypes = /** @type {string[] | true} */ (compiled.data.argTypes);
                 const components = options.components
                     ? `import * as __components from ${literal(options.components)};`
                     : 'const __components = {};';
@@ -56,7 +93,8 @@ export default function mdxPlugin(options) {
 ${components}
 ${String(compiled.value).replace(/export\s+default\s+function\s+MDXContent\s*\(/, 'function MDXContent(')}
 
-export default renderToString(MDXContent({ components: { ...__components } })).replace(/\\n{2,}/gm, '\\n\\n');
+await __components.loadArgTypes?.(${argTypes === true ? '' : literal(argTypes)});
+export default renderToString(MDXContent({ components: { ...__components } }));
 `;
             },
         },

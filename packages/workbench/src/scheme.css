@@ -19,6 +19,8 @@ wb-app[data-theme='dark'] {
     --wb-color-zinc-900: #fafafa;
     --wb-color-zinc-950: #fff;
     --wb-color-amber-50: #2b1d05;
+    /* The highlight of the search: dark enough for the light text. */
+    --wb-color-amber-200: #78350f;
     --wb-color-amber-600: #fbbf24;
     --wb-color-amber-700: #fcd34d;
     --wb-color-violet-50: #1e1033;

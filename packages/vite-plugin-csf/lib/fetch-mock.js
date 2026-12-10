@@ -58,11 +58,8 @@ function respond(route) {
  * @returns {Promise<Response>}
  */
 async function mockedFetch(input, init) {
-    const request = typeof input === 'object' && !(input instanceof URL) ? input : undefined;
-    const url = new URL(
-        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-        globalThis.location?.href
-    );
+    const request = input instanceof Request ? input : undefined;
+    const url = new URL(request ? request.url : String(input), globalThis.location?.href);
     for (const routes of [...mounted.values()].reverse()) {
         for (const route of routes) {
             if (route.matcher(url, init ?? request)) {

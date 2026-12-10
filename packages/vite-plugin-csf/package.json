@@ -16,8 +16,8 @@
       "types": "./client.d.ts"
     },
     "./decorators": {
-      "types": "./types/decorators.d.ts",
-      "default": "./lib/decorators.js"
+      "types": "./types/fetch-mock.d.ts",
+      "default": "./lib/fetch-mock.js"
     },
     "./page": {
       "types": "./types/page.d.ts",

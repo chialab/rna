@@ -1,19 +1,7 @@
-import { storyNameFromExport, toId } from './ids.js';
+import { storyId, storyNameFromExport } from './ids.js';
 
 /**
  * @import { Args, ArgTypes, ComponentAnnotations, Parameters, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
- */
-
-/**
- * The options of a run of a story.
- * @typedef {Object} RunOptions
- * @property {HTMLElement} canvasElement The element the story is mounted in.
- * @property {Args} [args] Args that replace the ones of the story.
- * @property {Record<string, unknown>} [globals]
- * @property {'story' | 'docs'} [viewMode]
- * @property {boolean} [play] Run the `play` function of the story. Default: `true`.
- * @property {(info: { source?: string; args: Args }) => void} [onRendered] Called once the story is mounted, before `play`
- * runs, and again after every `update` of the run, with the args it rendered with.
  */
 
 /**
@@ -28,6 +16,17 @@ import { storyNameFromExport, toId } from './ids.js';
  * @property {Args} [args] Args that replace the ones of the story.
  * @property {Record<string, unknown>} [globals]
  * @property {'story' | 'docs'} [viewMode]
+ */
+
+/**
+ * The options of a run of a story: the ones of a render, with the element the story is mounted in, whether the `play`
+ * function of the story runs (default: `true`), and `onRendered`, called once the story is mounted, before `play`
+ * runs, and again after every `update` of the run, with the args it rendered with.
+ * @typedef {RenderOptions & {
+ *     canvasElement: HTMLElement;
+ *     play?: boolean;
+ *     onRendered?: (info: { source?: string; args: Args }) => void;
+ * }} RunOptions
  */
 
 /**
@@ -88,14 +87,6 @@ export function mergeParameters(...sources) {
 }
 
 /**
- * @param {(ArgTypes | undefined)[]} sources
- * @returns {ArgTypes}
- */
-function mergeArgTypes(...sources) {
-    return /** @type {ArgTypes} */ (mergeParameters(...sources));
-}
-
-/**
  * The tags of a story, from the ones of the project, of the meta and of the story, in this order (same as Storybook's
  * `combineTags`): a `!tag` removes the `tag` that comes before it, and it is not a tag itself.
  * @param {(string[] | undefined)[]} sources
@@ -126,15 +117,17 @@ export function combineTags(...sources) {
 export function composeStory(exportName, story, meta, project) {
     const title = meta.title ?? 'Untitled';
     const name = story.name ?? storyNameFromExport(exportName);
-    const id = toId(meta.id ?? title, storyNameFromExport(exportName));
+    const id = storyId({ id: meta.id, title }, exportName);
     const tags = combineTags(project.tags, meta.tags, story.tags);
     /** @type {Args} */
     const args = { ...project.args, ...meta.args, ...story.args };
-    const argTypes = mergeArgTypes(
-        project.inferArgTypes?.({ component: meta.component }),
-        project.argTypes,
-        meta.argTypes,
-        story.argTypes
+    const argTypes = /** @type {ArgTypes} */ (
+        mergeParameters(
+            project.inferArgTypes?.({ component: meta.component }),
+            project.argTypes,
+            meta.argTypes,
+            story.argTypes
+        )
     );
     const parameters = mergeParameters(project.parameters, meta.parameters, story.parameters);
     // Story decorators are the innermost, project decorators the outermost.

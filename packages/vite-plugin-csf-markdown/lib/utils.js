@@ -1,3 +1,5 @@
+import { toMarkdown } from 'mdast-util-to-markdown';
+
 /**
  * Characters of a JSON string that are not safe in the code of a module: `<` and `>` (a `</script>` when the code ends up
  * in a page) and the separators of lines and paragraphs.
@@ -24,25 +26,13 @@ export function literal(value) {
 export const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 /**
- * The longest run of backticks in a text.
- * @param {string} text
- * @returns {number}
- */
-const longestBackticks = (text) => Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
-
-/**
- * A text as inline code: the backticks around it are more than the ones in it, and the new lines (spaces in inline
- * code) do not break the line of a list item.
+ * A text as inline code, with as many backticks around it as needed. The new lines (spaces in inline code) are replaced
+ * by spaces, so they do not break the line of a list item.
  * @param {string} text
  * @returns {string}
  */
 export function inlineCode(text) {
-    const value = text.replace(/\r?\n/g, ' ');
-    const ticks = '`'.repeat(longestBackticks(value) + 1);
-    // A space keeps a backtick at the start or at the end apart from the ones around, and keeps the spaces around the
-    // text: one is removed on each side when rendered.
-    const pad = /^`|`$|^ .*[^ ].* $/.test(value) ? ' ' : '';
-    return `${ticks}${pad}${value}${pad}${ticks}`;
+    return toMarkdown({ type: 'inlineCode', value: text.replace(/\r?\n/g, ' ') }).slice(0, -1);
 }
 
 /**
@@ -52,6 +42,12 @@ export function inlineCode(text) {
  * @returns {string}
  */
 export function codeBlock(code, info = '') {
-    const fence = '`'.repeat(Math.max(3, longestBackticks(code) + 1));
-    return `${fence}${info}\n${code}\n${fence}`;
+    const [, lang, meta] = /^(\S*)\s*(.*)$/s.exec(info) ?? [];
+    const block = toMarkdown({ type: 'code', lang: lang || null, meta: meta || null, value: code }).slice(0, -1);
+    if (code) {
+        return block;
+    }
+    // An empty code has no line in the block of `toMarkdown`: an empty line goes between the opening and closing fences.
+    const end = block.indexOf('\n');
+    return `${block.slice(0, end)}\n\n${block.slice(end + 1)}`;
 }

@@ -961,9 +961,6 @@ importers:
       '@types/picomatch':
         specifier: ^4.0.3
         version: 4.0.3
-      rolldown:
-        specifier: ^1.2.6
-        version: 1.2.9
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -989,9 +986,6 @@ importers:
       custom-elements-manifest:
         specifier: ^2.1.0
         version: 2.1.0
-      rolldown:
-        specifier: ^1.2.6
-        version: 1.2.9
       tinyglobby:
         specifier: ^0.2.17
         version: 0.2.17

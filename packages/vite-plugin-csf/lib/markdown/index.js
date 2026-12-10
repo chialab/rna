@@ -35,8 +35,8 @@ export { remarkDocs };
  * of a site (`components`) and a plain markdown copy of them (`{ plain: null }`). The blocks of a variant are
  * functions: the pages call them through the blocks of the build.
  * @property {string[]} [noExternal] In dev, the packages loaded by the environment instead of Node, because they need
- * its plugins (JSX, sub-imports, …) or a plugin of the environment replaces them (`plugins`). A build bundles every
- * package with the pages.
+ * its plugins (JSX, sub-imports, …) or a plugin of the environment replaces them (`plugins`). The packages of `blocks`
+ * always are. A build bundles every package with the pages.
  * @property {Plugin[]} [plugins] More plugins of the markdown environment only.
  */
 
@@ -84,6 +84,12 @@ const NO_EXTERNAL = ['@chialab/vite-plugin-csf'];
  * imports it with Node; in a build, it is bundled with the pages, as every other package.
  */
 const REACT = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
+
+/**
+ * The package of a module imported by name (`@scope/name/sub` → `@scope/name`), `undefined` for a path.
+ * @param {string} id
+ */
+const packageOf = (id) => id.match(/^(?:@[^/]+\/)?[^./][^/]*/)?.[0];
 
 /**
  * Logs of the build that are expected: the modules that replace packages may miss exports, and the bundle is not meant
@@ -299,7 +305,15 @@ function virtualPlugin(options) {
  * @returns {{ plugins: Plugin[]; api: MarkdownApi }}
  */
 export default function markdownPlugin(options) {
-    const noExternal = [...NO_EXTERNAL, ...(options.noExternal ?? [])];
+    // The packages of the blocks too: Vite leaves the imports of an external package to Node, without resolving them,
+    // so the pages would get the blocks of the package instead of the markdown ones. It matches packages by name.
+    const noExternal = [
+        ...new Set([
+            ...NO_EXTERNAL,
+            ...(options.blocks ?? []).flatMap((id) => packageOf(id) ?? []),
+            ...(options.noExternal ?? []),
+        ]),
+    ];
     /** @type {'serve' | 'build'} */
     let command = 'serve';
     /** @type {string | undefined} */

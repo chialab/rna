@@ -365,6 +365,28 @@ describe('dev', () => {
             await rm(cacheDir, { recursive: true, force: true });
         }
     });
+    it('replaces the blocks of an installed package, that Node would import', async () => {
+        // An installed package is external in dev: Vite leaves its imports to Node, without resolving them.
+        const plugin = markdownPlugin({ input: [], blocks: ['tinyglobby'] });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            const [markdown] = await plugin.api.render([join(fixture, 'installed.mdx')]);
+            expect(markdown).toContain('title: Installed');
+            expect(markdown).toContain('# Blocks of an installed package');
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('dev, after a change', () => {

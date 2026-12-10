@@ -104,9 +104,7 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
     return entries;
 }
 
-export const INDEXER_PLUGIN = 'workbench-indexer';
-
-/** The api of the indexer, for the plugins that build on the docs pages (found by `INDEXER_PLUGIN`). */
+/** The api of the indexer, for the plugins that build on the docs pages. */
 export interface IndexerApi {
     /** The entries of the MDX pages, as `virtual:workbench/index` has them. */
     docsIndex(): IndexEntry[];
@@ -118,7 +116,7 @@ const INDEX_ID = 'virtual:workbench/index';
  * The index of the workbench, `virtual:workbench/index`: the stories of `virtual:csf/index` and, after them, the MDX
  * pages found by the globs of `docs`, with a lazy `import()` of every page.
  */
-export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
+export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> & { api: IndexerApi } {
     let root = process.cwd();
     /** The entries the module was made with, to know whether a change of a file changes them. */
     let loaded: string | undefined;
@@ -130,7 +128,7 @@ export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
     };
 
     return {
-        name: INDEXER_PLUGIN,
+        name: 'workbench-indexer',
 
         api: { docsIndex },
 

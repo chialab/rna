@@ -9,7 +9,7 @@ import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/c
 import { applyInheritance } from '@chialab/cem-analyzer/helpers';
 import picomatch from 'picomatch';
 import { globSync } from 'tinyglobby';
-import { createFilter, normalizePath } from 'vite';
+import { normalizePath } from 'vite';
 
 /**
  * @typedef {((sourceFile: SourceFile) => string | null | void) | Record<string, string> | string} ModulePath
@@ -41,13 +41,12 @@ function modulePathOf(modulePath) {
 
 /**
  * @param {SourceFile[]} sourceFiles
- * @param {ModulePath} [modulePath]
+ * @param {(sourceFile: SourceFile) => string} toPath
  * @return {Record<string, SourceFile[]>}
  */
-function groupSourceFiles(sourceFiles, modulePath) {
+function groupSourceFiles(sourceFiles, toPath) {
     /** @type {Record<string, SourceFile[]>} */
     const grouped = {};
-    const toPath = modulePathOf(modulePath);
     sourceFiles.forEach((sourceFile) => {
         const path = toPath(sourceFile);
         grouped[path] ??= [];
@@ -210,7 +209,7 @@ export function elementManifest(manifest, tag) {
  * @returns {Plugin<CemPluginApi>}
  */
 export default function cemPlugin({
-    include = /\.(j|t)sx?$/,
+    include = /\.(ts|[jt]sx)$/,
     exclude,
     plugins = [],
     fileName = 'custom-elements.json',
@@ -227,7 +226,6 @@ export default function cemPlugin({
      * @type {Map<string, Set<SourceFile>>}
      */
     const sourceFiles = new Map();
-    const filter = createFilter(include, exclude);
     let root = process.cwd();
     let command = 'build';
 
@@ -503,12 +501,13 @@ export default function cemPlugin({
         },
 
         transform: {
+            // Never the declarations (`.d.ts`).
             filter: {
-                id: /(?<!\.d)\.(m?ts|[jt]sx)$/,
+                id: { include, exclude: [/\.d\.[cm]?ts$/, ...[exclude ?? []].flat()] },
             },
             async handler(code, id) {
                 // With `sources`, the manifest is made of them, not of the files of the build.
-                if (command !== 'build' || fileName === false || sourceGlobs || !filter(id) || id.match(/\.d\.ts$/)) {
+                if (command !== 'build' || fileName === false || sourceGlobs) {
                     return null;
                 }
                 sourceFiles.get(this.environment.name ?? '')?.add(await createSourceFile(id, code));
@@ -535,7 +534,7 @@ export default function cemPlugin({
                 const name = this.environment.name ?? '';
                 const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
                 sourceFiles.delete(name);
-                const grouped = groupSourceFiles(sourceFilesArr, modulePath);
+                const grouped = groupSourceFiles(sourceFilesArr, toModulePath);
                 customElementsManifest = await bundle(grouped, {
                     plugins: [...plugins],
                     thirdPartyManifests,

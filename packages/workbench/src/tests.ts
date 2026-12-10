@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
+import picomatch from 'picomatch';
 import { globSync } from 'tinyglobby';
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import type { Reporter, TestCase, TestModule, Vitest } from 'vitest/node';
@@ -26,29 +27,20 @@ export interface TestsOptions {
 
 const STATES = { passed: 'passed', failed: 'failed', skipped: 'skipped', pending: 'idle' } as const;
 
+/** The path of a file relative to the root, with `/` (on Windows too). */
+const relativePath = (root: string, file: string): string => relative(root, file).replaceAll('\\', '/');
+
 /** The directory of the closest `package.json` of a file, relative to the root (`''`: the root, or none). */
-function packageOf(root: string, file: string, cache: Map<string, string>): string {
-    const start = dirname(resolve(root, file));
-    const visited: string[] = [];
-    let directory = start;
-    let found = '';
-    while (relative(root, directory) && !relative(root, directory).startsWith('..')) {
-        const cached = cache.get(directory);
-        if (cached !== undefined) {
-            found = cached;
-            break;
+function packageOf(root: string, file: string): string {
+    for (let directory = dirname(resolve(root, file)); ; directory = dirname(directory)) {
+        const path = relativePath(root, directory);
+        if (!path || path.startsWith('..')) {
+            return '';
         }
-        visited.push(directory);
         if (existsSync(resolve(directory, 'package.json'))) {
-            found = relative(root, directory).replaceAll('\\', '/');
-            break;
+            return path;
         }
-        directory = dirname(directory);
     }
-    for (const item of visited) {
-        cache.set(item, found);
-    }
-    return found;
 }
 
 /**
@@ -73,7 +65,6 @@ export default function testsPlugin(options: TestsOptions): Plugin {
         configureServer(server) {
             const root = server.config.root;
             const snapshot: TestsSnapshot = emptySnapshot();
-            const packages = new Map<string, string>();
             let vitest: Promise<Vitest> | undefined;
             let sendTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -88,18 +79,25 @@ export default function testsPlugin(options: TestsOptions): Plugin {
             };
 
             const reportOf = (file: string): TestFileReport => {
-                snapshot.files[file] ??= { file, package: packageOf(root, file, packages), state: 'idle', tests: [] };
+                snapshot.files[file] ??= { file, package: packageOf(root, file), state: 'idle', tests: [] };
                 return snapshot.files[file];
             };
 
+            // The test files among the changed ones, without globbing them all again: the negated globs are ignored.
+            const isTest = picomatch(
+                options.include.filter((glob) => !glob.startsWith('!')),
+                { ignore: options.include.filter((glob) => glob.startsWith('!')).map((glob) => glob.slice(1)) }
+            );
             const list = () => {
                 for (const file of globSync(options.include, { cwd: root })) {
                     reportOf(file);
                 }
             };
 
-            const fileOf = (module: TestModule): TestFileReport =>
-                reportOf(relative(root, module.moduleId).replaceAll('\\', '/'));
+            const fileOf = (module: TestModule): TestFileReport => reportOf(relativePath(root, module.moduleId));
+            /** A test file whose run starts. */
+            const start = (moduleId: string) =>
+                Object.assign(reportOf(relativePath(root, moduleId)), { state: 'running', tests: [], error: undefined });
 
             const caseOf = (test: TestCase): TestCaseReport => {
                 const result = test.result();
@@ -113,7 +111,7 @@ export default function testsPlugin(options: TestsOptions): Plugin {
 
             const reporter: Reporter = {
                 onTestModuleStart(module) {
-                    Object.assign(fileOf(module), { state: 'running', tests: [], error: undefined });
+                    start(module.moduleId);
                     sendSoon();
                 },
                 onTestCaseResult(test) {
@@ -171,11 +169,7 @@ export default function testsPlugin(options: TestsOptions): Plugin {
                     const instance = await create();
                     const specs = await instance.globTestSpecifications(files?.map((file) => resolve(root, file)));
                     for (const spec of specs) {
-                        Object.assign(reportOf(relative(root, spec.moduleId).replaceAll('\\', '/')), {
-                            state: 'running',
-                            tests: [],
-                            error: undefined,
-                        });
+                        start(spec.moduleId);
                     }
                     snapshot.status = 'running';
                     send();
@@ -219,13 +213,14 @@ export default function testsPlugin(options: TestsOptions): Plugin {
             const refresh = (file: string) => {
                 invalidate(file);
                 void vitest?.then((instance) => instance.clearSpecificationsCache()).catch(() => undefined);
-                const before = Object.keys(snapshot.files).length;
-                if (existsSync(file)) {
-                    list();
-                } else {
-                    delete snapshot.files[relative(root, file).replaceAll('\\', '/')];
-                }
-                if (Object.keys(snapshot.files).length !== before) {
+                const path = relativePath(root, file);
+                if (!existsSync(file)) {
+                    if (path in snapshot.files) {
+                        delete snapshot.files[path];
+                        sendSoon();
+                    }
+                } else if (isTest(path) && !(path in snapshot.files)) {
+                    reportOf(path);
                     sendSoon();
                 }
             };

@@ -1,11 +1,10 @@
 import { resolve } from 'node:path';
 import type { IndexEntry } from '@chialab/vite-plugin-csf';
-import { MARKDOWN_PLUGIN, type MarkdownApi } from '@chialab/vite-plugin-csf-markdown';
+import type { MarkdownApi } from '@chialab/vite-plugin-csf-markdown';
 import { marked } from 'marked';
 import type { Plugin } from 'vite';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
-import { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import { escapeHtml, trimEnd, trimStart } from './utils.ts';
 
 export interface ExportOptions {
@@ -26,6 +25,10 @@ export interface ExportOptions {
 interface PagesExportOptions extends ExportOptions {
     /** Title of the site, of `llms.txt` and of `llms-full.txt`. */
     title: string;
+    /** The markdown of the MDX pages (`@chialab/vite-plugin-csf-markdown`). */
+    markdown: MarkdownApi;
+    /** The entries of the MDX pages (`indexer.ts`). */
+    docsIndex: () => IndexEntry[];
 }
 
 interface Page {
@@ -63,15 +66,10 @@ export function describePage(markdown: string): string {
 export default function exportPlugin(options: PagesExportOptions): Plugin {
     let root = process.cwd();
     let base = '/';
-    let markdown: MarkdownApi | undefined;
-    let indexer: IndexerApi | undefined;
 
     /** The pages of the given docs entries, in order; the ones that cannot be rendered are left out. */
     const render = async (entries: IndexEntry[]): Promise<Page[]> => {
-        if (!markdown) {
-            throw new Error('The markdown of the pages needs `@chialab/vite-plugin-csf-markdown`.');
-        }
-        const rendered = await markdown.render(entries.map((entry) => resolve(root, entry.importPath.slice(1))));
+        const rendered = await options.markdown.render(entries.map((entry) => resolve(root, entry.importPath.slice(1))));
         return entries.flatMap((entry, index) => {
             const page = rendered[index];
             if (page === undefined) {
@@ -135,8 +133,6 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
         configResolved(config) {
             root = config.root;
             base = config.base.endsWith('/') ? config.base : `${config.base}/`;
-            markdown = config.plugins.find((plugin) => plugin.name === MARKDOWN_PLUGIN)?.api as MarkdownApi | undefined;
-            indexer = config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as IndexerApi | undefined;
         },
 
         configureServer(server) {
@@ -157,7 +153,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
                 }
                 try {
                     // Only the page asked for: `llms.txt` and `llms-full.txt` need them all.
-                    const entries = (indexer?.docsIndex() ?? []).filter((entry) => !id || entry.id === id);
+                    const entries = options.docsIndex().filter((entry) => !id || entry.id === id);
                     const content = entries.length ? files(await render(entries)).get(path) : undefined;
                     if (content === undefined) {
                         next();
@@ -172,7 +168,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
         },
 
         async generateBundle(_, bundle) {
-            const all = await render(indexer?.docsIndex() ?? []);
+            const all = await render(options.docsIndex());
             for (const [fileName, source] of files(all)) {
                 this.emitFile({ type: 'asset', fileName, source });
             }

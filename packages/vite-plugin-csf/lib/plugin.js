@@ -56,7 +56,7 @@ const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
  *   each stories module (`importers`) and of the source code of its stories (`sources`);
  * - `virtual:csf/project`: the project annotations (`export { default as project }`).
  * @param {CsfOptions} options
- * @returns {Plugin<CsfApi>}
+ * @returns {Plugin<CsfApi> & { api: CsfApi }}
  */
 export default function csfPlugin(options) {
     let root = process.cwd();

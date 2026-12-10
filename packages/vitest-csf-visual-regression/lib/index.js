@@ -85,13 +85,7 @@ export default function csfVisualRegressionPlugin({
                 ...(project ? ['@chialab/vite-plugin-csf'] : ['react/jsx-dev-runtime', framework])
             );
             if (project || previewFile) {
-                config.optimizeDeps.entries ??= [];
-                config.optimizeDeps.entries = [
-                    ...(Array.isArray(config.optimizeDeps.entries)
-                        ? config.optimizeDeps.entries
-                        : [config.optimizeDeps.entries]),
-                    ...[project, previewFile].filter((file) => file !== undefined),
-                ];
+                config.optimizeDeps.entries = [config.optimizeDeps.entries ?? [], project ?? [], previewFile ?? []].flat();
             }
 
             config.test ??= {};
@@ -194,8 +188,8 @@ export default function csfVisualRegressionPlugin({
 }
 
 /**
- * The imports of the test code that prepare the rendering of the stories, and the `renderStory(exportName, story,
- * canvasElement)` function that renders one of them.
+ * The imports of the test code that prepare the rendering of the stories, and the stories to test (`testedStories`):
+ * their export name, their annotations and the function that renders them in a canvas element.
  * @param {{ project?: string, framework: string, previewFile?: string }} options
  * @returns {string}
  */
@@ -205,7 +199,7 @@ function renderCode({ project, framework, previewFile }) {
         // The stories of @chialab/vite-plugin-csf: composed with their meta and the project annotations, rendered by
         // the adapter of the project.
         return `
-    const { composeStory, mergeParameters } = await import('@chialab/vite-plugin-csf');
+    const { combineTags, composeStories, mergeParameters } = await import('@chialab/vite-plugin-csf');
     const { default: projectAnnotations } = await import(${JSON.stringify(project)});
     ${preview}
     const { default: previewDefault, ...previewExports } = ${previewFile ? 'previewAnnotations' : '{}'};
@@ -222,10 +216,14 @@ function renderCode({ project, framework, previewFile }) {
         loaders: [...(projectAnnotations.loaders ?? []), ...(preview.loaders ?? [])],
         tags: [...(projectAnnotations.tags ?? []), ...(preview.tags ?? [])],
     };
-    const projectTags = annotations.tags;
-    const isStory = (exportName, story) => exportName !== 'default' && !exportName.startsWith('__') && !!story && typeof story === 'object';
-    const renderStory = (exportName, story, canvasElement) =>
-        composeStory(exportName, story, stories.default ?? {}, annotations).run({ canvasElement });
+    // The stories of the module (in the order of \`__namedExportsOrder\`) that are objects and have the \`test\` tag, after
+    // the default tags of Storybook.
+    const testedStories = Object.entries(composeStories({ ...stories, default: meta }, annotations))
+        .filter(([exportName]) => {
+            const story = stories[exportName];
+            return !!story && typeof story === 'object' && combineTags(['dev', 'test'], annotations.tags, meta.tags, story.tags).includes('test');
+        })
+        .map(([exportName, composed]) => [exportName, stories[exportName], (canvasElement) => composed.run({ canvasElement })]);
     const setup = async () => {};`;
     }
     return `
@@ -238,8 +236,30 @@ function renderCode({ project, framework, previewFile }) {
     });
 
     const projectTags = ${previewFile ? '(previewAnnotations.default ?? previewAnnotations).tags ?? []' : '[]'};
-    const isStory = (exportName, story) => exportName !== 'default' && !!story && typeof story === 'object' && typeof story.render === 'function';
-    const renderStory = (exportName, story, canvasElement) => framework.renderStory(story, canvasElement);
+    // The exports that are stories for Storybook: \`includeStories\` and \`excludeStories\` of the meta.
+    const matches = (exportName, pattern) => Array.isArray(pattern) ? pattern.includes(exportName) : !!exportName.match(pattern);
+    // The tags of a story, combined as Storybook does: its default tags, then the ones of the project, of the meta and
+    // of the story, where \`!tag\` removes a tag.
+    const tagsOf = (story) =>
+        ['dev', 'test', ...projectTags, ...(meta.tags ?? []), ...(story.tags ?? [])].reduce((tags, tag) => {
+            if (tag.startsWith('!')) {
+                tags.delete(tag.slice(1));
+            } else {
+                tags.add(tag);
+            }
+            return tags;
+        }, new Set());
+    const testedStories = Object.entries(stories)
+        .filter(([exportName, story]) =>
+            exportName !== 'default' &&
+            !!story &&
+            typeof story === 'object' &&
+            typeof story.render === 'function' &&
+            (!meta.includeStories || matches(exportName, meta.includeStories)) &&
+            (!meta.excludeStories || !matches(exportName, meta.excludeStories)) &&
+            tagsOf(story).has('test')
+        )
+        .map(([exportName, story]) => [exportName, story, (canvasElement) => framework.renderStory(story, canvasElement)]);
     const setup = () => framework.setProjectAnnotations(${previewFile ? '[previewAnnotations]' : '[]'}).beforeAll();`;
 }
 
@@ -255,6 +275,9 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
     const { vi } = await import('@chialab/vitest-csf-visual-regression/client');
     const { commands, page, userEvent } = await import('vitest/browser');
     const stories = await import(${JSON.stringify(`./${fileName}`)});
+    const meta = stories.default ?? {};
+    // A length in pixels, or any CSS length.
+    const px = (value) => typeof value === 'number' ? value + 'px' : value;
     ${renderCode({ project, framework, previewFile })}
 
     beforeAll(async () => {
@@ -271,7 +294,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
             canvasElement.style.display = 'block';
             canvasElement.style.width = 'fit-content';
             canvasElement.style.height = 'fit-content';
-            canvasElement.style.padding = '${typeof padding === 'number' ? `${padding}px` : padding}';
+            canvasElement.style.padding = px(${JSON.stringify(padding)});
             document.body.appendChild(canvasElement);
         });
         afterEach(async () => {
@@ -286,30 +309,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
             await commands._csfVisualRegressionResetSize();
         });
 
-        const meta = stories.default ?? {};
-        // The exports that are stories for Storybook: \`includeStories\` and \`excludeStories\` of the meta.
-        const matches = (exportName, pattern) => Array.isArray(pattern) ? pattern.includes(exportName) : !!exportName.match(pattern);
-        // The tags of a story, combined as Storybook does: its default tags, then the ones of the project, of the meta
-        // and of the story, where \`!tag\` removes a tag.
-        const tagsOf = (story) =>
-            ['dev', 'test', ...projectTags, ...(meta.tags ?? []), ...(story.tags ?? [])].reduce((tags, tag) => {
-                if (tag.startsWith('!')) {
-                    tags.delete(tag.slice(1));
-                } else {
-                    tags.add(tag);
-                }
-                return tags;
-            }, new Set());
-        const isTested = (exportName, story) =>
-            (!meta.includeStories || matches(exportName, meta.includeStories)) &&
-            (!meta.excludeStories || !matches(exportName, meta.excludeStories)) &&
-            tagsOf(story).has('test');
-
-        for (const storyName in stories) {
-            const story = stories[storyName];
-            if (!isStory(storyName, story) || !isTested(storyName, story)) {
-                continue;
-            }
+        for (const [storyName, story, renderStory] of testedStories) {
             // The options of the meta are the defaults of the ones of its stories.
             const options = { ...meta.visualRegression, ...story.visualRegression };
             if (meta.visualRegression?.mock && story.visualRegression?.mock) {
@@ -332,17 +332,17 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                     }
                 }
                 if (options.width) {
-                    canvasElement.style.width = typeof options.width === 'number' ? options.width + 'px' : options.width;
+                    canvasElement.style.width = px(options.width);
                 }
                 if (options.height) {
-                    canvasElement.style.height = typeof options.height === 'number' ? options.height + 'px' : options.height;
+                    canvasElement.style.height = px(options.height);
                 }
                 if (options.padding) {
-                    canvasElement.style.padding = typeof options.padding === 'number' ? options.padding + 'px' : options.padding;
+                    canvasElement.style.padding = px(options.padding);
                 }
 
                 await options.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
-                const rendered = await renderStory(storyName, story, canvasElement);
+                const rendered = await renderStory(canvasElement);
                 cleanup = typeof rendered === 'function' ? rendered : undefined;
                 await commands._csfVisualRegressionWaitLoad({ timeout: ${networkIdleTimeout} });
                 await options.afterRender?.({ canvasElement, page, commands, userEvent, vi });

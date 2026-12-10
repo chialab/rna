@@ -1367,6 +1367,9 @@ importers:
       marked:
         specifier: ^18.4.1
         version: 18.4.1
+      picomatch:
+        specifier: ^4.0.7
+        version: 4.0.7
       prismjs:
         specifier: ^1.30.0
         version: 1.30.0
@@ -1377,6 +1380,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.0(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1))
+      '@types/picomatch':
+        specifier: ^4.0.3
+        version: 4.0.3
       '@types/prismjs':
         specifier: ^1.26.6
         version: 1.26.6

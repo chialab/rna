@@ -99,10 +99,12 @@ export interface TagOptions {
 
 export type TagColor = 'zinc' | 'amber' | 'violet' | 'sky' | 'emerald' | 'rose';
 
-export type ResolvedConfig = Required<Omit<WorkbenchConfig, 'fonts'>> & Pick<WorkbenchConfig, 'fonts'>;
+/** The configuration with its defaults: `fonts` stays optional, `undefined` when not set. */
+export type ResolvedConfig = Required<Omit<WorkbenchConfig, 'fonts'>> & { fonts: WorkbenchConfig['fonts'] };
 
 const defaults: ResolvedConfig = {
     title: 'Workbench',
+    fonts: undefined,
     version: '0.0.0',
     commit: '',
     brand: {},

@@ -13,7 +13,7 @@ import type { Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
 import exportPlugin, { type ExportOptions } from './export.ts';
 import indexerPlugin from './indexer.ts';
-import type { MdxOptions } from './options.ts';
+import { type MdxOptions, resolveConfig } from './options.ts';
 import pagesPlugin, { APP_DIR } from './pages.ts';
 import testsPlugin, { type TestsOptions } from './tests.ts';
 
@@ -151,7 +151,7 @@ function findDna(dir: string): string | undefined {
 }
 
 /** The package.json of the DNA of the workbench. */
-const WORKBENCH_DNA = join(dirname(fileURLToPath(import.meta.resolve(DNA))), '..', 'package.json');
+const WORKBENCH_DNA = findDna(APP_DIR);
 
 /**
  * Whether the project has its own DNA, of the same major version as the one of the workbench: the pages then use it,
@@ -159,7 +159,7 @@ const WORKBENCH_DNA = join(dirname(fileURLToPath(import.meta.resolve(DNA))), '..
  */
 export function hasProjectDna(root: string): boolean {
     const file = findDna(root);
-    return !!file && majorOf(file) === majorOf(WORKBENCH_DNA);
+    return !!file && !!WORKBENCH_DNA && majorOf(file) === majorOf(WORKBENCH_DNA);
 }
 
 /**
@@ -168,20 +168,25 @@ export function hasProjectDna(root: string): boolean {
  * `vite build` builds a static site (and the markdown of the docs, in parallel).
  */
 export default function workbench(options: WorkbenchOptions): Plugin[] {
-    const title = options.config?.title ?? 'Workbench';
+    const config = resolveConfig(options.config);
     const docs = options.docs ?? [];
     // The markdown environment renders the MDX pages, for their export: only for a project that has them.
     const markdown = docs.length
         ? markdownPlugin({ ...options.markdown, input: docs, blocks: ['@chialab/workbench/blocks'] })
         : undefined;
+    const csf = csfPlugin({ stories: options.stories, project: options.project });
+    const indexer = indexerPlugin(docs);
+    const { docsIndex } = indexer.api;
     return [
-        configPlugin(options),
-        csfPlugin({ stories: options.stories, project: options.project }),
-        indexerPlugin(docs),
-        ...pagesPlugin({ title }),
+        configPlugin(options, config),
+        csf,
+        indexer,
+        ...pagesPlugin({ title: config.title, entries: () => [...csf.api.index().entries, ...docsIndex()] }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
-        ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title })] : []),
+        ...(markdown
+            ? [...markdown.plugins, exportPlugin({ ...options.export, title: config.title, markdown: markdown.api, docsIndex })]
+            : []),
         ...(options.tests ? [testsPlugin(options.tests)] : []),
         {
             name: 'workbench-deps',

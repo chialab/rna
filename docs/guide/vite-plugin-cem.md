@@ -84,9 +84,9 @@ export default defineConfig({
 #### `include` and `exclude`
 
 Type: `string | RegExp | (string | RegExp)[]`  
-Default: `/\.(j|t)sx?$/`
+Default: `/\.(ts|[jt]sx)$/`
 
-Specify which files to analyze (or not) using glob patterns or regular expressions. By default, all JS and TS files are included.
+Specify which files to analyze (or not) using glob patterns or regular expressions. By default, the TS, TSX and JSX files are included. The declaration files (`.d.ts`) are never analyzed.
 
 #### `plugins`
 

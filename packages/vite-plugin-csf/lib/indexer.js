@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import { parseSync } from 'rolldown/utils';
 import { globSync } from 'tinyglobby';
+import { parseSync } from 'vite';
 import { combineTags, isExportStory, sortExports } from './compose.js';
 import { storyNameFromExport, toId } from './ids.js';
 

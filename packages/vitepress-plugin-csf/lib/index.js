@@ -1,5 +1,6 @@
 import { renderDocs } from './docs.js';
 import { absoluteGlob, indexOf, resolveOptions } from './options.js';
+import { pagerOf, withPager } from './pager.js';
 import plugin from './plugin.js';
 
 export { defineConfig, ROUTE, resolveOptions } from './options.js';
@@ -37,9 +38,11 @@ export function paths(input) {
             // One build renders the pages with the blocks of the site and plain: the build of the site writes the
             // plain markdown (`docs/<id>.md`) from it.
             const { site } = await renderDocs(options);
+            const pager = pagerOf(entries, options);
             return entries.map((entry) => ({
                 params: { id: entry.id },
-                content: entry.type === 'docs' ? (site.get(entry.id) ?? '') : storyPage(entry),
+                content:
+                    entry.type === 'docs' ? withPager(site.get(entry.id) ?? '', pager.get(entry.id)) : storyPage(entry),
             }));
         },
     };

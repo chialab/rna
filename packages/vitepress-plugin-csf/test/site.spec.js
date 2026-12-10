@@ -45,6 +45,13 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(story).not.toContain('class="VPDoc');
     });
 
+    it('links the previous and the next component in the footer of a docs page, not its stories', async () => {
+        const html = await output('components/fixture-button--docs.html');
+        const footer = html.slice(html.indexOf('class="VPDocFooter'));
+        expect(footer).toContain('href="/components/foundations-colors--docs.html"');
+        expect(footer).not.toContain('fixture-button--primary-action');
+    });
+
     it('writes the sidebar of the section of the page only, with the badges of its tags', async () => {
         const html = await output('components/fixture-button--docs.html');
         const sidebar = html.slice(html.indexOf('class="VPSidebar'));

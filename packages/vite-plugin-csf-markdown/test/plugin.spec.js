@@ -97,6 +97,80 @@ describe('blocks of the project', async () => {
     });
 });
 
+describe('the build of the app', () => {
+    /**
+     * Build the fixture with a client that reads the pages in `generateBundle`, like the export of the workbench.
+     * @param {(builder: import('vite').ViteBuilder) => Promise<unknown>} run How the app is built.
+     * @param {import('vite').BuilderOptions} [builderOptions]
+     * @returns {Promise<(string | undefined)[]>} The pages read by the client.
+     */
+    async function buildApp(run, builderOptions) {
+        const tmp = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const plugin = markdownPlugin({ input: { button: 'button.mdx' }, blocks: ['fixture/blocks'] });
+        /** @type {Promise<(string | undefined)[]> | undefined} */
+        let pages;
+        try {
+            const builder = await createBuilder({
+                root: fixture,
+                configFile: false,
+                cacheDir: join(tmp, 'cache'),
+                plugins: [
+                    ...plugin.plugins,
+                    csf(),
+                    {
+                        name: 'consumer',
+                        applyToEnvironment: (environment) => environment.name === 'client',
+                        async generateBundle() {
+                            pages = plugin.api.render([join(fixture, 'button.mdx')]);
+                            // The error of the pages is the result of the test, not of the build.
+                            await pages.catch(() => undefined);
+                        },
+                    },
+                ],
+                publicDir: false,
+                logLevel: 'silent',
+                builder: builderOptions,
+                environments: {
+                    client: { build: { outDir: join(tmp, 'client'), rolldownOptions: { input: './project.js' } } },
+                },
+            });
+            await run(builder);
+            if (!pages) {
+                throw new Error('The client did not read the pages.');
+            }
+            return await pages;
+        } finally {
+            await rm(tmp, { recursive: true, force: true });
+        }
+    }
+
+    it('builds the markdown with the other environments', async () => {
+        const [markdown] = await buildApp((builder) => builder.buildApp());
+        expect(markdown).toContain('```tsx [Primary Action]');
+    });
+
+    it('builds the markdown when a buildApp of the project does not', async () => {
+        let called = false;
+        const [markdown] = await buildApp((builder) => builder.buildApp(), {
+            buildApp: async (builder) => {
+                called = true;
+                await builder.build(/** @type {import('vite').BuildEnvironment} */ (builder.environments.client));
+            },
+        });
+        // The buildApp of the project is kept.
+        expect(called).toBe(true);
+        expect(markdown).toContain('```tsx [Primary Action]');
+    });
+
+    it('fails when the markdown environment is never built', async () => {
+        await expect(
+            buildApp((builder) =>
+                builder.build(/** @type {import('vite').BuildEnvironment} */ (builder.environments.client))
+            )
+        ).rejects.toThrow(/needs a build of the `markdown` environment/);
+    });
+});
+
 describe('globals of the pages', () => {
     /**
      * Run with a time zone of the process, and check that the pages did not change it, nor left their globals.

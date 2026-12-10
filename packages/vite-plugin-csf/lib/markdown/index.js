@@ -98,6 +98,25 @@ const packageOf = (id) => id.match(/^(?:@[^/]+\/)?[^./][^/]*/)?.[0];
 const QUIET = new Set(['SHIMMED_EXPORT', 'MODULE_LEVEL_DIRECTIVE', 'EVAL']);
 
 /**
+ * The native addons (`.node`) are not bundled, which they cannot be: in a build, the bundle requires them by their
+ * absolute path, which works from any folder and on Windows too (`require`, unlike `import`, takes a path).
+ * @type {Plugin}
+ */
+const nativeAddonsPlugin = {
+    name: `${MARKDOWN_PLUGIN}:native`,
+    apply: 'build',
+    // Before the resolution of Vite, which would load the addon as a module.
+    enforce: 'pre',
+    resolveId: {
+        filter: { id: /\.node$/ },
+        async handler(id, importer, options) {
+            const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
+            return resolved && !resolved.external ? { id: resolved.id, external: 'absolute' } : resolved;
+        },
+    },
+};
+
+/**
  * Only in the markdown environment.
  * @param {Plugin} plugin
  * @returns {Plugin}
@@ -607,9 +626,12 @@ export default function markdownPlugin(options) {
         plugins: [
             coordinator,
             builderPlugin,
-            ...[virtualPlugin(options), mdxPlugin(BLOCKS_ID, options.blocks), ...(options.plugins ?? [])].map(
-                markdownOnly
-            ),
+            ...[
+                virtualPlugin(options),
+                mdxPlugin(BLOCKS_ID, options.blocks),
+                nativeAddonsPlugin,
+                ...(options.plugins ?? []),
+            ].map(markdownOnly),
         ],
     };
 }

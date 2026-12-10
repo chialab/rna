@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -427,6 +427,24 @@ describe('dev, after a change', () => {
         } finally {
             Reflect.deleteProperty(globalThis, '__csfMarkdownRuns');
             await server.close();
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('a native addon', () => {
+    it('is left to Node in a build, required by its path', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        try {
+            // A module that loads its addon only when it is used, like the canvas of a PDF library.
+            await writeFile(join(root, 'native.cjs'), "exports.load = () => require('./lib/addon.node');\n");
+            await mkdir(join(root, 'lib'));
+            // Not text: the bundler cannot read it.
+            await writeFile(join(root, 'lib/addon.node'), Buffer.from([0xff, 0xfe, 0x00, 0xc3, 0x28]));
+            await writeFile(join(root, 'page.mdx'), "import { load } from './native.cjs';\n\nLoader: {typeof load}\n");
+            const pages = await renderPageVariants({ root, input: { page: 'page.mdx' } });
+            expect(pages.get('')?.get(normalizePath(join(root, 'page.mdx')))).toContain('Loader: function');
+        } finally {
             await rm(root, { recursive: true, force: true });
         }
     });

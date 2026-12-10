@@ -270,7 +270,7 @@ The blocks of a variant are functions (React components that return markdown): t
 
 #### `noExternal`
 
-In dev, the packages loaded by the environment instead of Node, because they need its plugins (JSX, sub-imports, …) or a plugin replaces them. The packages of `blocks` always are. A build bundles every package with the pages, so the plugins apply to all of them.
+In dev, the packages loaded by the environment instead of Node, because they need its plugins (JSX, sub-imports, …) or a plugin replaces them. The packages of `blocks` always are. A build bundles every package with the pages, so the plugins apply to all of them; only native addons (`.node` files) are required from their path.
 
 #### `plugins`
 

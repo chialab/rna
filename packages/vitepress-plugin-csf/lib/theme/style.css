@@ -41,18 +41,6 @@
     outline-offset: 2px;
 }
 
-:root .VPButton.medium.vp-csf-small {
-    border-radius: 1rem;
-    padding: 0 0.75rem;
-    font-size: 0.75rem;
-    line-height: 1.75rem;
-}
-
-.VPButton:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
 /* A green badge of VitePress, for what passed: not one of its types. */
 .VPBadge.tip.vp-csf-success {
     border-color: transparent;

@@ -199,7 +199,6 @@ export default defineComponent({
                             ? h(
                                   VPButton,
                                   {
-                                      class: 'vp-csf-small',
                                       theme: 'alt',
                                       href: framePath.value,
                                       target: '_blank',
@@ -223,8 +222,7 @@ export default defineComponent({
                                               VPButton,
                                               {
                                                   type: 'button',
-                                                  class: 'vp-csf-small',
-                                                  theme: rotated.value ? 'brand' : 'alt',
+                                                  theme: 'alt',
                                                   'aria-pressed': rotated.value ? 'true' : 'false',
                                                   onClick: () => {
                                                       rotated.value = !rotated.value;

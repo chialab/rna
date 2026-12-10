@@ -47,4 +47,4 @@ export const Section = ({ id, label, actions, children }) =>
  * @param {{ label: string; run: () => void; disabled?: boolean }} props
  */
 export const SectionAction = ({ label, run, disabled }) =>
-    h(VPButton, { type: 'button', class: 'vp-csf-small', theme: 'alt', disabled, onClick: run }, () => label);
+    h(VPButton, { type: 'button', theme: 'alt', disabled, onClick: run }, () => label);

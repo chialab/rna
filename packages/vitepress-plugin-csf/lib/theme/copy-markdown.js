@@ -42,7 +42,6 @@ export default defineComponent({
                           VPButton,
                           {
                               type: 'button',
-                              class: 'vp-csf-small',
                               theme: 'alt',
                               title: 'Copy the markdown of this page',
                               onClick: copy,

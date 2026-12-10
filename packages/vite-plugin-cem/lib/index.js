@@ -1,7 +1,7 @@
 /**
  * @import { Module, Package } from 'custom-elements-manifest';
  * @import { SourceFile, Plugin as AnalyzerPlugin } from '@chialab/cem-analyzer';
- * @import { Plugin, FilterPattern } from 'vite';
+ * @import { Plugin, FilterPattern, RunnableDevEnvironment } from 'vite';
  */
 import { readFileSync } from 'node:fs';
 import { isAbsolute, posix, relative } from 'node:path';
@@ -450,7 +450,7 @@ export default function cemPlugin({
         },
 
         buildStart() {
-            sourceFiles.set(this.environment?.name ?? '', new Set());
+            sourceFiles.set(this.environment.name ?? '', new Set());
             if (sourceGlobs && this.meta.watchMode) {
                 // The sources may not be in the module graph of the build: watch them all for `vite build --watch`.
                 for (const source of sources()) {
@@ -511,7 +511,7 @@ export default function cemPlugin({
                 if (command !== 'build' || fileName === false || sourceGlobs || !filter(id) || id.match(/\.d\.ts$/)) {
                     return null;
                 }
-                sourceFiles.get(this.environment?.name ?? '')?.add(await createSourceFile(id, code));
+                sourceFiles.get(this.environment.name ?? '')?.add(await createSourceFile(id, code));
             },
         },
 
@@ -523,7 +523,7 @@ export default function cemPlugin({
             let customElementsManifest;
             if (sourceGlobs) {
                 // The manifest of the sources is the same for every environment: emit it once, with the client.
-                const config = this.environment?.config;
+                const config = this.environment.config;
                 if (config?.builder) {
                     const names = Object.keys(config.environments);
                     if (this.environment.name !== (names.includes('client') ? 'client' : names[0])) {
@@ -532,7 +532,7 @@ export default function cemPlugin({
                 }
                 customElementsManifest = await manifest();
             } else {
-                const name = this.environment?.name ?? '';
+                const name = this.environment.name ?? '';
                 const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
                 sourceFiles.delete(name);
                 const grouped = groupSourceFiles(sourceFilesArr, modulePath);
@@ -564,11 +564,46 @@ export default function cemPlugin({
                     server.watcher.add(base);
                 }
             }
+            // The modules of the elements in every environment (`server.moduleGraph` has the client and ssr ones
+            // only): a runnable one (e.g. the markdown of the docs) executed them too, and so did the pages.
             const invalidate = () => {
                 current = undefined;
-                for (const [id, mod] of server.moduleGraph.idToModuleMap) {
-                    if (id.startsWith('\0') && elementsId(id.slice(1)) !== undefined) {
-                        server.moduleGraph.invalidateModule(mod);
+                for (const environment of Object.values(server.environments)) {
+                    const ids = [...environment.moduleGraph.idToModuleMap.keys()].filter(
+                        (id) => id.startsWith('\0') && elementsId(id.slice(1)) !== undefined
+                    );
+                    for (const id of ids) {
+                        const mod = environment.moduleGraph.getModuleById(id);
+                        if (mod) {
+                            environment.moduleGraph.invalidateModule(mod);
+                        }
+                    }
+                    if (!ids.length) {
+                        continue;
+                    }
+                    if ('runner' in environment) {
+                        // The runner keeps the exports of the modules it evaluated, and of the ones that import them.
+                        const { evaluatedModules } = /** @type {RunnableDevEnvironment} */ (environment).runner;
+                        /** @type {string[]} */
+                        const queue = [...ids];
+                        const seen = new Set(queue);
+                        for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+                            const node = evaluatedModules.getModuleById(id);
+                            if (!node) {
+                                continue;
+                            }
+                            const importers = [...node.importers];
+                            evaluatedModules.invalidateModule(node);
+                            for (const importer of importers) {
+                                if (!seen.has(importer)) {
+                                    seen.add(importer);
+                                    queue.push(importer);
+                                }
+                            }
+                        }
+                    } else if (environment.config.consumer === 'client') {
+                        // The pages keep the controls of the elements they loaded.
+                        environment.hot.send({ type: 'full-reload' });
                     }
                 }
             };

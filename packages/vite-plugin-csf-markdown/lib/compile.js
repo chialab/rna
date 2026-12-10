@@ -94,7 +94,7 @@ ${components}
 ${String(compiled.value).replace(/export\s+default\s+function\s+MDXContent\s*\(/, 'function MDXContent(')}
 
 await __components.loadArgTypes?.(${argTypes === true ? '' : literal(argTypes)});
-export default renderToString(MDXContent({ components: { ...__components } })).replace(/\\n{2,}/gm, '\\n\\n');
+export default renderToString(MDXContent({ components: { ...__components } }));
 `;
             },
         },

@@ -470,6 +470,8 @@ export class AlertElement extends Component {
     connectedCallback(): void {
         super.connectedCallback();
         styles.addClasses(this, styles.alert);
+        // Static content of the page, of every type: `alert` would have the screen readers announce it on load.
+        this.setAttribute('role', 'note');
         this.typeChanged();
     }
 
@@ -478,7 +480,6 @@ export class AlertElement extends Component {
         styles.removeClasses(this, this.alertStyle.box);
         this.alertStyle = styles.alertTypes[this.type] ?? styles.alertFallback;
         styles.addClasses(this, this.alertStyle.box);
-        this.setAttribute('role', this.type === 'warning' || this.type === 'caution' ? 'alert' : 'note');
     }
 
     render(): Template {

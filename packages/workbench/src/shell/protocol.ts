@@ -32,7 +32,14 @@ export type ResizeMessage = {
     layout?: string;
 };
 
-export type PreviewToShell = RenderedMessage | AxeResultMessage | ResizeMessage;
+/** The docs page followed a link to one of its headings: the shell replaces the hash of its address with it. */
+export type HashMessage = {
+    type: 'workbench:hash';
+    /** The hash of the heading, `#usage`. */
+    hash: string;
+};
+
+export type PreviewToShell = RenderedMessage | AxeResultMessage | ResizeMessage | HashMessage;
 
 export type UpdateArgsMessage = {
     type: 'workbench:update-args';

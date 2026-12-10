@@ -46,13 +46,14 @@ describe('csfVisualRegressionPlugin with a project of @chialab/vite-plugin-csf',
         expect(first.errors).toEqual([]);
         expect(first.tests).toEqual([
             // The exports of a module come in alphabetical order.
+            { name: 'fixture-label > Big', state: 'passed', errors: undefined },
             { name: 'fixture-label > Custom label', state: 'passed', errors: undefined },
             { name: 'fixture-label > Default', state: 'passed', errors: undefined },
         ]);
-        expect(readdirSync(screenshots).filter((file) => file.endsWith('.png'))).toHaveLength(2);
+        expect(readdirSync(screenshots).filter((file) => file.endsWith('.png'))).toHaveLength(3);
 
         // The same screenshots, against the references.
         const second = await run(false);
-        expect(second.tests.map((test) => test.state)).toEqual(['passed', 'passed']);
+        expect(second.tests.map((test) => test.state)).toEqual(['passed', 'passed', 'passed']);
     }, 120000);
 });

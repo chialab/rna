@@ -1,10 +1,12 @@
-import { linkTarget } from '../core/links.ts';
+import { anchorId, linkTarget } from '../core/links.ts';
+import type { HashMessage } from '../shell/protocol.ts';
 import { anchorHtml, type Heading, tocHtml, uniqueId } from './headings.ts';
 import * as styles from './styles.ts';
 
 /**
  * What the docs page adds to the content of an MDX page once rendered: the copy buttons of the code blocks, the
- * "Copy as Markdown" button, the targets of the links and the "On this page" list of the headings.
+ * "Copy as Markdown" button, the targets of the links, the links to the anchors of the page and the "On this page" list
+ * of the headings.
  */
 
 const COPIED_MS = 1500;
@@ -104,6 +106,41 @@ export function decorateLinks(root: HTMLElement): void {
         if (target === '_blank') {
             link.rel = 'noopener noreferrer';
         }
+    }
+}
+
+/**
+ * Follow a link to an anchor of the page (the anchors of the headings, the "On this page" list, the links of the MDX
+ * page) without a new entry in the history of the frame, or Back would navigate the frame instead of the workbench
+ * (see the frame of `stage.tsx`): the address of the page is replaced, and the shell is told the new hash, to replace
+ * its own. The links of the stories, and the clicks with a modifier key or another button, are left as they are.
+ */
+export function followAnchor(event: MouseEvent, link: HTMLAnchorElement): void {
+    const { metaKey, ctrlKey, shiftKey, altKey, button } = event;
+    if (
+        event.defaultPrevented ||
+        metaKey ||
+        ctrlKey ||
+        shiftKey ||
+        altKey ||
+        button ||
+        (link.target && link.target !== '_self') ||
+        link.closest('wb-canvas')
+    ) {
+        return;
+    }
+    const id = anchorId(link.href, location.href);
+    const target = id ? document.getElementById(id) : null;
+    if (!target) {
+        return;
+    }
+    event.preventDefault();
+    const hash = new URL(link.href).hash;
+    history.replaceState(history.state, '', hash);
+    target.scrollIntoView();
+    if (window.parent !== window) {
+        const message: HashMessage = { type: 'workbench:hash', hash };
+        window.parent.postMessage(message, location.origin);
     }
 }
 

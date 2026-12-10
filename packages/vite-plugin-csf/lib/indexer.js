@@ -19,7 +19,10 @@ import { storyId, storyNameFromExport } from './ids.js';
  * @property {string} [title]
  * @property {string} [id]
  * @property {string[]} tags
- * @property {{ exportName: string; name: string; tags: string[] }[]} stories
+ * @property {Record<string, unknown>} fields The static fields of the meta, also the ones of the tools that extend it
+ * (`MetaExtensions`): the ones whose value is a literal (a string, an array of them…), also through a constant.
+ * @property {{ exportName: string; name: string; tags: string[]; fields: Record<string, unknown> }[]} stories The stories,
+ * with their static fields (`StoryExtensions`).
  */
 
 /**
@@ -243,10 +246,11 @@ function parseCsfCode(fileName, code) {
             exportName,
             name: typeof props.name === 'string' ? props.name : storyNameFromExport(exportName),
             tags: Array.isArray(props.tags) ? /** @type {string[]} */ (props.tags) : [],
+            fields: props,
         });
     }
 
-    return { title: meta.title, id: meta.id, tags: meta.tags ?? [], stories };
+    return { title: meta.title, id: meta.id, tags: meta.tags ?? [], fields: meta, stories };
 }
 
 /**

@@ -1,21 +1,22 @@
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
+import { CSF_PLUGIN, type CsfApi, parseCsf } from '@chialab/vite-plugin-csf/vite';
 import { globSync } from 'tinyglobby';
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import type { Reporter, TestCase, TestModule, Vitest } from 'vitest/node';
 import {
     emptySnapshot,
+    type ModuleTests,
     REQUEST_EVENT,
     SNAPSHOT_EVENT,
     type TestCaseReport,
     type TestFileReport,
+    type TestsDeclaration,
     type TestsRequest,
     type TestsSnapshot,
 } from './core/tests.ts';
 
 export interface TestsOptions {
-    /** The test files listed before they are run: globs relative to the Vite root. */
-    include: string[];
     /** The Vitest config, relative to the Vite root. Default: the one Vitest finds from the root. */
     config?: string;
     /** The Vitest projects to run (`unit`, …). Default: all of them. */
@@ -26,37 +27,74 @@ export interface TestsOptions {
 
 const STATES = { passed: 'passed', failed: 'failed', skipped: 'skipped', pending: 'idle' } as const;
 
-/** The directory of the closest `package.json` of a file, relative to the root (`''`: the root, or none). */
-function packageOf(root: string, file: string, cache: Map<string, string>): string {
-    const start = dirname(resolve(root, file));
-    const visited: string[] = [];
-    let directory = start;
-    let found = '';
-    while (relative(root, directory) && !relative(root, directory).startsWith('..')) {
-        const cached = cache.get(directory);
-        if (cached !== undefined) {
-            found = cached;
-            break;
+/** A path relative to the root, with forward slashes. */
+const relativeTo = (root: string, file: string): string => relative(root, file).replaceAll('\\', '/');
+
+/**
+ * The files of the `vitest` field of a stories module (of its meta or of a story): paths or globs, relative to the
+ * module, or to the root when they start with `/`. Not a string or an array of strings: no file.
+ */
+export function matchTests(root: string, module: string, value: unknown): TestsDeclaration {
+    const patterns = (Array.isArray(value) ? value : [value]).filter(
+        (item): item is string => typeof item === 'string'
+    );
+    const files = new Set<string>();
+    const unmatched: string[] = [];
+    for (const pattern of patterns) {
+        const fromRoot = pattern.startsWith('/');
+        const matches = globSync(fromRoot ? pattern.slice(1) : pattern, {
+            cwd: fromRoot ? root : dirname(module),
+            absolute: true,
+            ignore: ['**/node_modules/**'],
+        });
+        if (!matches.length) {
+            unmatched.push(pattern);
         }
-        visited.push(directory);
-        if (existsSync(resolve(directory, 'package.json'))) {
-            found = relative(root, directory).replaceAll('\\', '/');
-            break;
+        for (const match of matches.sort()) {
+            files.add(relativeTo(root, match));
         }
-        directory = dirname(directory);
     }
-    for (const item of visited) {
-        cache.set(item, found);
-    }
-    return found;
+    return { files: [...files], unmatched };
 }
 
 /**
- * The tests panel: the Vitest runner of the dev server, for the shell, over the websocket of Vite. The shell asks to
- * list or run the files and gets the results as they come. Vitest is created on the first run, with its own server
- * (and, in browser mode, its own browser).
+ * The test files of the stories modules, by import path: the ones of the `vitest` field of their meta and of their
+ * stories, read without running the modules. The modules without tests are left out.
  */
-export default function testsPlugin(options: TestsOptions): Plugin {
+export function collectTests(root: string, importPaths: string[]): Record<string, ModuleTests> {
+    const modules: Record<string, ModuleTests> = {};
+    for (const importPath of importPaths) {
+        const file = resolve(root, importPath.slice(1));
+        let parsed: ReturnType<typeof parseCsf>;
+        try {
+            parsed = parseCsf(file, readFileSync(file, 'utf8'));
+        } catch {
+            // A module that is removed or has a syntax error: the index of the stories reports it.
+            continue;
+        }
+        if (!parsed) {
+            continue;
+        }
+        const stories: Record<string, TestsDeclaration> = {};
+        for (const story of parsed.stories) {
+            if (story.fields.vitest !== undefined) {
+                stories[story.exportName] = matchTests(root, file, story.fields.vitest);
+            }
+        }
+        if (parsed.fields.vitest !== undefined || Object.keys(stories).length) {
+            modules[importPath] = { ...matchTests(root, file, parsed.fields.vitest), stories };
+        }
+    }
+    return modules;
+}
+
+/**
+ * The tests panel: the Vitest runner of the dev server, for the shell, over the websocket of Vite. The test files are the
+ * ones of the `vitest` field of the stories (and of their meta), read from the stories modules of `vite-plugin-csf`. The
+ * shell asks to list or run them and gets the results as they come. Vitest is created on the first run, with its own
+ * server (and, in browser mode, its own browser).
+ */
+export default function testsPlugin(options: TestsOptions = {}): Plugin {
     // The close of the Vitest of each server (a restart configures a new server before the old one closes).
     const closers = new WeakMap<ResolvedConfig, () => Promise<void>>();
 
@@ -72,10 +110,17 @@ export default function testsPlugin(options: TestsOptions): Plugin {
 
         configureServer(server) {
             const root = server.config.root;
+            const csf = server.config.plugins.find((plugin) => plugin.name === CSF_PLUGIN)?.api as CsfApi | undefined;
+            if (!csf) {
+                server.config.logger.warn('[workbench] The tests panel needs the stories of `vite-plugin-csf`.');
+            }
             const snapshot: TestsSnapshot = emptySnapshot();
-            const packages = new Map<string, string>();
+            /** The paths and globs that matched no file, already reported. */
+            const warned = new Set<string>();
+            let stories = new Set<string>();
             let vitest: Promise<Vitest> | undefined;
             let sendTimer: ReturnType<typeof setTimeout> | undefined;
+            let listTimer: ReturnType<typeof setTimeout> | undefined;
 
             const send = () => {
                 clearTimeout(sendTimer);
@@ -88,18 +133,58 @@ export default function testsPlugin(options: TestsOptions): Plugin {
             };
 
             const reportOf = (file: string): TestFileReport => {
-                snapshot.files[file] ??= { file, package: packageOf(root, file, packages), state: 'idle', tests: [] };
+                snapshot.files[file] ??= { file, state: 'idle', tests: [] };
                 return snapshot.files[file];
             };
 
-            const list = () => {
-                for (const file of globSync(options.include, { cwd: root })) {
+            /** Read the tests of the stories again. Returns whether they changed. */
+            const list = (): boolean => {
+                const { importPaths = [] } = csf?.index() ?? {};
+                stories = new Set(importPaths);
+                const modules = collectTests(root, importPaths);
+                const declarations = Object.entries(modules).flatMap(([importPath, module]) => [
+                    { importPath, ...module },
+                    ...Object.entries(module.stories).map(([name, story]) => ({
+                        importPath: `${importPath}#${name}`,
+                        ...story,
+                    })),
+                ]);
+                for (const { importPath, unmatched } of declarations) {
+                    for (const pattern of unmatched) {
+                        const key = `${importPath} ${pattern}`;
+                        if (!warned.has(key)) {
+                            warned.add(key);
+                            server.config.logger.warn(`[workbench] ${importPath}: no test file matches "${pattern}".`);
+                        }
+                    }
+                }
+                const files = new Set(declarations.flatMap((item) => item.files));
+                const changed =
+                    JSON.stringify(modules) !== JSON.stringify(snapshot.modules) ||
+                    files.size !== Object.keys(snapshot.files).length ||
+                    [...files].some((file) => !(file in snapshot.files));
+                snapshot.modules = modules;
+                for (const file of Object.keys(snapshot.files)) {
+                    if (!files.has(file)) {
+                        delete snapshot.files[file];
+                    }
+                }
+                for (const file of files) {
                     reportOf(file);
                 }
+                return changed;
+            };
+            // The changes come in bursts too (a save, a checkout): the stories are read once for each burst.
+            const listSoon = () => {
+                listTimer ??= setTimeout(() => {
+                    listTimer = undefined;
+                    if (list()) {
+                        sendSoon();
+                    }
+                }, 80);
             };
 
-            const fileOf = (module: TestModule): TestFileReport =>
-                reportOf(relative(root, module.moduleId).replaceAll('\\', '/'));
+            const fileOf = (module: TestModule): TestFileReport => reportOf(relativeTo(root, module.moduleId));
 
             const caseOf = (test: TestCase): TestCaseReport => {
                 const result = test.result();
@@ -160,8 +245,13 @@ export default function testsPlugin(options: TestsOptions): Plugin {
                 return vitest;
             };
 
-            const run = async (files?: string[]) => {
+            const run = async (requested?: string[]) => {
                 if (snapshot.status !== 'idle') {
+                    return;
+                }
+                // Only the test files of the stories: the shell does not show the others.
+                const files = (requested ?? Object.keys(snapshot.files)).filter((file) => file in snapshot.files);
+                if (!files.length) {
                     return;
                 }
                 snapshot.error = undefined;
@@ -169,17 +259,28 @@ export default function testsPlugin(options: TestsOptions): Plugin {
                 send();
                 try {
                     const instance = await create();
-                    const specs = await instance.globTestSpecifications(files?.map((file) => resolve(root, file)));
-                    for (const spec of specs) {
-                        Object.assign(reportOf(relative(root, spec.moduleId).replaceAll('\\', '/')), {
-                            state: 'running',
-                            tests: [],
-                            error: undefined,
-                        });
+                    const specs = (await instance.globTestSpecifications(files.map((file) => resolve(root, file))))
+                        // The filters of Vitest match the files that contain them: `a.test.ts` matches `a.test.ts.bak`.
+                        .filter((spec) => files.includes(relativeTo(root, spec.moduleId)));
+                    const found = new Set(specs.map((spec) => relativeTo(root, spec.moduleId)));
+                    for (const file of files) {
+                        Object.assign(
+                            reportOf(file),
+                            found.has(file)
+                                ? { state: 'running', tests: [], error: undefined, duration: undefined }
+                                : {
+                                      state: 'failed',
+                                      tests: [],
+                                      duration: undefined,
+                                      error: 'Not a test file of the Vitest config: check its `include` and its projects.',
+                                  }
+                        );
                     }
                     snapshot.status = 'running';
                     send();
-                    await instance.runTestSpecifications(specs, !files);
+                    if (specs.length) {
+                        await instance.runTestSpecifications(specs, false);
+                    }
                 } catch (error) {
                     snapshot.error = error instanceof Error ? error.message : String(error);
                     // Start from scratch next time: a failed start (a browser that is not installed…) stays failed.
@@ -215,25 +316,25 @@ export default function testsPlugin(options: TestsOptions): Plugin {
             const invalidate = (file: string) => {
                 void vitest?.then((instance) => instance.invalidateFile(normalizePath(file))).catch(() => undefined);
             };
-            // A test file that is added or removed changes the files that Vitest globs, and the ones of the panel.
+            server.watcher.on('change', (file) => {
+                invalidate(file);
+                // A stories module: its `vitest` fields may have changed.
+                if (stories.has(`/${relativeTo(root, file)}`)) {
+                    listSoon();
+                }
+            });
+            // A file that is added or removed changes the files that the globs match, and the ones that Vitest globs.
             const refresh = (file: string) => {
                 invalidate(file);
                 void vitest?.then((instance) => instance.clearSpecificationsCache()).catch(() => undefined);
-                const before = Object.keys(snapshot.files).length;
-                if (existsSync(file)) {
-                    list();
-                } else {
-                    delete snapshot.files[relative(root, file).replaceAll('\\', '/')];
-                }
-                if (Object.keys(snapshot.files).length !== before) {
-                    sendSoon();
-                }
+                listSoon();
             };
-            server.watcher.on('change', invalidate);
             server.watcher.on('add', refresh);
             server.watcher.on('unlink', refresh);
 
             closers.set(server.config, async () => {
+                clearTimeout(listTimer);
+                clearTimeout(sendTimer);
                 const instance = vitest;
                 vitest = undefined;
                 await instance?.then((item) => item.close()).catch(() => undefined);

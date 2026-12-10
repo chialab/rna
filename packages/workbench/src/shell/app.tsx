@@ -508,7 +508,7 @@ export class App extends RoutedApp {
                                     onRun={() => this.runAxe()}
                                 />
                                 <TestsPanel
-                                    path={this.selected?.importPath}
+                                    entry={this.selected}
                                     onRun={tests.run}
                                     onCancel={tests.cancel}
                                 />

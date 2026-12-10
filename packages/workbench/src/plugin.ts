@@ -66,10 +66,11 @@ export interface WorkbenchOptions extends ConfigPluginOptions, CsfOptions {
     /** The export of the docs: `llms.txt`, `llms-full.txt`, the markdown of the pages and the prerendered pages. */
     export?: ExportOptions;
     /**
-     * The tests panel, in dev: the shell lists the Vitest tests of the package of the story and runs them on the dev
-     * server. It needs `vitest` (an optional peer dependency).
+     * The tests panel, in dev: the shell lists the Vitest tests of the story, the ones of its `vitest` field and of the
+     * one of its meta (types in `@chialab/workbench/csf`), and runs them on the dev server. `true`, or the options of
+     * the runs. It needs `vitest` (an optional peer dependency).
      */
-    tests?: TestsOptions;
+    tests?: boolean | TestsOptions;
 }
 
 /** Plugins of the pages in the browser, not of the markdown environment, which renders the MDX pages in Node. */
@@ -182,7 +183,7 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
         ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title })] : []),
-        ...(options.tests ? [testsPlugin(options.tests)] : []),
+        ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
         {
             name: 'workbench-deps',
             config(config) {

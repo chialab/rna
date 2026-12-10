@@ -50,16 +50,23 @@ export const itemsData = ['a', 'b'];
 
 `composeStory` and `composeStories` merge a story with its meta and the project annotations (args, argTypes, parameters, decorators, `play`) and return a story ready to run in a canvas element (`run`), or to render without mounting it (`render`: the decorated result and its source, also in Node). `composeStories` returns the stories in the order of `__namedExportsOrder` when the module has it, in the order of the keys of the module otherwise: alphabetical for a module namespace (the index has the order of the source). The tags of a story are the ones of the project, of the meta and of the story (`combineTags`): as in Storybook, a `!tag` removes a `tag` that comes before it. The ids (`toId`), the names of the stories (`storyNameFromExport`) and the globals (`normalizeGlobals`) follow Storybook, so the URLs of the stories stay the same.
 
-A project adds its own fields to the stories with a declaration of `StoryExtensions`:
+A project adds its own fields to the stories with a declaration of `StoryExtensions`, and to the meta with one of `MetaExtensions`:
 
 ```ts
 declare module '@chialab/vite-plugin-csf' {
+    interface MetaExtensions {
+        /** My tool reads it. */
+        myField?: string;
+    }
+
     interface StoryExtensions {
         /** My tool reads it. */
         myField?: string;
     }
 }
 ```
+
+A tool that runs in Node reads them without running the module with `parseCsf` of `@chialab/vite-plugin-csf/vite`: its `fields`, and the ones of each story, are the fields whose value is a literal (a string, an array of strings, …), also through a constant of the module.
 
 ## Project annotations
 

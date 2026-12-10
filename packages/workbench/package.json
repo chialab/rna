@@ -8,6 +8,9 @@
       "types": "./types/docs/blocks.d.ts",
       "default": "./dist/docs/blocks.js"
     },
+    "./csf": {
+      "types": "./types/csf.d.ts"
+    },
     "./vite": {
       "types": "./types/plugin.d.ts",
       "default": "./dist/plugin.js"

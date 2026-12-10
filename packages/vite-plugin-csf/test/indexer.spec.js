@@ -21,10 +21,16 @@ describe('parseCsf', () => {
             title: 'Interaction/Foo',
             id: undefined,
             tags: ['stable'],
+            fields: { title: 'Interaction/Foo', tags: ['stable'], component: 'dna-foo' },
             stories: [
-                { exportName: 'FooStory', name: 'Custom name', tags: ['new'] },
-                { exportName: 'OtherStory', name: 'Other Story', tags: [] },
-                { exportName: 'NotAnObject', name: 'Not An Object', tags: [] },
+                {
+                    exportName: 'FooStory',
+                    name: 'Custom name',
+                    tags: ['new'],
+                    fields: { name: 'Custom name', tags: ['new'] },
+                },
+                { exportName: 'OtherStory', name: 'Other Story', tags: [], fields: {} },
+                { exportName: 'NotAnObject', name: 'Not An Object', tags: [], fields: {} },
             ],
         });
     });
@@ -84,7 +90,7 @@ describe('parseCsf', () => {
             const B = { tags: ['new'], render: () => null };
             `;
         expect(parseCsf('order.stories.ts', code)?.stories).toEqual([
-            { exportName: 'Primary', name: 'Primary', tags: ['new'] },
+            { exportName: 'Primary', name: 'Primary', tags: ['new'], fields: { tags: ['new'] } },
         ]);
         expect(extractSources('order.stories.ts', code)).toEqual({ Primary: '() => null' });
     });
@@ -130,8 +136,24 @@ describe('parseCsf', () => {
             title: 'A/B',
             id: undefined,
             tags: ['stable'],
-            stories: [{ exportName: 'Story', name: 'Custom', tags: ['Custom'] }],
+            fields: { title: 'A/B', tags: ['stable'] },
+            stories: [
+                { exportName: 'Story', name: 'Custom', tags: ['Custom'], fields: { name: 'Custom', tags: ['Custom'] } },
+            ],
         });
+    });
+
+    test('reads the static fields of the tools that extend the meta and the stories', () => {
+        const parsed = parseCsf(
+            'fields.stories.ts',
+            `
+            const FILES = ['./a.test.ts', './b.test.ts'];
+            export default { title: 'A/B', vitest: FILES, decorators: [() => null] };
+            export const Story = { vitest: './story.test.ts', play: () => {} };
+            `
+        );
+        expect(parsed?.fields).toEqual({ title: 'A/B', vitest: ['./a.test.ts', './b.test.ts'] });
+        expect(parsed?.stories[0]?.fields).toEqual({ vitest: './story.test.ts' });
     });
 
     test('does not read the meta exported by name too as a story', () => {

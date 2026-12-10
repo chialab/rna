@@ -1,5 +1,5 @@
 import type { Template } from '@chialab/dna';
-import { filesOfModule, summarize, type TestFileReport, type TestState } from '../../core/tests.ts';
+import { summarize, type TestFileReport, type TestState, type TestsEntry, testsOfEntry } from '../../core/tests.ts';
 import { Section, SectionAction } from '../section.tsx';
 import { tests } from '../tests.ts';
 
@@ -38,14 +38,17 @@ const Badge = ({ files }: { files: TestFileReport[] }): Template => {
     );
 };
 
-/** The unit tests of the package of the story, run by the dev server. Every change is a render of the shell. */
+/**
+ * The tests of the selected entry, the ones of the `vitest` fields of its stories, run by the dev server. Every change is
+ * a render of the shell.
+ */
 export const TestsPanel = ({
-    path,
+    entry,
     onRun,
     onCancel,
 }: {
-    /** The module of the selected entry. */
-    path?: string;
+    /** The selected entry. */
+    entry?: TestsEntry;
     onRun: (files: string[]) => void;
     onCancel: () => void;
 }): Template => {
@@ -53,7 +56,7 @@ export const TestsPanel = ({
         return null;
     }
     const { snapshot } = tests;
-    const files = path ? filesOfModule(snapshot, path) : [];
+    const { files, unmatched } = entry ? testsOfEntry(snapshot, entry) : { files: [], unmatched: [] };
     const busy = snapshot.status !== 'idle';
     return (
         <Section
@@ -88,6 +91,11 @@ export const TestsPanel = ({
                         {snapshot.error}
                     </pre>
                 ) : null}
+                {unmatched.map((pattern) => (
+                    <p class="wb:px-3 wb:py-1 wb:text-xs wb:text-amber-700">
+                        No test file matches <code class="wb:font-mono">{pattern}</code>.
+                    </p>
+                ))}
                 {files.length ? (
                     files.map((file) => (
                         <div class="wb:px-3 wb:py-2 wb:text-xs">
@@ -128,8 +136,11 @@ export const TestsPanel = ({
                             </ul>
                         </div>
                     ))
-                ) : (
-                    <p class="wb:p-3 wb:pt-0 wb:text-xs wb:text-zinc-500">No tests for this component.</p>
+                ) : unmatched.length ? null : (
+                    <p class="wb:p-3 wb:pt-0 wb:text-xs wb:text-zinc-500">
+                        No tests: list them in the <code class="wb:font-mono">vitest</code> field of the story or of its
+                        meta.
+                    </p>
                 )}
             </div>
         </Section>

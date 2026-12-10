@@ -48,4 +48,14 @@ describe('highlightParts', () => {
         expect(highlightParts('', 'Button')).toEqual([{ text: 'Button', match: false }]);
         expect(highlightParts('zzz', 'Button')).toEqual([{ text: 'Button', match: false }]);
     });
+
+    test('highlights every token on its own: a label can match only some of them', () => {
+        expect(highlightParts('button primary', 'Primary')).toEqual([{ text: 'Primary', match: true }]);
+        expect(highlightParts('button primary', 'Button')).toEqual([{ text: 'Button', match: true }]);
+        expect(highlightParts('icon button', 'Button with icon')).toEqual([
+            { text: 'Button', match: true },
+            { text: ' with ', match: false },
+            { text: 'icon', match: true },
+        ]);
+    });
 });

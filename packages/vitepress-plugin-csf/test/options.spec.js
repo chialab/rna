@@ -31,7 +31,10 @@ describe('the plugins of the site', () => {
         const plugin = plugins(resolveOptions({ root: '/project', stories: [] })).find(
             (item) => item.name === 'vitepress-plugin-csf'
         );
-        const config = /** @type {() => import('vite').UserConfig} */ (plugin?.config)();
+        expect(plugin).toBeDefined();
+        const config = /** @type {() => import('vite').UserConfig} */ (
+            /** @type {import('vite').Plugin} */ (plugin).config
+        )();
         expect(config.ssr?.noExternal).toEqual(['@chialab/vitepress-plugin-csf', '@chialab/vite-plugin-csf']);
     });
 });

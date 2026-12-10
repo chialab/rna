@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CSF_PLUGIN, type CsfApi } from '@chialab/vite-plugin-csf/vite';
-import { normalizePath, type Plugin, searchForWorkspaceRoot } from 'vite';
+import { type Connect, normalizePath, type Plugin, searchForWorkspaceRoot } from 'vite';
 import { iframeTarget, routePath, WORKBENCH_PATH } from './core/routes.ts';
 import { pageTitle } from './core/title.ts';
 import { buildDocsIndex } from './indexer.ts';
@@ -106,10 +106,17 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
             },
 
             configureServer(server) {
-                server.middlewares.use(async (request, response, next) => {
+                // The URL of the requests before the middlewares of Vite, which rewrite it (the base URL, the HTML
+                // fallback of an SPA).
+                const urls = new WeakMap<Connect.IncomingMessage, string | undefined>();
+                server.middlewares.use((request, _, next) => {
+                    urls.set(request, request.url);
+                    next();
+                });
+                const middleware: Connect.NextHandleFunction = async (request, response, next) => {
                     let url: URL;
                     try {
-                        url = new URL(request.url ?? '/', 'http://localhost');
+                        url = new URL(urls.get(request) ?? '/', 'http://localhost');
                     } catch {
                         // A malformed URL (`//[`) is not a page of the workbench: Vite answers it.
                         next();
@@ -157,7 +164,12 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                     } catch (error) {
                         next(error);
                     }
-                });
+                };
+                // After the middlewares of Vite (the proxy, the public directory, the files of the project): the pages
+                // are for the requests that none of them serves.
+                return () => {
+                    server.middlewares.use(middleware);
+                };
             },
         },
         {

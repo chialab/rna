@@ -1,0 +1,144 @@
+# vitepress-plugin-csf
+
+The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. It is independent from the [workbench](./workbench.md): the shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
+
+- A page for every story: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the address of the page), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
+- A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin).
+- The sidebar: sections, components and their entries, with the badges of the tags and the configured order. `[` and `]` move to the previous and the next entry.
+
+## Install
+
+::: code-group
+
+```sh[npm]
+npm i -D @chialab/vitepress-plugin-csf vitepress vue
+```
+
+```sh[yarn]
+yarn add -D @chialab/vitepress-plugin-csf vitepress vue
+```
+
+```sh[pnpm]
+pnpm add -D @chialab/vitepress-plugin-csf vitepress vue
+```
+
+:::
+
+## Usage
+
+The options are shared by the config of the site and by the pages of its dynamic route: keep them in a module of their own.
+
+::: code-group
+
+```ts[docs/.vitepress/stories.ts]
+import { defineConfig } from '@chialab/vitepress-plugin-csf';
+
+export default defineConfig({
+    root: new URL('../..', import.meta.url).pathname,
+    stories: ['src/**/*.stories.ts'],
+    docs: ['src/**/*.mdx'],
+    project: './.storybook/preview.ts',
+    theme: './src/theme.css',
+    cem: { sources: ['src/**/*.ts'] },
+    config: {
+        tags: { beta: { label: 'Beta', type: 'warning' } },
+    },
+});
+```
+
+```ts[docs/.vitepress/config.ts]
+import csf from '@chialab/vitepress-plugin-csf';
+import { defineConfig } from 'vitepress';
+import stories from './stories';
+
+export default defineConfig({
+    title: 'Components',
+    vite: { plugins: [csf(stories)] },
+});
+```
+
+```ts[docs/.vitepress/theme/index.ts]
+export { default } from '@chialab/vitepress-plugin-csf/theme';
+```
+
+```md[docs/components/[id].md]
+<!-- @content -->
+```
+
+```ts[docs/components/[id].paths.ts]
+import { paths } from '@chialab/vitepress-plugin-csf';
+import stories from '../.vitepress/stories';
+
+export default paths(stories);
+```
+
+:::
+
+The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), the markdown of the docs pages (`docs/<id>.md`) and the tests. The title, the logo, the navigation and the search are the ones of the config of VitePress.
+
+`paths` is the dynamic route of the site: a page for every MDX page and for every story, at `/components/<id>`. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
+
+The theme extends the default theme. To extend it further:
+
+```ts[docs/.vitepress/theme/index.ts]
+import Csf from '@chialab/vitepress-plugin-csf/theme';
+
+export default {
+    extends: Csf,
+    enhanceApp({ app }) {
+        // …
+    },
+};
+```
+
+For the types of the virtual modules of the theme, add `@chialab/vitepress-plugin-csf/client` to the `types` of the `tsconfig.json` of the site.
+
+## Options
+
+#### `stories`, `docs`
+
+The globs of the stories modules and of the MDX pages, relative to `root`.
+
+#### `root`
+
+The folder of the globs and of the modules of the options. Default: the working directory.
+
+#### `project`
+
+The module of the project annotations of the stories, as in [`vite-plugin-csf`](./vite-plugin-csf.md).
+
+#### `theme`
+
+The stylesheet of the stories: the frame of the stories and the pages of the docs load it.
+
+#### `config`
+
+What the site shows of the stories: the [`PreviewConfig`](./vite-plugin-csf.md#viewers) of `vite-plugin-csf` (the order and the tags of the sidebar, the viewports, the color vision simulations, the globals). The badge of a tag has a `type` of the badges of VitePress: `info` (the default), `tip`, `warning` or `danger`.
+
+#### `cem`
+
+The options of [`vite-plugin-cem`](./vite-plugin-cem.md): the controls of the stories and the API of the elements come from the analysis of its `sources`.
+
+#### `blocks`
+
+The modules the MDX pages import their blocks from. Default: `['@chialab/vitepress-plugin-csf/blocks']`.
+
+#### `route`
+
+The path of the pages of the entries. Default: `/components/`.
+
+#### `tests`
+
+The tests of the stories, with the [test runner](./vite-plugin-csf.md#viewers) of `vite-plugin-csf`: `true`, or its options (the Vitest config, projects and browser). The dev server runs the tests; a build has no tests.
+
+## Docs
+
+The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`.
+
+The styles of the docs of VitePress apply to the stories rendered in the page: the stories have the `vp-raw` class, so the [`postcssIsolateStyles`](https://vitepress.dev/guide/markdown#raw) plugin of VitePress keeps them out.
+
+The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of the theme; alerts and code groups are the ones of VitePress.
+
+## Globals
+
+The globals are set in the side panel of the page of a story and kept for every page, as in the workbench. The `auto` theme follows the appearance of the site.

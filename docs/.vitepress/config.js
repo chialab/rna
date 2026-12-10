@@ -82,8 +82,8 @@ export default defineConfig({
                         link: '/guide/vite-plugin-csf',
                     },
                     {
-                        text: 'vite-plugin-csf-markdown',
-                        link: '/guide/vite-plugin-csf-markdown',
+                        text: 'vite-plugin-csf-llms',
+                        link: '/guide/vite-plugin-csf-llms',
                     },
                     {
                         text: 'vite-plugin-css-modules',
@@ -100,6 +100,10 @@ export default defineConfig({
                     {
                         text: 'vite-plugin-worker-proxy',
                         link: '/guide/vite-plugin-worker-proxy',
+                    },
+                    {
+                        text: 'vitepress-plugin-csf',
+                        link: '/guide/vitepress-plugin-csf',
                     },
                     {
                         text: 'vitest-axe',

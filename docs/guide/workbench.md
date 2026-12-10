@@ -2,7 +2,7 @@
 
 A [Vite](https://vite.dev/) workbench for the [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components: a shell with the stories, their controls, an accessibility check and their unit tests, and the pages of the docs, built as a static site.
 
-The stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), rendered by the adapter of the project annotations; their controls, and the API of the elements in the docs, come from the analysis of the custom elements of [`vite-plugin-cem`](./vite-plugin-cem.md). The docs are MDX pages, also exported as markdown with [`vite-plugin-csf-markdown`](./vite-plugin-csf-markdown.md).
+The stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), rendered by the adapter of the project annotations; their controls, and the API of the elements in the docs, come from the analysis of the custom elements of [`vite-plugin-cem`](./vite-plugin-cem.md). The docs are MDX pages, also exported as markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown) and published for the machines with [`vite-plugin-csf-llms`](./vite-plugin-csf-llms.md).
 
 ## Install
 
@@ -54,7 +54,7 @@ vite build --config vite.config.workbench.ts
 
 The dev server serves the shell at every path; the build emits a static site, with the shell at the path of every story and of every docs page, so that any static host serves it. The workbench needs an absolute `base` URL (`/` by default): the shell is emitted at many depths.
 
-`vite build` builds the pages and, in parallel, the markdown of the docs (the `markdown` environment of `vite-plugin-csf-markdown`). From the JavaScript API, build with `createBuilder(config).then((builder) => builder.buildApp())`: `build()` builds the pages alone.
+`vite build` builds the pages and, in parallel, the markdown of the docs (the `markdown` environment of `vite-plugin-csf/markdown`). From the JavaScript API, build with `createBuilder(config).then((builder) => builder.buildApp())`: `build()` builds the pages alone.
 
 ## URLs
 
@@ -115,13 +115,13 @@ export default (Content, props, root) => flushSync(() => createRoot(root).render
 
 Type: `MarkdownOptions`
 
-The options of [`vite-plugin-csf-markdown`](./vite-plugin-csf-markdown.md#options) but `input` and `blocks`: the pages are the ones of `docs`, and their blocks are the ones of `@chialab/workbench/blocks`. With `outDir`, the build also writes the markdown of every page (the READMEs of the packages, …).
+The options of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#options-1) but `input` and `blocks`: the pages are the ones of `docs`, and their blocks are the ones of `@chialab/workbench/blocks`. With `outDir`, the build also writes the markdown of every page (the READMEs of the packages, …).
 
 #### `export`
 
 Type: `{ site?: string; summary?: string; sections?: (url: (path: string) => string) => string }`
 
-The export of the docs (see [Export](#export)): the origin of the published site, for the absolute URLs of `llms.txt`, a summary of the site, and markdown sections of `llms.txt` before the list of the pages.
+The export of the docs (see [Export](#export)), the options of [`vite-plugin-csf-llms`](./vite-plugin-csf-llms.md#options) but `docs` and `title`: the origin of the published site, for the absolute URLs of `llms.txt`, a summary of the site, and markdown sections of `llms.txt` before the list of the pages.
 
 #### `tests`
 
@@ -237,7 +237,7 @@ The docs page has the `theme` of the project on its document, and Tailwind with 
 
 ### Export
 
-The build exports the docs for the machines and for the clients without JavaScript:
+The build exports the docs for the machines (with [`vite-plugin-csf-llms`](./vite-plugin-csf-llms.md)) and for the clients without JavaScript:
 
 - `docs/<id>.md`: the markdown of every page;
 - `llms.txt` and `llms-full.txt`, as of [llmstxt.org](https://llmstxt.org): the list of the pages by section, with their description (the first line in bold of the page, or its first paragraph), and all the pages in one file;

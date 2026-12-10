@@ -73,7 +73,33 @@ import * as Fake from './fake.stories';
             title: 'Components > Button',
             tags: ['a>b'],
         });
-        expect(parseMdx(`<Meta\n    tags={['beta']}\n    title='A > B'\n>`).title).toBe('A > B');
+        expect(parseMdx(`<Meta\n    tags={['beta']}\n    title='A > B'\n/>`).title).toBe('A > B');
+    });
+
+    test('ignores Meta in inline code and in comments', () => {
+        expect(parseMdx('Use `<Meta title="Wrong" />` to name it.\n\n<Meta title="Right" />').title).toBe('Right');
+        expect(parseMdx('{/* <Meta title="Old" /> */}\n\n<Meta title="New" />').title).toBe('New');
+    });
+
+    test('reads the attributes written as expressions', () => {
+        expect(parseMdx('<Meta title={"Expr"} tags={[`a`, "b"]} />')).toMatchObject({
+            title: 'Expr',
+            tags: ['a', 'b'],
+        });
+        expect(parseMdx('<Meta title={`Template`} />').title).toBe('Template');
+    });
+
+    test('reads the namespace imports among the other imports', () => {
+        const parsed = parseMdx(
+            "import { Meta } from 'blocks';\nimport Default, * as Stories from './a.stories';\n\n<Meta of={Stories} />\n"
+        );
+        expect(parsed.namespaces).toEqual({ Stories: './a.stories' });
+        expect(parsed.of).toBe('./a.stories');
+    });
+
+    test('throws on a page that is not valid MDX', () => {
+        expect(() => parseMdx('<Meta title="Home">\n\n# Home\n')).toThrow();
+        expect(() => parseMdx('import * as from;\n')).toThrow();
     });
 });
 
@@ -142,6 +168,16 @@ describe('buildDocsIndex', () => {
             expect(buildDocsIndex(dir, ['*.mdx'])).toMatchObject([
                 { id: 'button--docs', title: 'Button', tags: ['deprecated', 'beta', 'new'] },
             ]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test('throws on a page that is not valid MDX, with its path', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'csf-mdx-'));
+        try {
+            writeFileSync(join(dir, 'broken.mdx'), '<Meta title="Broken">\n');
+            expect(() => buildDocsIndex(dir, ['*.mdx'])).toThrow('Unable to parse /broken.mdx');
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }

@@ -1,10 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { mdxFromMarkdown } from 'mdast-util-mdx';
+import { mdxjs } from 'micromark-extension-mdxjs';
 import { globSync } from 'tinyglobby';
 import { toId } from './ids.js';
 import { parseCsf, toImportPath } from './indexer.js';
 
 /**
+ * @import { Nodes } from 'mdast'
+ * @import { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx'
  * @import { IndexEntry } from './types.js'
  */
 
@@ -17,32 +22,100 @@ import { parseCsf, toImportPath } from './indexer.js';
  */
 
 /**
- * Read the `<Meta>` block and the namespace imports of an MDX page, without compiling it: `<Meta of={Stories} />` or
- * `<Meta title="Home" />`, on one or more lines.
+ * ESTree nodes of the imports and of the expressions of the attributes of an MDX page, untyped here.
+ * @typedef {any} EstreeNode
+ */
+
+/**
+ * The value of an ESTree expression made of literals: a string, a template literal without expressions, an array of
+ * them. `undefined` for anything else.
+ * @param {EstreeNode} node
+ * @returns {unknown}
+ */
+function literal(node) {
+    switch (node?.type) {
+        case 'Literal':
+            return node.value;
+        case 'TemplateLiteral':
+            return node.expressions.length
+                ? undefined
+                : node.quasis.map((/** @type {EstreeNode} */ quasi) => quasi.value.cooked).join('');
+        case 'ArrayExpression':
+            return node.elements.map(literal);
+        default:
+            return undefined;
+    }
+}
+
+/**
+ * The first `<Meta>` element of the page.
+ * @param {Nodes} node
+ * @returns {MdxJsxFlowElement | MdxJsxTextElement | undefined}
+ */
+function findMeta(node) {
+    if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name === 'Meta') {
+        return node;
+    }
+    if ('children' in node) {
+        for (const child of node.children) {
+            const meta = findMeta(child);
+            if (meta) {
+                return meta;
+            }
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Read the `<Meta>` element and the namespace imports of an MDX page, without compiling it: `<Meta of={Stories} />` or
+ * `<Meta title="Home" />`. It throws when the page is not valid MDX.
  * @param {string} code
  * @returns {ParsedMdx}
  */
 export function parseMdx(code) {
-    // Code fences can contain JSX or imports: they are not part of the page. A fence ends at a fence of the same
-    // character, at least as long (a fence of four backticks can show one of three), or at the end of the page.
-    const source = code.replace(/^ {0,3}(([`~])\2{2,})[\s\S]*?(?:^ {0,3}\1\2*[ \t]*$|(?![\s\S]))/gm, '');
+    const tree = fromMarkdown(code, { extensions: [mdxjs()], mdastExtensions: [mdxFromMarkdown()] });
+
     /** @type {Record<string, string>} */
     const namespaces = {};
-    for (const match of source.matchAll(/^import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/gm)) {
-        namespaces[/** @type {string} */ (match[1])] = /** @type {string} */ (match[2]);
+    for (const node of tree.children) {
+        if (node.type !== 'mdxjsEsm') {
+            continue;
+        }
+        for (const statement of /** @type {EstreeNode} */ (node.data?.estree)?.body ?? []) {
+            if (statement.type !== 'ImportDeclaration') {
+                continue;
+            }
+            for (const specifier of statement.specifiers) {
+                if (specifier.type === 'ImportNamespaceSpecifier') {
+                    namespaces[specifier.local.name] = statement.source.value;
+                }
+            }
+        }
     }
 
-    // A `>` in the value of an attribute (`title="A > B"`) does not end the tag.
-    const attributes = source.match(/<Meta\b((?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*)>/)?.[1] ?? '';
-    const of = attributes.match(/\bof=\{\s*(\w+)\s*\}/)?.[1];
-    const title = attributes.match(/\btitle=(?:"([^"]*)"|'([^']*)')/);
-    const tags = attributes.match(/\btags=\{\s*\[([^\]]*)\]\s*\}/)?.[1];
-    return {
-        title: title?.[1] ?? title?.[2],
-        of: of ? namespaces[of] : undefined,
-        namespaces,
-        tags: tags ? [...tags.matchAll(/['"]([^'"]+)['"]/g)].map((item) => /** @type {string} */ (item[1])) : [],
-    };
+    /** @type {ParsedMdx} */
+    const parsed = { namespaces, tags: [] };
+    for (const attribute of findMeta(tree)?.attributes ?? []) {
+        if (attribute.type !== 'mdxJsxAttribute') {
+            continue;
+        }
+        const { name, value } = attribute;
+        /** @type {EstreeNode} */
+        const expression =
+            typeof value === 'object'
+                ? /** @type {EstreeNode} */ (value?.data?.estree)?.body[0]?.expression
+                : undefined;
+        const resolved = typeof value === 'string' ? value : literal(expression);
+        if (name === 'title' && typeof resolved === 'string') {
+            parsed.title = resolved;
+        } else if (name === 'tags' && Array.isArray(resolved)) {
+            parsed.tags = resolved.filter((tag) => typeof tag === 'string');
+        } else if (name === 'of' && expression?.type === 'Identifier') {
+            parsed.of = namespaces[expression.name];
+        }
+    }
+    return parsed;
 }
 
 const EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js'];
@@ -67,7 +140,8 @@ function resolveModule(from, specifier) {
  * The entries of the MDX pages found by the globs, in the order of their paths. The title of a page is the one of its
  * `<Meta>`, or the one of the stories module of `<Meta of={...} />`; its tags are the ones of the meta of that module and
  * the ones of its `<Meta>`; the modules it imports as namespaces are its `related` stories
- * (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning.
+ * (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning; a page that is not valid MDX
+ * is an error.
  * @param {string} root
  * @param {string[]} docs
  * @returns {IndexEntry[]}
@@ -77,7 +151,13 @@ export function buildDocsIndex(root, docs) {
     const entries = [];
     for (const file of globSync(docs, { cwd: root, absolute: true }).sort()) {
         const importPath = toImportPath(root, file);
-        const parsed = parseMdx(readFileSync(file, 'utf8'));
+        /** @type {ParsedMdx} */
+        let parsed;
+        try {
+            parsed = parseMdx(readFileSync(file, 'utf8'));
+        } catch (error) {
+            throw new Error(`Unable to parse ${importPath}: ${/** @type {Error} */ (error).message}`, { cause: error });
+        }
         const related = Object.values(parsed.namespaces)
             .map((specifier) => resolveModule(file, specifier))
             .filter((resolved) => resolved !== undefined)

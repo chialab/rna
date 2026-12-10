@@ -1,3 +1,5 @@
+import { withResolvers } from './utils.js';
+
 /**
  * A registry of custom elements for Node, where the pages run: the modules of the elements define them, and nothing
  * upgrades them.
@@ -39,7 +41,7 @@ class CustomElementsRegistry {
         }
         let pending = this.pending.get(name);
         if (!pending) {
-            pending = Promise.withResolvers();
+            pending = withResolvers();
             this.pending.set(name, pending);
         }
         return pending.promise;

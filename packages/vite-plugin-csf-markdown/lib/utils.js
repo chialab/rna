@@ -1,6 +1,23 @@
 import { toMarkdown } from 'mdast-util-to-markdown';
 
 /**
+ * A promise with the functions that settle it, like `Promise.withResolvers` (Node 22+): Vite also runs on Node 20.
+ * @template T
+ * @returns {PromiseWithResolvers<T>}
+ */
+export function withResolvers() {
+    /** @type {(value: T | PromiseLike<T>) => void} */
+    let resolve = () => undefined;
+    /** @type {(reason?: unknown) => void} */
+    let reject = () => undefined;
+    const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+    });
+    return { promise, resolve, reject };
+}
+
+/**
  * A text matched as it is in a regular expression.
  * @param {string} text
  * @returns {string}

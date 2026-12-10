@@ -186,6 +186,44 @@ describe('build', () => {
             })
         ).rejects.toThrow('The workbench needs an absolute base URL, not "./".');
     });
+
+    it('adds the trailing slash to the base URL, for the client too', async () => {
+        let base = '';
+        const out = join(tmp, 'foo');
+        const builder = await createBuilder({
+            root,
+            base: '/foo',
+            configFile: false,
+            cacheDir: join(tmp, 'cache'),
+            logLevel: 'silent',
+            build: { outDir: out },
+            plugins: [
+                ...plugins(),
+                {
+                    name: 'base',
+                    configResolved(config) {
+                        base = config.env.BASE_URL;
+                    },
+                },
+            ],
+        });
+        await builder.buildApp();
+        // `import.meta.env.BASE_URL` of the client: Vite keeps it as it is given.
+        expect(base).toBe('/foo/');
+        const assets = await readdir(join(out, 'assets'));
+        const scripts = await Promise.all(
+            assets.filter((file) => file.endsWith('.js')).map((file) => readFile(join(out, 'assets', file), 'utf8'))
+        );
+        expect(scripts.join('\n')).toContain('/foo/docs/${');
+        expect(await readFile(join(out, 'index.html'), 'utf8')).toMatch(
+            /<script type="module" crossorigin src="\/foo\/assets\/index-[\w-]+\.js">/
+        );
+        expect(await readFile(join(out, 'workbench/docs/docs.html'), 'utf8')).toMatch(/src="\/foo\/assets\/docs-/);
+        expect(await readFile(join(out, '404.html'), 'utf8')).toContain('href="/foo/"');
+        expect(await readFile(join(out, 'llms.txt'), 'utf8')).toContain(
+            '- [Home](https://example.com/foo/docs/home--docs.md)'
+        );
+    });
 });
 
 describe('dev', () => {

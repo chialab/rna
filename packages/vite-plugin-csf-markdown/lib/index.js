@@ -7,6 +7,7 @@ import { createRunnableDevEnvironment, createServerModuleRunner, normalizePath }
 import mdxPlugin from './compile.js';
 import { withPageGlobals } from './custom-elements.js';
 import remarkDocs from './remark-docs.js';
+import { withResolvers } from './utils.js';
 
 /**
  * @import { ModuleRunner } from 'vite/module-runner'
@@ -100,7 +101,7 @@ function markdownOnly(plugin) {
  */
 function pagesOfBuild() {
     /** @type {PromiseWithResolvers<Map<string, string>>} */
-    const pages = Promise.withResolvers();
+    const pages = withResolvers();
     // Nobody may be waiting (a build of the markdown alone): the error is reported by the build anyway.
     pages.promise.catch(() => undefined);
     return pages;

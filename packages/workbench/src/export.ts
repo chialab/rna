@@ -3,6 +3,7 @@ import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { MARKDOWN_PLUGIN, type MarkdownApi } from '@chialab/vite-plugin-csf-markdown';
 import { marked } from 'marked';
 import type { Plugin } from 'vite';
+import { groupBy } from './core/group.ts';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
 import { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
@@ -109,7 +110,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
             '`llms-full.txt`.',
             ...(extra ? ['', extra] : []),
         ];
-        for (const [section, items] of Map.groupBy(all, (page) => page.section)) {
+        for (const [section, items] of groupBy(all, (page) => page.section)) {
             lines.push('', `## ${section}`, '');
             for (const page of items) {
                 const description = page.description ? `: ${page.description}` : '';

@@ -72,6 +72,11 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
             config(config) {
                 root = resolve(config.root ?? process.cwd());
                 return {
+                    // The pages and the routes are joined to the base URL: it ends with a slash, as the directory of
+                    // the site (`/foo` is `/foo/`). Empty and relative ones are left to Vite.
+                    ...(config.base && !config.base.startsWith('.') && !config.base.endsWith('/')
+                        ? { base: `${config.base}/` }
+                        : {}),
                     environments: {
                         client: {
                             build: {

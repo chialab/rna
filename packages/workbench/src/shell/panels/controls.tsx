@@ -1,5 +1,6 @@
 import type { Template } from '@chialab/dna';
 import { type Args, type ControlSpec, optionLabel, parseControlValue } from '@chialab/vite-plugin-csf';
+import { groupBy } from '../../core/group.ts';
 import { field, select } from '../ui.ts';
 
 const label = 'wb:min-w-0 wb:break-words wb:text-xs wb:font-medium wb:text-zinc-700';
@@ -91,7 +92,7 @@ export function renderControls(
         return <p class="wb:p-3 wb:text-sm wb:text-zinc-500">This story has no controls.</p>;
     }
 
-    const categories = Map.groupBy(specs, (spec) => spec.category);
+    const categories = groupBy(specs, (spec) => spec.category);
     return (
         <div class="wb:flex wb:flex-col wb:gap-4 wb:p-3">
             {[...categories].map(([category, items]) => (

@@ -39,15 +39,15 @@ const Badge = ({ files }: { files: TestFileReport[] }): Template => {
 };
 
 /**
- * The tests of the selected entry, the ones of the `vitest` fields of its stories, run by the dev server. Every change is
- * a render of the shell.
+ * The tests of the selected story, the ones of its `vitest` field and of the one of its meta, run by the dev server.
+ * Every change is a render of the shell.
  */
 export const TestsPanel = ({
     entry,
     onRun,
     onCancel,
 }: {
-    /** The selected entry. */
+    /** The selected story. */
     entry?: TestsEntry;
     onRun: (files: string[]) => void;
     onCancel: () => void;

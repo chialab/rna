@@ -13,7 +13,7 @@ export type VitestFiles = string | string[];
 
 declare module '@chialab/vite-plugin-csf' {
     export interface MetaExtensions {
-        /** The test files of every story of the module, and of its docs page. */
+        /** The test files of every story of the module. */
         vitest?: VitestFiles;
     }
 

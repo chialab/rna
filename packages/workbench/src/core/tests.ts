@@ -103,36 +103,23 @@ export function summarize(files: TestFileReport[]): TestsSummary {
     return summary;
 }
 
-/** An entry of the index, as the tests panel needs it. */
+/** A story of the index, as the tests panel needs it. */
 export interface TestsEntry {
-    type: 'story' | 'docs';
     importPath: string;
     exportName?: string;
-    /** Docs entries: the stories modules of the page. */
-    related?: string[];
 }
 
 /**
- * The test files of an entry of the index: for a story, the ones of the meta of its module and its own ones; for a docs
- * page, the ones of the meta of its stories modules. With the paths and the globs that match no file.
+ * The test files of a story: the ones of the meta of its module and its own ones, with the paths and the globs that
+ * match no file.
  */
 export function testsOfEntry(
     snapshot: TestsSnapshot,
     entry: TestsEntry
 ): { files: TestFileReport[]; unmatched: string[] } {
-    const declarations: TestsDeclaration[] = [];
-    if (entry.type === 'story') {
-        const module = snapshot.modules[entry.importPath];
-        const story = entry.exportName ? module?.stories[entry.exportName] : undefined;
-        declarations.push(...[module, story].filter((item): item is TestsDeclaration => !!item));
-    } else {
-        for (const importPath of entry.related ?? []) {
-            const module = snapshot.modules[importPath];
-            if (module) {
-                declarations.push(module);
-            }
-        }
-    }
+    const module = snapshot.modules[entry.importPath];
+    const story = entry.exportName ? module?.stories[entry.exportName] : undefined;
+    const declarations = [module, story].filter((item): item is TestsDeclaration => !!item);
     const files = new Set(declarations.flatMap((item) => item.files));
     return {
         files: [...files].map((file) => snapshot.files[file]).filter((item): item is TestFileReport => !!item),

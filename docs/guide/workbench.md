@@ -269,7 +269,7 @@ import type { Meta, StoryObj } from '@chialab/vite-plugin-csf';
 export default {
     title: 'Forms/Button',
     component: 'dna-button',
-    // The tests of every story of the module, and of its docs page.
+    // The tests of every story of the module.
     vitest: ['./button.test.ts', './button/*.test.ts'],
 } satisfies Meta;
 
@@ -289,6 +289,6 @@ export const Primary: StoryObj = {
 
 :::
 
-The panel of a story shows the tests of the meta of its module and its own ones; the one of a docs page, the tests of the meta of its stories modules. A story without tests has none: there are no tests by default. The field is read without running the module, like the title and the tags: its value is a literal, also through a constant of the module, not the result of a call. The paths that match no file are reported in the panel and in the log of the dev server; the files that the Vitest config does not include (its `include`, its projects) are reported in the panel when they are run: Vitest runs only its own test files.
+The panel of a story shows the tests of the meta of its module and its own ones; the docs pages show no tests. A story without tests has none: there are no tests by default. The field is read without running the module, like the title and the tags: its value is a literal, also through a constant of the module, not the result of a call. The paths that match no file are reported in the panel and in the log of the dev server; the files that the Vitest config does not include (its `include`, its projects) are reported in the panel when they are run: Vitest runs only its own test files.
 
 Vitest is an optional peer dependency of the workbench: it is created on the first run, with its own server (and, in browser mode, its own browser), and it runs the tests with their own config, not with the one of the workbench. The panel is not in the static build, which has no server to run the tests.

@@ -80,31 +80,18 @@ describe('testsOfEntry', () => {
     });
 
     test('gives the tests of the meta and of the story, once', () => {
-        expect(
-            names(testsOfEntry(snapshot, { type: 'story', importPath: '/a.stories.ts', exportName: 'One' }))
-        ).toEqual({ files: ['a.test.ts', 'b.test.ts'], unmatched: ['./x.test.ts', './y.test.ts'] });
-        expect(
-            names(testsOfEntry(snapshot, { type: 'story', importPath: '/a.stories.ts', exportName: 'Two' }))
-        ).toEqual({ files: ['a.test.ts'], unmatched: ['./x.test.ts'] });
-    });
-
-    test('gives the tests of the meta of the stories of a docs page', () => {
-        expect(
-            names(
-                testsOfEntry(snapshot, {
-                    type: 'docs',
-                    importPath: '/a.mdx',
-                    related: ['/a.stories.ts', '/c.stories.ts'],
-                })
-            )
-        ).toEqual({ files: ['a.test.ts', 'c.test.ts'], unmatched: ['./x.test.ts'] });
+        expect(names(testsOfEntry(snapshot, { importPath: '/a.stories.ts', exportName: 'One' }))).toEqual({
+            files: ['a.test.ts', 'b.test.ts'],
+            unmatched: ['./x.test.ts', './y.test.ts'],
+        });
+        expect(names(testsOfEntry(snapshot, { importPath: '/a.stories.ts', exportName: 'Two' }))).toEqual({
+            files: ['a.test.ts'],
+            unmatched: ['./x.test.ts'],
+        });
     });
 
     test('gives nothing for a module without tests', () => {
-        expect(
-            names(testsOfEntry(snapshot, { type: 'story', importPath: '/d.stories.ts', exportName: 'One' }))
-        ).toEqual({ files: [], unmatched: [] });
-        expect(names(testsOfEntry(snapshot, { type: 'docs', importPath: '/home.mdx' }))).toEqual({
+        expect(names(testsOfEntry(snapshot, { importPath: '/d.stories.ts', exportName: 'One' }))).toEqual({
             files: [],
             unmatched: [],
         });

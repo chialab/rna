@@ -24,8 +24,8 @@ declare module 'virtual:workbench/config' {
 
 /** The index of the workbench: the stories and the MDX pages (`indexer.ts`). */
 declare module 'virtual:workbench/index' {
-    type Entry = import('./core/entry.ts').Entry;
-    export const entries: Entry[];
+    type IndexEntry = import('@chialab/vite-plugin-csf').IndexEntry;
+    export const entries: IndexEntry[];
     export const importers: Record<string, () => Promise<unknown>>;
     export const sources: Record<string, () => Promise<{ default: Record<string, string> }>>;
 }

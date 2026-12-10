@@ -87,12 +87,14 @@ export interface ProjectAnnotations<TRendered = unknown> extends Annotations<TRe
 /** Entry in the static index produced by the Vite plugin. */
 export interface IndexEntry {
     id: string;
-    type: 'story';
+    type: 'story' | 'docs';
     title: string;
     name: string;
     importPath: string;
     exportName?: string;
     tags: string[];
+    /** Docs entries: import paths of the stories modules the page refers to (`import * as Stories from ...`). */
+    related?: string[];
 }
 
 /**
@@ -122,11 +124,19 @@ export interface IndexEntry {
 // biome-ignore lint/suspicious/noEmptyInterface: it is extended by the projects.
 export interface StoryExtensions {}
 
+/**
+ * More fields of the meta, read by the tools of a project (the tests of the workbench, for example). Add them with a
+ * declaration of the project, as for {@link StoryExtensions}.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: it is extended by the projects.
+export interface MetaExtensions {}
+
 /** The default export of a stories module. */
-export type Meta<TArgs extends object = Args> = Omit<ComponentAnnotations, 'args'> & {
-    /** Default args of every story of the module. */
-    args?: Partial<TArgs>;
-};
+export type Meta<TArgs extends object = Args> = Omit<ComponentAnnotations, 'args'> &
+    MetaExtensions & {
+        /** Default args of every story of the module. */
+        args?: Partial<TArgs>;
+    };
 
 /** The context of the functions of a story: the canvas is always there when a story runs. */
 export type PlayContext = StoryContext & { canvasElement: HTMLElement };

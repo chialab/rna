@@ -1,7 +1,7 @@
 import { viewports, visions } from 'virtual:workbench/config';
 import { entries } from 'virtual:workbench/index';
 import type { Template } from '@chialab/dna';
-import type { Entry } from '../core/entry.ts';
+import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { homeHref, Link, type TocActions } from './sidebar.tsx';
 import { buildToc } from './toc.ts';
 import { button } from './ui.ts';
@@ -53,7 +53,7 @@ export const Stage = ({
     toc,
     frame,
 }: {
-    selected?: Entry;
+    selected?: IndexEntry;
     src: string;
     /** The element of the frame: a new one for every address. */
     frame: HTMLIFrameElement;

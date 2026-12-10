@@ -111,9 +111,9 @@ The export of the docs (see [Export](#export)): the origin of the published site
 
 #### `tests`
 
-Type: `{ include: string[]; config?: string; projects?: string[]; browser?: string }`
+Type: `boolean | { config?: string; projects?: string[]; browser?: string }`
 
-The tests panel (see [Tests](#tests)): the globs of the test files, relative to the Vite root, and the Vitest options of the runs: the config (default: the one Vitest finds from the root), the projects to run and the browser of the browser mode, among the instances of the config.
+The tests panel (see [Tests](#tests)): `true`, or the Vitest options of the runs: the config, relative to the Vite root (default: the one Vitest finds from the root), the projects to run and the browser of the browser mode, among the instances of the config.
 
 #### `theme`
 
@@ -233,17 +233,48 @@ The dev server serves the same files, rendering a page when it is asked for.
 
 ## Tests
 
-With the `tests` option, the dev server runs the [Vitest](https://vitest.dev) tests of the project for the shell, which shows them in the Tests panel of a story: the test files of the package of the story, the one of the closest `package.json` (the tests of the root for a project of one package). "Run" runs them, and their results come as they run, test by test; "Cancel" stops the run.
-
-Vitest is an optional peer dependency of the workbench: it is created on the first run, with its own server (and, in browser mode, its own browser), and it runs the tests with their own config, not with the one of the workbench. The panel is not in the static build, which has no server to run the tests.
+With the `tests` option, the dev server runs the [Vitest](https://vitest.dev) tests of the stories for the shell, which shows them in the Tests panel: "Run" runs them, and their results come as they run, test by test; "Cancel" stops the run.
 
 ```ts[vite.config.workbench.ts]
 workbench({
     stories: ['packages/*/src/**/*.stories.ts'],
     tests: {
-        include: ['packages/*/src/**/*.test.ts'],
         projects: ['unit'],
         browser: 'chromium',
     },
 });
 ```
+
+The stories list their test files in the `vitest` field, of the meta or of a story: a path or a glob, or an array of them, relative to the stories module, or to the Vite root when it starts with `/`. Its types are in `@chialab/workbench/csf`.
+
+::: code-group
+
+```ts[button.stories.ts]
+import type { Meta, StoryObj } from '@chialab/vite-plugin-csf';
+
+export default {
+    title: 'Forms/Button',
+    component: 'dna-button',
+    // The tests of every story of the module.
+    vitest: ['./button.test.ts', './button/*.test.ts'],
+} satisfies Meta;
+
+export const Primary: StoryObj = {
+    // The tests of this story, after the ones of the meta.
+    vitest: './button-primary.test.ts',
+};
+```
+
+```ts[tsconfig.json]
+{
+  "compilerOptions": {
+    "types": ["@chialab/workbench/csf"]
+  }
+}
+```
+
+:::
+
+The panel of a story shows the tests of the meta of its module and its own ones; the docs pages show no tests. A story without tests has none: there are no tests by default. The field is read without running the module, like the title and the tags: its value is a literal, also through a constant of the module, not the result of a call. The paths that match no file are reported in the panel and in the log of the dev server; the files that the Vitest config does not include (its `include`, its projects) are reported in the panel when they are run: Vitest runs only its own test files.
+
+Vitest is an optional peer dependency of the workbench: it is created on the first run, with its own server (and, in browser mode, its own browser), and it runs the tests with their own config, not with the one of the workbench. The panel is not in the static build, which has no server to run the tests.

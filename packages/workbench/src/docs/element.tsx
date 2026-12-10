@@ -11,7 +11,6 @@ import {
     state,
     type Template,
 } from '@chialab/dna';
-import type { DocsEntry } from '../core/entry.ts';
 import { type GlobalValues, normalizeGlobals } from '../core/globals.ts';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
@@ -184,7 +183,7 @@ export class Docs extends Component {
         this.error = undefined;
         this.ready = false;
         const id = this.page;
-        const entry = entries.find((item): item is DocsEntry => item.id === id && item.type === 'docs');
+        const entry = entries.find((item) => item.id === id && item.type === 'docs');
         if (!entry) {
             throw new Error(`Docs page "${id}" not found.`);
         }

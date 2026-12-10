@@ -3,6 +3,11 @@ export default {
     adapter: {
         render: () => '',
         toSource: (result) => String(result),
-        mount: () => () => undefined,
+        mount: (result, canvasElement) => {
+            canvasElement.innerHTML = String(result);
+            return () => {
+                canvasElement.innerHTML = '';
+            };
+        },
     },
 };

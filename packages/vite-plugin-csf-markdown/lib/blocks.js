@@ -1,12 +1,12 @@
 import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
-import { composeStory, storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
+import { composeStories, composeStory } from '@chialab/vite-plugin-csf';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
 import { createElement, renderToString } from './render.js';
 import { codeBlock, inlineCode } from './utils.js';
 
 /**
- * @import { ComponentAnnotations, StoryAnnotations, StoryContext } from '@chialab/vite-plugin-csf'
+ * @import { ComponentAnnotations, ComposedStory, StoryAnnotations, StoryContext } from '@chialab/vite-plugin-csf'
  * @import { ElementReference, ReferenceItem, ReferenceSection } from '@chialab/vite-plugin-csf/reference'
  * @import { FC, ReactNode } from 'react'
  */
@@ -42,8 +42,6 @@ export async function loadArgTypes(tags = keys) {
 
 /**
  * @typedef {Object} MetaProps
- * @property {(args: object, context: StoryContext) => unknown} [render]
- * @property {object} [args]
  * @property {string} [title]
  * @property {string} [id]
  * @property {string} [description]
@@ -76,11 +74,12 @@ export async function loadArgTypes(tags = keys) {
  */
 
 /**
- * The stories of the modules given to `<Meta of>`, with their export name and their meta: a `<Canvas>` gets the story
- * alone, and a story without a `name` is named after its export, as in the index of the stories.
- * @type {WeakMap<object, { exportName: string; meta?: MetaProps }>}
+ * The stories of the modules given to `<Meta of>`, composed with their meta as in the index of the stories (by
+ * `includeStories` and `excludeStories`, named after their export when they have no `name`): a `<Canvas>` gets the
+ * story alone. The id is the one of the index, which has the stories of the metas with a title only.
+ * @type {WeakMap<object, { composed: ComposedStory; id?: string }>}
  */
-const storyExports = new WeakMap();
+const composedStories = new WeakMap();
 
 /**
  * A string as a YAML value: as it is when YAML reads it as the same string, quoted otherwise (a `: ` or a ` #` in it,
@@ -102,9 +101,14 @@ function yamlString(value) {
  * @type {FC<MetaProps>}
  */
 export const Meta = (props = {}) => {
-    for (const [exportName, story] of Object.entries(props.of ?? {})) {
-        if (exportName !== 'default' && story && typeof story === 'object') {
-            storyExports.set(story, { exportName, meta: props.of?.default });
+    if (props.of) {
+        const meta = props.of.default;
+        const stories = composeStories(/** @type {Parameters<typeof composeStories>[0]} */ (props.of), project);
+        for (const [exportName, composed] of Object.entries(stories)) {
+            const story = props.of[exportName];
+            if (story && typeof story === 'object') {
+                composedStories.set(story, { composed, id: (meta.id ?? meta.title) ? composed.id : undefined });
+            }
         }
     }
     const data = props.of?.default ?? props;
@@ -145,23 +149,16 @@ export const Meta = (props = {}) => {
  * @returns {StoryInfo}
  */
 export function storyOf(story) {
-    const known = storyExports.get(story);
-    const meta = known?.meta;
-    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
-    const title = meta?.id ?? meta?.title;
-    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
+    const known = composedStories.get(story);
+    const id = known?.id;
+    const name = known ? known.composed.name : story.name;
     if (!project.adapter) {
         // Without the project annotations, no source.
         return { id, name, source: '' };
     }
     // Composed like the workbench composes it: the context of the render has the parameters, the args, the argTypes,
     // the tags of the story, and the decorators apply.
-    const composed = composeStory(
-        known?.exportName ?? '',
-        /** @type {StoryAnnotations} */ (story),
-        /** @type {ComponentAnnotations} */ (meta ?? {}),
-        project
-    );
+    const composed = known?.composed ?? composeStory('', /** @type {StoryAnnotations} */ (story), {}, project);
     const rendered = composed.render({ viewMode: 'docs' });
     // Not mounted: what the decorators registered is released now.
     rendered.cleanup().catch(console.error);

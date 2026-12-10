@@ -5,8 +5,7 @@ import { Component, customElement, observe, property, state, type Template } fro
 import {
     type Args,
     type ComposedStory,
-    composeStories,
-    type Meta,
+    findStory,
     type ProjectAnnotations,
     type StoryRun,
 } from '@chialab/vite-plugin-csf';
@@ -171,13 +170,9 @@ export class Preview extends Component {
         if (!entry) {
             throw new Error(`Story "${id}" not found. Known stories: ${entries.length}.`);
         }
-        const importer = importers[entry.importPath];
-        if (!importer) {
-            throw new Error(`No importer for ${entry.importPath}.`);
-        }
-        const module = (await importer()) as { default?: Meta } & Record<string, unknown>;
-        await loadArgTypes([module.default?.component]);
-        const composed = Object.values(composeStories(module, this.project)).find((story) => story.id === entry.id);
+        const composed = await findStory(entry.id, { entries, importers }, this.project, {
+            onImport: (module) => loadArgTypes([module.default?.component]),
+        });
         if (!composed) {
             throw new Error(`Story "${entry.id}" not exported by ${entry.importPath}.`);
         }

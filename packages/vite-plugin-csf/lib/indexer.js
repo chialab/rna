@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import { parseSync } from 'rolldown/utils';
 import { globSync } from 'tinyglobby';
+import { parseSync } from 'vite';
 import { combineTags, isExportStory, sortExports } from './compose.js';
-import { storyNameFromExport, toId } from './ids.js';
+import { storyId, storyNameFromExport } from './ids.js';
 
 /**
  * @import { ComponentAnnotations, IndexEntry } from './types.js'
@@ -150,11 +150,6 @@ function collectExports(program) {
         }
     }
 
-    /**
-     * The named exports, by the name of their local binding.
-     * @type {Map<string, string | undefined>}
-     */
-    const locals = new Map();
     /** @type {Map<string, Node>} */
     const exportsMap = new Map();
     /** @type {Node} */
@@ -167,12 +162,10 @@ function collectExports(program) {
             if (decl?.type === 'VariableDeclaration') {
                 for (const d of decl.declarations) {
                     if (d.id.type === 'Identifier') {
-                        locals.set(d.id.name, d.id.name);
                         exportsMap.set(d.id.name, d.init);
                     }
                 }
             } else if (decl?.type === 'FunctionDeclaration' && decl.id) {
-                locals.set(decl.id.name, decl.id.name);
                 exportsMap.set(decl.id.name, undefined);
             } else if (!decl) {
                 for (const spec of node.specifiers) {
@@ -181,7 +174,6 @@ function collectExports(program) {
                     if (exported === 'default') {
                         defaultNode = spec.local;
                     } else {
-                        locals.set(exported, local);
                         exportsMap.set(exported, declarations.get(local));
                     }
                 }
@@ -189,10 +181,11 @@ function collectExports(program) {
         }
     }
 
-    const metaName = unwrap(defaultNode)?.type === 'Identifier' ? unwrap(defaultNode).name : undefined;
-    if (metaName) {
-        for (const [exportName, local] of locals) {
-            if (local === metaName) {
+    // The initializer of the meta is the same node for every export of its binding.
+    const meta = unwrap(defaultNode)?.type === 'Identifier' ? declarations.get(unwrap(defaultNode).name) : undefined;
+    if (meta) {
+        for (const [exportName, node] of exportsMap) {
+            if (node === meta) {
                 exportsMap.delete(exportName);
             }
         }
@@ -337,7 +330,7 @@ export function buildStoriesIndex(root, stories) {
         importPaths.push(importPath);
         for (const story of parsed.stories) {
             entries.push({
-                id: toId(parsed.id ?? parsed.title, storyNameFromExport(story.exportName)),
+                id: storyId({ id: parsed.id, title: parsed.title }, story.exportName),
                 type: 'story',
                 title: parsed.title,
                 name: story.name,

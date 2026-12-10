@@ -325,16 +325,16 @@ export default function markdownPlugin(options) {
         // One instance (and one `api`) for every environment, also when they do not share their config.
         sharedDuringBuild: true,
 
-        config(config, { command }) {
+        config(config, env) {
             const viteRoot = resolve(config.root ?? process.cwd());
             // The entries of the build; in dev the pages are imported when asked.
-            const input = command === 'build' ? pagesOf(viteRoot, options.input) : {};
+            const input = env.command === 'build' ? pagesOf(viteRoot, options.input) : {};
             return {
                 environments: {
                     [MARKDOWN_ENVIRONMENT]: {
                         consumer: 'server',
                         // In a build, `externalsPlugin` chooses the external modules, and imports them by their absolute paths.
-                        resolve: command === 'serve' ? { noExternal, external: REACT } : { noExternal: true },
+                        resolve: env.command === 'serve' ? { noExternal, external: REACT } : { noExternal: true },
                         optimizeDeps: { noDiscovery: true, include: [] },
                         dev: {
                             // Without HMR: a full reload would import again, at once, every page the runner ever
@@ -529,11 +529,7 @@ export default function markdownPlugin(options) {
             ...[
                 externalsPlugin(noExternal),
                 virtualPlugin(options),
-                mdxPlugin({
-                    remarkPlugins: [remarkDocs],
-                    components: BLOCKS_ID,
-                    aliases: Object.fromEntries((options.blocks ?? []).map((id) => [id, BLOCKS_ID])),
-                }),
+                mdxPlugin(BLOCKS_ID, options.blocks),
                 ...(options.plugins ?? []),
             ].map(markdownOnly),
         ],

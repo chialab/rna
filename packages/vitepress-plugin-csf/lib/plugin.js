@@ -4,7 +4,7 @@ import { renderPages } from '@chialab/vite-plugin-csf/markdown';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { indexOf, markdownPlugins, resolveConfig } from './options.js';
+import { indexOf, markdownPlugins, renderOptions, resolveConfig } from './options.js';
 
 /**
  * @import { Plugin } from 'vite'
@@ -53,12 +53,9 @@ async function docsMarkdown(options, id) {
     if (!docs.length) {
         return new Map();
     }
-    const pages = await renderPages({
-        root: options.root,
-        input: Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)])),
-        blocks: options.blocks,
-        plugins: markdownPlugins(options),
-    });
+    const pages = await renderPages(
+        renderOptions(options, Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)])))
+    );
     return new Map(
         docs.flatMap((entry) => {
             const page = pages.get(normalizePath(resolve(options.root, entry.importPath.slice(1))));

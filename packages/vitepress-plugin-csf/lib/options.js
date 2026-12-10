@@ -7,6 +7,7 @@ import { normalizePath } from 'vite';
 /**
  * @import { CemPluginOptions } from '@chialab/vite-plugin-cem'
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
+ * @import { MarkdownOptions, RenderPagesOptions } from '@chialab/vite-plugin-csf/markdown'
  * @import { PreviewConfig, TagOptions } from '@chialab/vite-plugin-csf/config'
  * @import { TestsOptions } from '@chialab/vite-plugin-csf/tests'
  * @import { Plugin } from 'vite'
@@ -37,6 +38,9 @@ import { normalizePath } from 'vite';
  * `@chialab/vitepress-plugin-csf/blocks`.
  * @property {string} [route] The path of the pages of the stories and of the docs. Default: `/components/`.
  * @property {boolean | TestsOptions} [tests] The tests of the stories, run by the dev server.
+ * @property {Pick<MarkdownOptions, 'noExternal' | 'plugins'>} [markdown] How the MDX pages are rendered to markdown, in
+ * Node: the Vite plugins that their modules need (the ones of the project: JSX, aliases, sub-imports, …) and the
+ * packages bundled with them, because they need those plugins.
  */
 
 /**
@@ -77,6 +81,15 @@ export const resolveConfig = (config = {}) =>
     withDefaults(/** @type {Partial<Required<SiteConfig>>} */ (config), PREVIEW_DEFAULTS);
 
 /**
+ * A glob relative to `root` as an absolute one, also when it is a negation (`!` and the glob).
+ * @param {string} root
+ * @param {string} glob
+ * @returns {string}
+ */
+export const absoluteGlob = (root, glob) =>
+    glob.startsWith('!') ? `!${normalizePath(resolve(root, glob.slice(1)))}` : normalizePath(resolve(root, glob));
+
+/**
  * The plugins of the markdown of the pages: the stories, and the analysis of the elements for `<ArgTypes>`.
  * @param {ResolvedOptions} options
  * @returns {Plugin[]}
@@ -88,10 +101,25 @@ export function markdownPlugins(options) {
             fileName: false,
             ...options.cem,
             // Vite resolves them from its root: the source folder of the site.
-            sources: (options.cem?.sources ?? []).map((glob) => normalizePath(resolve(options.root, glob))),
+            sources: (options.cem?.sources ?? []).map((glob) => absoluteGlob(options.root, glob)),
         }),
     ];
 }
+
+/**
+ * The options of `renderPages` for the given MDX pages: the blocks of the site, the plugins of the stories and of the
+ * elements, and the ones of the `markdown` option.
+ * @param {ResolvedOptions} options
+ * @param {Record<string, string>} input
+ * @returns {RenderPagesOptions}
+ */
+export const renderOptions = (options, input) => ({
+    root: options.root,
+    input,
+    blocks: options.blocks,
+    noExternal: options.markdown?.noExternal,
+    plugins: [...(options.markdown?.plugins ?? []), ...markdownPlugins(options)],
+});
 
 /**
  * The entries of the site: the MDX pages and the stories, in the order of their files.

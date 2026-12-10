@@ -131,6 +131,17 @@ The path of the pages of the entries. Default: `/components/`.
 
 The tests of the stories, with the [test runner](./vite-plugin-csf.md#viewers) of `vite-plugin-csf`: `true`, or its options (the Vitest config, projects and browser). The dev server runs the tests; a build has no tests.
 
+#### `markdown`
+
+How the MDX pages are rendered to markdown, in Node, for the pages of the site and for `docs/<id>.md`: the options `plugins` and `noExternal` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown). The markdown is rendered by a Vite of its own, without the plugins of `vite.plugins`: give it the ones that the modules of the pages need (aliases, sub-imports, JSX, …), and the packages to bundle with the pages because they need those plugins.
+
+```ts
+defineConfig({
+    // …
+    markdown: { noExternal: ['@my/components'], plugins: [aliasesPlugin()] },
+});
+```
+
 ## Docs
 
 The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`.

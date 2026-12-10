@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { absoluteGlob, renderOptions, resolveOptions } from '../lib/options.js';
+
+describe('the options of the site', () => {
+    it('makes the globs absolute, the negations too', () => {
+        expect(absoluteGlob('/project', 'src/**/*.ts')).toBe('/project/src/**/*.ts');
+        expect(absoluteGlob('/project', '!**/*.stories.*')).toBe('!/project/**/*.stories.*');
+        expect(absoluteGlob('/project', '!src/**/*.test.ts')).toBe('!/project/src/**/*.test.ts');
+    });
+
+    it('renders the pages with the plugins and the packages of the markdown option', () => {
+        const plugin = { name: 'project-plugin' };
+        const options = resolveOptions({
+            root: '/project',
+            stories: ['src/*.stories.ts'],
+            markdown: { noExternal: ['my-library'], plugins: [plugin] },
+        });
+        const render = renderOptions(options, { page: 'src/page.mdx' });
+        expect(render.root).toBe('/project');
+        expect(render.input).toEqual({ page: 'src/page.mdx' });
+        expect(render.blocks).toEqual(['@chialab/vitepress-plugin-csf/blocks']);
+        expect(render.noExternal).toEqual(['my-library']);
+        expect(render.plugins?.[0]).toBe(plugin);
+        expect(render.plugins?.map((item) => /** @type {{ name: string }} */ (item).name)).toContain('vite-plugin-cem');
+    });
+});

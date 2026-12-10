@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderPages } from '@chialab/vite-plugin-csf/markdown';
 import { normalizePath } from 'vite';
-import { indexOf, markdownPlugins, resolveOptions } from './options.js';
+import { absoluteGlob, indexOf, renderOptions, resolveOptions } from './options.js';
 import plugin from './plugin.js';
 
 export { defineConfig, ROUTE, resolveOptions } from './options.js';
@@ -37,17 +37,17 @@ const storyPage = (entry) =>
 export function paths(input) {
     const options = resolveOptions(input);
     return {
-        watch: [...options.docs, ...options.stories].map((glob) => normalizePath(resolve(options.root, glob))),
+        watch: [...options.docs, ...options.stories].map((glob) => absoluteGlob(options.root, glob)),
         async paths() {
             const { entries } = indexOf(options);
             const docs = entries.filter((entry) => entry.type === 'docs');
             const markdown = docs.length
                 ? await renderPages({
-                      root: options.root,
-                      input: Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)])),
-                      blocks: options.blocks,
+                      ...renderOptions(
+                          options,
+                          Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)]))
+                      ),
                       components: BLOCKS,
-                      plugins: markdownPlugins(options),
                   })
                 : new Map();
             return entries.map((entry) => ({

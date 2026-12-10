@@ -39,7 +39,11 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(docs).toContain('data-story="fixture-button--primary-action"');
         expect(docs).toContain('href="/components/fixture-button--primary-action.html"');
         // The source of the stories and the API of the element are in the HTML of the page, from its markdown.
-        expect(docs).toMatch(/<details class="vp-csf-canvas-source">[\s\S]*language-tsx[\s\S]*Save[\s\S]*<\/details>/);
+        expect(docs).toMatch(
+            /<details class="vp-csf-canvas-source">[\s\S]*<pre class="vp-csf-canvas-source-code"><code>&lt;button&gt;Save&lt;\/button&gt;<\/code><\/pre>[\s\S]*<\/details>/
+        );
+        // Not highlighted: the site builds without highlighting the source of every story.
+        expect(docs).not.toContain('language-tsx');
         expect(docs).toMatch(/class="vp-csf-argtypes-markdown"[\s\S]*<strong>Properties<\/strong>[\s\S]*variant/);
         // Not in the outline of the page: the theme replaces the API once it runs.
         expect(docs).not.toMatch(/<h\d[^>]* id="properties"/);

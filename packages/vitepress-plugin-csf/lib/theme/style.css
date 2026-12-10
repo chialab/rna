@@ -422,9 +422,15 @@ select.vp-csf-field {
     cursor: pointer;
 }
 
-.vp-doc .vp-csf-canvas-source div[class*='language-'] {
+.vp-doc .vp-csf-canvas-source-code {
     margin: 0;
-    border-radius: 0;
+    padding: 1rem 1.5rem;
+    overflow-x: auto;
+    background: var(--vp-code-block-bg);
+    color: var(--vp-code-block-color);
+    font-family: var(--vp-font-family-mono);
+    font-size: var(--vp-code-font-size);
+    line-height: var(--vp-code-line-height);
 }
 
 .vp-csf-doc-actions {

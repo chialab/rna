@@ -2,9 +2,9 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, createBuilder, createRunnableDevEnvironment, createServer, normalizePath } from 'vite';
+import { build, createRunnableDevEnvironment, createServer, normalizePath } from 'vite';
 import { describe, expect, test } from 'vitest';
-import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
+import cemPlugin, { ELEMENTS_ID, elementManifest } from '../lib/index.js';
 
 /**
  * @typedef {(...args: unknown[]) => unknown} Hook
@@ -46,6 +46,18 @@ function fixture() {
 const modulePath = (fileName) => fileName.match(/\/(base|tabs)\//)?.[1];
 
 /**
+ * The default export of a module of the plugin.
+ * @param {import('vite').Plugin} plugin
+ * @param {string} id
+ * @returns {Promise<import('custom-elements-manifest').Package | undefined>}
+ */
+async function exportedBy(plugin, id) {
+    const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${id}`));
+    const value = code.match(/^export default (.*);\n$/)?.[1];
+    return value === 'undefined' ? undefined : new Function(`return ${value}`)();
+}
+
+/**
  * Build the fixture with the plugin.
  * @param {string} root
  * @param {import('../lib/index.js').CemPluginOptions} options
@@ -73,15 +85,9 @@ describe('elements modules', () => {
     hook(plugin, 'configResolved')({ root, command: 'serve' });
 
     /**
-     * The default export of a module.
      * @param {string} id
-     * @returns {Promise<import('custom-elements-manifest').Package | undefined>}
      */
-    const exported = async (id) => {
-        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${id}`));
-        const value = code.match(/^export default (.*);\n$/)?.[1];
-        return value === 'undefined' ? undefined : new Function(`return ${value}`)();
-    };
+    const exported = (id) => exportedBy(plugin, id);
 
     test('resolves the module of the elements and the module of every element', () => {
         expect(hook(plugin, 'resolveId')(ELEMENTS_ID)).toBe(`\0${ELEMENTS_ID}`);
@@ -122,18 +128,6 @@ describe('elements modules', () => {
     test('an unknown element has no module data', async () => {
         expect(await exported(`${ELEMENTS_ID}/x-other`)).toBeUndefined();
     });
-
-    test('a malformed element id is an unknown element, not an error', async () => {
-        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/%E0`)).toBe(`\0${ELEMENTS_ID}/%E0`);
-        expect(await exported(`${ELEMENTS_ID}/%`)).toBeUndefined();
-    });
-
-    test('the api gives the manifest of all the sources, with the inherited members', async () => {
-        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
-        expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);
-        const tab = manifest.modules[1]?.declarations?.find((declaration) => declaration.name === 'Tab');
-        expect(tab && 'members' in tab ? tab.members?.map((member) => member.name) : []).toContain('label');
-    });
 });
 
 describe('entrypoint', () => {
@@ -147,15 +141,13 @@ describe('entrypoint', () => {
         // One module for all the sources: every file matches the default entrypoint.
         const plugin = cemPlugin({ sources: ['*/index.ts'], modulePath: 'elements' });
         hook(plugin, 'configResolved')({ root, command: 'serve' });
-        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
-        expect(manifest.modules.map((module) => module.path)).toEqual(['elements']);
-        // The declarations and the exports of the entrypoint come first.
-        expect(manifest.modules[0]?.declarations?.map((declaration) => declaration.name)).toEqual([
-            'Alpha',
-            'Button',
-            'Tab',
-        ]);
-        expect(manifest.modules[0]?.exports?.map((item) => item.name)).toEqual(['Alpha', 'x-alpha']);
+        const alpha = await exportedBy(plugin, `${ELEMENTS_ID}/x-alpha`);
+        const button = await exportedBy(plugin, `${ELEMENTS_ID}/x-button`);
+        expect(alpha?.modules.map((module) => module.path)).toEqual(['elements']);
+        expect(button?.modules.map((module) => module.path)).toEqual(['elements']);
+        // The module has the exports of the entrypoint only: the definition of `x-alpha`, not the one of `x-button`.
+        expect(alpha?.modules[0]?.exports?.map((item) => item.name)).toEqual(['x-alpha']);
+        expect(button?.modules[0]?.exports?.map((item) => item.name)).not.toContain('x-button');
     });
 });
 
@@ -365,138 +357,25 @@ describe('build', () => {
         );
     });
 
-    test('emits the manifest of the sources, with their module paths', async () => {
+    test('groups the files with the module path of a function or of a string', async () => {
         const root = fixture();
-        await buildFixture(root, {
-            sources: ['*/index.ts'],
-            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
-            fileName: 'elements.json',
-        });
-        const manifest = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
-        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
-    });
-
-    test('groups the files with a mapping of native paths, with and without the sources', async () => {
-        const root = fixture();
-        // Native paths: with `\\` on Windows, where the ids of Vite and the paths of the globs have `/`.
-        const mapping = {
-            [join(root, 'base/index.ts')]: 'base',
-            [join(root, 'tabs/index.ts')]: 'tabs',
-            [join(root, 'main.ts')]: 'main',
-        };
-        await buildFixture(root, { modulePath: mapping });
+        await buildFixture(root, { modulePath: (sourceFile) => modulePath(sourceFile.fileName) });
         const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
         expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path).sort()).toEqual([
+            normalizePath(join(root, 'main.ts')),
             'base',
-            'main',
             'tabs',
         ]);
-        await buildFixture(root, { sources: ['*/index.ts'], modulePath: mapping, fileName: 'elements.json' });
-        const elements = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
-        expect(elements.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+        await buildFixture(root, { modulePath: 'elements', moduleReadme: 'README.md' });
+        const elements = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        expect(elements.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['elements']);
+        expect(elements.readme).toBe('README.md');
     });
 
-    test('analyzes the sources again after a change in watch mode, also outside the module graph', async () => {
+    test('emits no manifest with `sources`', async () => {
         const root = fixture();
-        // The build imports `base` only: `tabs` is not in its module graph.
-        writeFileSync(join(root, 'main.ts'), `import './base/index.ts';\n`);
-        const watcher = /** @type {import('rolldown').RolldownWatcher} */ (
-            await build({
-                root,
-                logLevel: 'silent',
-                plugins: [
-                    cemPlugin({ sources: ['*/index.ts'], modulePath: (sourceFile) => modulePath(sourceFile.fileName) }),
-                ],
-                build: {
-                    outDir: 'dist',
-                    lib: { entry: 'main.ts', formats: ['es'], fileName: 'main' },
-                    rolldownOptions: { external: ['base'] },
-                    watch: {},
-                },
-            })
-        );
-        /** @returns {Promise<void>} */
-        const built = () =>
-            new Promise((resolve, reject) => {
-                /** @param {import('rolldown').RolldownWatcherEvent} event */
-                const listener = (event) => {
-                    if (event.code === 'END' || event.code === 'ERROR') {
-                        watcher.off('event', listener);
-                        if (event.code === 'ERROR') {
-                            reject(event.error);
-                        } else {
-                            resolve();
-                        }
-                    }
-                };
-                watcher.on('event', listener);
-            });
-        /** The tags of the manifest of the last build. */
-        const tags = () =>
-            JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8')).modules.flatMap(
-                (/** @type {import('custom-elements-manifest').Module} */ module) =>
-                    module.declarations?.map((declaration) => ('tagName' in declaration ? declaration.tagName : ''))
-            );
-        try {
-            await built();
-            expect(tags()).toEqual(['x-button', 'x-tab']);
-            const file = join(root, 'tabs/index.ts');
-            writeFileSync(
-                file,
-                `${readFileSync(file, 'utf8')}export class Menu extends HTMLElement {}\ncustomElements.define('x-menu', Menu);\n`
-            );
-            await built();
-            expect(tags().sort()).toEqual(['x-button', 'x-menu', 'x-tab']);
-            // A source of the module graph.
-            const base = join(root, 'base/index.ts');
-            writeFileSync(
-                base,
-                `${readFileSync(base, 'utf8')}customElements.define('x-link', class extends HTMLElement {});\n`
-            );
-            await built();
-            expect(tags().sort()).toEqual(['x-button', 'x-link', 'x-menu', 'x-tab']);
-        } finally {
-            await watcher.close();
-        }
-    });
-
-    test('analyzes the sources once for all the environments, and emits their manifest with the client', async () => {
-        const root = fixture();
-        // A config file: every environment resolves it again, with new instances of the plugins.
-        writeFileSync(
-            join(root, 'vite.config.js'),
-            `import { appendFileSync } from 'node:fs';
-import cemPlugin from ${JSON.stringify(new URL('../lib/index.js', import.meta.url).href)};
-
-const build = { emitAssets: true, rolldownOptions: { input: 'main.ts', external: ['base'] } };
-
-export default {
-    plugins: [
-        cemPlugin({
-            sources: ['*/index.ts'],
-            modulePath: (sourceFile) => sourceFile.fileName.match(/\\/(base|tabs)\\//)?.[1],
-            filter: (fileName) => {
-                appendFileSync(${JSON.stringify(join(root, 'analyzed.txt'))}, \`\${fileName}\\n\`);
-                return true;
-            },
-        }),
-    ],
-    build,
-    environments: { ssr: { build: { ...build, outDir: 'dist/server' } } },
-    builder: {
-        async buildApp(builder) {
-            await Promise.all(Object.values(builder.environments).map((env) => builder.build(env)));
-        },
-    },
-};
-`
-        );
-        const builder = await createBuilder({ root, logLevel: 'silent' });
-        await builder.buildApp();
-        expect(readFileSync(join(root, 'analyzed.txt'), 'utf8').trim().split('\n')).toHaveLength(2);
-        const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
-        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
-        expect(existsSync(join(root, 'dist/server/custom-elements.json'))).toBe(false);
+        await buildFixture(root, { sources: ['*/index.ts'] });
+        expect(existsSync(join(root, 'dist/custom-elements.json'))).toBe(false);
     });
 
     test('emits no manifest with `fileName: false`', async () => {
@@ -506,16 +385,21 @@ export default {
     });
 });
 
-describe('defaultTagNames', () => {
-    test('reads the tags of decorators and of define calls', () => {
-        expect(
-            defaultTagNames(`
-@customElement('x-button')
-class Button {}
-customElements.define("x-tab", Tab);
-define('x-menu', Menu);
+describe('tag names', () => {
+    test('are read from the decorators and the define calls of the sources', async () => {
+        const root = fixture();
+        mkdirSync(join(root, 'menu'));
+        writeFileSync(
+            join(root, 'menu/index.ts'),
+            `@customElement('x-menu')
+class Menu {}
+define('x-item', Item);
 document.createElement('x-other');
-`)
-        ).toEqual(['x-button', 'x-tab', 'x-menu']);
+`
+        );
+        const plugin = cemPlugin({ sources: ['*/index.ts'] });
+        hook(plugin, 'configResolved')({ root, command: 'serve' });
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
+        expect(code).toContain('export const keys = ["x-button","x-menu","x-item","x-tab"];');
     });
 });

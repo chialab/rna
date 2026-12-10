@@ -12,16 +12,11 @@ import { globSync } from 'tinyglobby';
 import { createFilter, normalizePath } from 'vite';
 
 /**
- * @typedef {((sourceFile: SourceFile) => string | null | void) | Record<string, string> | string} ModulePath
+ * @typedef {((sourceFile: SourceFile) => string | null | void) | string} ModulePath
  */
 
 /**
- * @typedef {((customElementManifest: Package) => string | null | void) | string} ModuleReadme
- */
-
-/**
- * The module path of a source file, from the `modulePath` option. The paths of the files always have `/` (on Windows
- * too), like the keys of a mapping once normalized.
+ * The module path of a source file, from the `modulePath` option.
  * @param {ModulePath | undefined} modulePath
  * @returns {(sourceFile: SourceFile) => string}
  */
@@ -32,11 +27,7 @@ function modulePathOf(modulePath) {
     if (typeof modulePath === 'string') {
         return () => modulePath;
     }
-    if (typeof modulePath === 'function') {
-        return (sourceFile) => modulePath(sourceFile) ?? sourceFile.fileName;
-    }
-    const paths = new Map(Object.entries(modulePath).map(([fileName, path]) => [normalizePath(fileName), path]));
-    return (sourceFile) => paths.get(normalizePath(sourceFile.fileName)) ?? sourceFile.fileName;
+    return (sourceFile) => modulePath(sourceFile) ?? sourceFile.fileName;
 }
 
 /**
@@ -105,18 +96,12 @@ async function createSourceFile(id, code) {
  * @property {FilterPattern} [exclude] - A filter pattern to exclude files from processing.
  * @property {AnalyzerPlugin[]} [plugins] - An array of plugins to use for processing the source files.
  * @property {string | false} [fileName] - The name of the output Custom Elements Manifest file, or `false` to emit none.
- * @property {ModulePath} [modulePath] - A function or mapping to determine the module path for each source file.
- * @property {ModuleReadme} [moduleReadme] - A function or string to determine the README content for each module.
+ * @property {ModulePath} [modulePath] - A function or string to determine the module path for each source file.
+ * @property {string} [moduleReadme] - The README content of the manifest.
  * @property {Package[]} [thirdPartyManifests] - An array of third-party Custom Elements Manifests to include in the final output.
  * @property {string[]} [sources] - Globs of the sources to analyze on demand, in dev and in builds, relative to the Vite root. They replace `include` and `exclude`.
  * @property {RegExp} [entrypoint] - With `sources`: the entrypoints of the modules, the first file of a module for the analyzer.
  * @property {(fileName: string, code: string) => boolean} [filter] - With `sources`: which of the files to analyze.
- * @property {(code: string) => string[]} [tagNames] - With `sources`: the tag names a source file defines, read from its text.
- */
-
-/**
- * @typedef {Object} CemPluginApi
- * @property {() => Promise<Package>} manifest - The Custom Elements Manifest of the `sources`.
  */
 
 /**
@@ -145,7 +130,7 @@ export const ELEMENTS_ID = 'virtual:custom-elements';
  * @param {string} code
  * @returns {string[]}
  */
-export function defaultTagNames(code) {
+function tagNames(code) {
     return [...code.matchAll(TAG_NAMES)].map((match) => /** @type {string} */ (match[1]));
 }
 
@@ -203,11 +188,11 @@ export function elementManifest(manifest, tag) {
  * Generate a Custom Elements Manifest for Vite builds.
  *
  * With `sources`, the sources are analyzed on demand, in dev and in builds, one module (package) at a time and once:
- * the plugin exposes the manifest to other plugins (`api.manifest()`) and to the pages, one element at a time
- * (`virtual:custom-elements`), so that a page waits only for the modules of its elements. A change of a source in dev
- * discards the analysis: the modules are regenerated on the next load.
+ * the plugin gives the manifest to the pages, one element at a time (`virtual:custom-elements`), so that a page waits
+ * only for the modules of its elements, and emits no manifest file. A change of a source in dev discards the analysis:
+ * the modules are regenerated on the next load.
  * @param {CemPluginOptions} [options]
- * @returns {Plugin<CemPluginApi>}
+ * @returns {Plugin}
  */
 export default function cemPlugin({
     include = /\.(j|t)sx?$/,
@@ -220,7 +205,6 @@ export default function cemPlugin({
     sources: sourceGlobs,
     entrypoint = DEFAULT_ENTRYPOINT,
     filter: sourceFilter,
-    tagNames = defaultTagNames,
 } = {}) {
     /**
      * The files of the build of every environment: the instance of the plugin is shared by the environments.
@@ -393,12 +377,6 @@ export default function cemPlugin({
     };
 
     /**
-     * The manifest of all the sources.
-     * @returns {Promise<Package>}
-     */
-    const manifest = () => combine(new Set(analysis().scan.modules.keys()));
-
-    /**
      * The tag of the module of an element (`virtual:custom-elements/<tag>`), `''` for the module of the elements.
      * @param {string} id
      * @returns {string | undefined}
@@ -413,25 +391,7 @@ export default function cemPlugin({
         if (!id.startsWith(`${ELEMENTS_ID}/`)) {
             return undefined;
         }
-        const encoded = id.slice(ELEMENTS_ID.length + 1);
-        try {
-            return decodeURIComponent(encoded);
-        } catch {
-            // A malformed escape (`%`) is the module of no element, like the one of an unknown tag.
-            return encoded;
-        }
-    };
-
-    /**
-     * Set the `readme` of the manifest from the `moduleReadme` option.
-     * @param {Package} customElementsManifest
-     */
-    const applyReadme = (customElementsManifest) => {
-        if (typeof moduleReadme === 'function') {
-            customElementsManifest.readme = moduleReadme(customElementsManifest) || undefined;
-        } else if (typeof moduleReadme === 'string') {
-            customElementsManifest.readme = moduleReadme || undefined;
-        }
+        return id.slice(ELEMENTS_ID.length + 1);
     };
 
     return {
@@ -442,8 +402,6 @@ export default function cemPlugin({
         // The environments of a build share the analysis of the sources.
         sharedDuringBuild: true,
 
-        api: { manifest },
-
         configResolved(config) {
             root = config.root;
             command = config.command;
@@ -451,27 +409,6 @@ export default function cemPlugin({
 
         buildStart() {
             sourceFiles.set(this.environment.name ?? '', new Set());
-            if (sourceGlobs && this.meta.watchMode) {
-                // The sources may not be in the module graph of the build: watch them all for `vite build --watch`.
-                for (const source of sources()) {
-                    this.addWatchFile(source);
-                }
-            }
-        },
-
-        watchChange(id) {
-            // A change of a source in `vite build --watch` (a new or removed one too): the next build analyzes the
-            // sources again.
-            if (!sourceGlobs || !current) {
-                return;
-            }
-            const file = normalizePath(id);
-            const scanned = [...current.scan.modules.values()].some((module) =>
-                module.files.some((item) => item.fileName === file)
-            );
-            if (scanned || sources().includes(file)) {
-                current = undefined;
-            }
         },
 
         resolveId(id) {
@@ -490,8 +427,7 @@ export default function cemPlugin({
             }
             const tags = [...analysis().scan.tags.keys()];
             const loaders = tags.map(
-                (item) =>
-                    `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
+                (item) => `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${item}`)}),`
             );
             return [
                 `const loaders = {\n${loaders.join('\n')}\n};`,
@@ -516,32 +452,21 @@ export default function cemPlugin({
         },
 
         async generateBundle() {
-            if (command !== 'build' || fileName === false) {
+            // With `sources`, the manifest is given to the pages only.
+            if (command !== 'build' || fileName === false || sourceGlobs) {
                 return;
             }
-            /** @type {Package} */
-            let customElementsManifest;
-            if (sourceGlobs) {
-                // The manifest of the sources is the same for every environment: emit it once, with the client.
-                const config = this.environment.config;
-                if (config?.builder) {
-                    const names = Object.keys(config.environments);
-                    if (this.environment.name !== (names.includes('client') ? 'client' : names[0])) {
-                        return;
-                    }
-                }
-                customElementsManifest = await manifest();
-            } else {
-                const name = this.environment.name ?? '';
-                const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
-                sourceFiles.delete(name);
-                const grouped = groupSourceFiles(sourceFilesArr, modulePath);
-                customElementsManifest = await bundle(grouped, {
-                    plugins: [...plugins],
-                    thirdPartyManifests,
-                });
+            const name = this.environment.name ?? '';
+            const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
+            sourceFiles.delete(name);
+            const grouped = groupSourceFiles(sourceFilesArr, modulePath);
+            const customElementsManifest = await bundle(grouped, {
+                plugins: [...plugins],
+                thirdPartyManifests,
+            });
+            if (moduleReadme) {
+                customElementsManifest.readme = moduleReadme;
             }
-            applyReadme(customElementsManifest);
             this.emitFile({
                 type: 'asset',
                 fileName,

@@ -48,6 +48,12 @@ const Layout = defineComponent({
         const { params } = useData();
         const pageUrl = usePageUrl();
 
+        /**
+         * The last navigation of the keys: the router changes the URL before it loads the page and its params, so a key
+         * pressed in the meantime waits for it, or it would move from the page before.
+         */
+        let navigation = Promise.resolve();
+
         /** `[` and `]`: the previous and the next entry, in the order of the sidebar. */
         const onKeyDown = (/** @type {KeyboardEvent} */ event) => {
             if (
@@ -59,13 +65,19 @@ const Layout = defineComponent({
             ) {
                 return;
             }
-            const list = sidebarEntries(entries);
-            const index = list.findIndex((entry) => entry.id === params.value?.id);
-            const next = index === -1 ? undefined : list[index + (event.key === ']' ? 1 : -1)];
-            if (next) {
-                event.preventDefault();
-                router.go(pageUrl(next.id));
-            }
+            event.preventDefault();
+            const step = event.key === ']' ? 1 : -1;
+            navigation = navigation
+                .then(async () => {
+                    const list = sidebarEntries(entries);
+                    const index = list.findIndex((entry) => entry.id === params.value?.id);
+                    const next = index === -1 ? undefined : list[index + step];
+                    if (next) {
+                        await router.go(pageUrl(next.id));
+                    }
+                })
+                // A failed navigation does not stop the next ones.
+                .catch((error) => console.error(error));
         };
 
         onMounted(() => {

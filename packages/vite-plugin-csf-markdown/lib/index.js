@@ -1,12 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { literal } from '@chialab/vite-plugin-csf/vite';
 import { globSync } from 'tinyglobby';
 import { createRunnableDevEnvironment, createServerModuleRunner, normalizePath } from 'vite';
 import mdxPlugin from './compile.js';
 import { withPageGlobals } from './custom-elements.js';
 import remarkDocs from './remark-docs.js';
-import { literal } from './utils.js';
 
 /**
  * @import { ModuleRunner } from 'vite/module-runner'

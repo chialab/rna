@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
+import { literal } from '@chialab/vite-plugin-csf/vite';
 import { compile } from '@mdx-js/mdx';
 import { normalizePath } from 'vite';
 import remarkDocs from './remark-docs.js';
-import { escapeRegExp, literal } from './utils.js';
+import { escapeRegExp } from './utils.js';
 
 /**
  * @import { Plugin } from 'vite'

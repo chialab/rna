@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { type IndexEntry, toId } from '@chialab/vite-plugin-csf';
-import { parseCsf, toImportPath } from '@chialab/vite-plugin-csf/vite';
+import { createIndexWatcher, literal, parseCsf, toImportPath } from '@chialab/vite-plugin-csf/vite';
 import { globSync } from 'tinyglobby';
-import type { Plugin } from 'vite';
-import { literal } from './utils.ts';
+import { normalizePath, type Plugin } from 'vite';
 
 export interface ParsedMdx {
     /** `<Meta title="..." />` */
@@ -120,14 +119,22 @@ const INDEX_ID = 'virtual:workbench/index';
  */
 export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
     let root = process.cwd();
-    /** The entries the module was made with, to know whether a change of a file changes them. */
-    let loaded: string | undefined;
     /** The entries of the MDX pages, until a page or a stories module changes. */
     let entries: IndexEntry[] | undefined;
     const docsIndex = () => {
         entries ??= buildDocsIndex(root, docs);
         return entries;
     };
+    // A new or removed page changes the index; a changed one (or the stories module its title comes from) only when its
+    // entry changes.
+    const watcher = createIndexWatcher({
+        id: INDEX_ID,
+        files: /\.(mdx|stories\.[cm]?[jt]sx?)$/,
+        entries: docsIndex,
+        onChange: () => {
+            entries = undefined;
+        },
+    });
 
     return {
         name: INDEXER_PLUGIN,
@@ -154,10 +161,10 @@ export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
             filter: { id: new RegExp(`^\0${INDEX_ID}$`) },
             handler() {
                 const pages = docsIndex();
-                loaded = JSON.stringify(pages);
+                watcher.loaded(pages);
                 const importers = pages.map(
                     ({ importPath }) =>
-                        `    ${literal(importPath)}: () => import(${literal(resolve(root, importPath.slice(1)))}),`
+                        `    ${literal(importPath)}: () => import(${literal(normalizePath(resolve(root, importPath.slice(1))))}),`
                 );
                 return `import { entries as stories, importers as storiesImporters, sources } from 'virtual:csf/index';
 
@@ -172,28 +179,7 @@ ${importers.join('\n')}
         },
 
         configureServer(server) {
-            // A new or removed page changes the index; a changed one (or the stories module its title comes from) only
-            // when its entry changes.
-            const invalidate = (file: string) => {
-                if (!/\.(mdx|stories\.[cm]?[jt]sx?)$/.test(file)) {
-                    return;
-                }
-                entries = undefined;
-                if (loaded === undefined || JSON.stringify(docsIndex()) === loaded) {
-                    return;
-                }
-                loaded = undefined;
-                for (const environment of Object.values(server.environments)) {
-                    const module = environment.moduleGraph.getModuleById(`\0${INDEX_ID}`);
-                    if (module) {
-                        environment.moduleGraph.invalidateModule(module);
-                    }
-                }
-                server.ws.send({ type: 'full-reload' });
-            };
-            server.watcher.on('add', invalidate);
-            server.watcher.on('change', invalidate);
-            server.watcher.on('unlink', invalidate);
+            watcher.watch(server);
         },
     };
 }

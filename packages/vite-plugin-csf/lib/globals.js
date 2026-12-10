@@ -7,13 +7,6 @@
  */
 
 /**
- * The default value of every global.
- * @param {GlobalType[]} types
- * @returns {GlobalValues}
- */
-export const defaultGlobals = (types) => Object.fromEntries(types.map((type) => [type.id, type.default]));
-
-/**
  * Keep the known globals with an allowed value, filling the rest with the defaults.
  * @param {GlobalType[]} types
  * @param {unknown} input

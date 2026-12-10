@@ -1,20 +1,37 @@
-import type { Args, ArgTypes } from '@chialab/vite-plugin-csf';
+/**
+ * @import { Args, ArgTypes } from './types.js'
+ */
 
-export type ControlKind = 'boolean' | 'text' | 'number' | 'select' | 'color' | 'json';
+/**
+ * @typedef {'boolean' | 'text' | 'number' | 'select' | 'color' | 'json'} ControlKind
+ */
 
-export interface ControlSpec {
-    name: string;
-    kind: ControlKind;
-    category: string;
-    description?: string;
-    /** Default value from the component (as written in the manifest), shown when the arg is not set. */
-    defaultValue?: string;
-    options?: unknown[];
-    labels?: Record<string, string>;
-}
+/**
+ * @typedef {Object} ControlSpec
+ * @property {string} name
+ * @property {ControlKind} kind
+ * @property {string} category
+ * @property {string} [description]
+ * @property {string} [defaultValue] Default value from the component (as written in the manifest), shown when the arg
+ * is not set.
+ * @property {unknown[]} [options]
+ * @property {Record<string, string>} [labels]
+ */
 
-/** Defaults come from the source code: `'foo'` and `""` are string literals, show their content. */
-const unquote = (value: string | undefined) => value?.replace(/^(['"`])(.*)\1$/, '$2');
+/**
+ * @typedef {Object} ControlArgType
+ * @property {false | string | { type?: string; labels?: Record<string, string> }} [control]
+ * @property {unknown[]} [options]
+ * @property {string} [description]
+ * @property {{ category?: string; disable?: boolean; defaultValue?: { summary?: string } }} [table]
+ * @property {{ name?: string }} [type]
+ */
+
+/**
+ * Defaults come from the source code: `'foo'` and `""` are string literals, show their content.
+ * @param {string | undefined} value
+ */
+const unquote = (value) => value?.replace(/^(['"`])(.*)\1$/, '$2');
 
 const SELECT_TYPES = ['select', 'radio', 'inline-radio', 'multi-select', 'check', 'inline-check'];
 
@@ -22,26 +39,25 @@ const SELECT_TYPES = ['select', 'radio', 'inline-radio', 'multi-select', 'check'
  * Resolve the controls to show from the story argTypes and args.
  * An argType with `control: false` is hidden; without a control definition, the kind is inferred from the arg value.
  * Controls are only shown for args or argTypes that exist: custom elements manifest argTypes are not wired yet.
+ * @param {ArgTypes} argTypes
+ * @param {Args} args
+ * @returns {ControlSpec[]}
  */
-export function resolveControls(argTypes: ArgTypes, args: Args): ControlSpec[] {
+export function resolveControls(argTypes, args) {
     const names = new Set([...Object.keys(argTypes), ...Object.keys(args)]);
-    const specs: ControlSpec[] = [];
+    /** @type {ControlSpec[]} */
+    const specs = [];
 
     for (const name of names) {
-        const argType = (argTypes[name] ?? {}) as {
-            control?: false | string | { type?: string; labels?: Record<string, string> };
-            options?: unknown[];
-            description?: string;
-            table?: { category?: string; disable?: boolean; defaultValue?: { summary?: string } };
-            type?: { name?: string };
-        };
+        const argType = /** @type {ControlArgType} */ (argTypes[name] ?? {});
         if (argType.control === false || argType.table?.disable) {
             continue;
         }
 
         const control = typeof argType.control === 'string' ? { type: argType.control } : (argType.control ?? {});
         const value = args[name];
-        const spec: ControlSpec = {
+        /** @type {ControlSpec} */
+        const spec = {
             name,
             kind: 'text',
             category: argType.table?.category ?? 'properties',
@@ -52,7 +68,7 @@ export function resolveControls(argTypes: ArgTypes, args: Args): ControlSpec[] {
         if (argType.options?.length || (control.type && SELECT_TYPES.includes(control.type))) {
             spec.kind = 'select';
             spec.options = argType.options ?? [];
-            spec.labels = (control as { labels?: Record<string, string> }).labels;
+            spec.labels = /** @type {{ labels?: Record<string, string> }} */ (control).labels;
         } else if (control.type === 'color') {
             spec.kind = 'color';
         } else if (control.type === 'boolean' || typeof value === 'boolean' || argType.type?.name === 'boolean') {
@@ -71,8 +87,13 @@ export function resolveControls(argTypes: ArgTypes, args: Args): ControlSpec[] {
     return specs.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 }
 
-/** Convert the raw string from a field to the arg value, `undefined` when it cannot be parsed. */
-export function parseControlValue(spec: ControlSpec, raw: string): unknown {
+/**
+ * Convert the raw string from a field to the arg value, `undefined` when it cannot be parsed.
+ * @param {ControlSpec} spec
+ * @param {string} raw
+ * @returns {unknown}
+ */
+export function parseControlValue(spec, raw) {
     switch (spec.kind) {
         case 'number': {
             if (raw === '') {
@@ -94,5 +115,9 @@ export function parseControlValue(spec: ControlSpec, raw: string): unknown {
     }
 }
 
-export const optionLabel = (spec: ControlSpec, option: unknown): string =>
-    spec.labels?.[String(option)] ?? String(option);
+/**
+ * @param {ControlSpec} spec
+ * @param {unknown} option
+ * @returns {string}
+ */
+export const optionLabel = (spec, option) => spec.labels?.[String(option)] ?? String(option);

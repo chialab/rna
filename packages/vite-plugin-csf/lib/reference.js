@@ -53,7 +53,6 @@ import { isCustomElement, isPublicMember, isStateAttribute } from './cem.js';
  * @param {Partial<ReferenceItem>} [extra]
  * @returns {ReferenceItem}
  */
-
 const item = (source, extra = {}) => ({
     name: source.name ?? '',
     ...(source.description ? { description: source.description } : {}),
@@ -75,6 +74,21 @@ export function signature(method) {
         .join(', ');
     return `(${params}): ${method.return?.type?.text ?? 'void'}`;
 }
+
+/**
+ * The items of the entries that have a name.
+ * @param {Named[] | undefined} list
+ * @returns {ReferenceItem[]}
+ */
+const named = (list = []) => list.filter((entry) => entry.name).map((entry) => item(entry));
+
+/**
+ * The item of a method, with its signature as type.
+ * @param {Member} member
+ * @returns {ReferenceItem}
+ */
+const method = (member) =>
+    item(member, { type: signature(/** @type {ClassMethod} */ (/** @type {unknown} */ (member))) });
 
 /**
  * Sections of an element, in reading order. Empty ones are left out.
@@ -99,23 +113,17 @@ export function referenceOf(declaration) {
         {
             id: 'attributes',
             title: 'Attributes',
-            items: (declaration.attributes ?? [])
-                .filter((attribute) => attribute.name && !isStateAttribute(attribute.name))
-                .map((attribute) => item(attribute)),
+            items: named((declaration.attributes ?? []).filter((attribute) => !isStateAttribute(attribute.name))),
         },
         {
             id: 'methods',
             title: 'Methods',
-            items: methods
-                .filter((member) => !member.static)
-                .map((member) =>
-                    item(member, { type: signature(/** @type {ClassMethod} */ (/** @type {unknown} */ (member))) })
-                ),
+            items: methods.filter((member) => !member.static).map(method),
         },
         {
             id: 'events',
             title: 'Events',
-            items: (declaration.events ?? []).filter((event) => event.name).map((event) => item(event)),
+            items: named(declaration.events),
         },
         {
             id: 'slots',
@@ -125,27 +133,27 @@ export function referenceOf(declaration) {
         {
             id: 'css-properties',
             title: 'CSS custom properties',
-            items: (declaration.cssProperties ?? []).filter((prop) => prop.name).map((prop) => item(prop)),
+            items: named(declaration.cssProperties),
         },
         {
             id: 'css-parts',
             title: 'CSS parts',
-            items: (declaration.cssParts ?? []).filter((part) => part.name).map((part) => item(part)),
+            items: named(declaration.cssParts),
         },
         {
             id: 'css-states',
             title: 'CSS states',
-            items: (declaration.cssStates ?? []).filter((state) => state.name).map((state) => item(state)),
+            items: named(declaration.cssStates),
         },
         {
             id: 'icons',
             title: 'Icons',
-            items: (extras.icons ?? []).filter((icon) => icon.name).map((icon) => item(icon)),
+            items: named(extras.icons),
         },
         {
             id: 'locale',
             title: 'Locale keys',
-            items: (extras.locale ?? []).filter((key) => key.name).map((key) => item(key)),
+            items: named(extras.locale),
         },
         {
             id: 'static-properties',
@@ -155,11 +163,7 @@ export function referenceOf(declaration) {
         {
             id: 'static-methods',
             title: 'Static methods',
-            items: methods
-                .filter((member) => member.static)
-                .map((member) =>
-                    item(member, { type: signature(/** @type {ClassMethod} */ (/** @type {unknown} */ (member))) })
-                ),
+            items: methods.filter((member) => member.static).map(method),
         },
     ];
     return sections.filter((section) => section.items.length > 0);

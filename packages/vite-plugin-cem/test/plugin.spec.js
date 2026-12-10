@@ -400,7 +400,7 @@ describe('build', () => {
         const root = fixture();
         // The build imports `base` only: `tabs` is not in its module graph.
         writeFileSync(join(root, 'main.ts'), `import './base/index.ts';\n`);
-        const watcher = /** @type {import('rolldown').RolldownWatcher} */ (
+        const watcher = /** @type {import('vite').Rolldown.RolldownWatcher} */ (
             await build({
                 root,
                 logLevel: 'silent',
@@ -418,7 +418,7 @@ describe('build', () => {
         /** @returns {Promise<void>} */
         const built = () =>
             new Promise((resolve, reject) => {
-                /** @param {import('rolldown').RolldownWatcherEvent} event */
+                /** @param {import('vite').Rolldown.RolldownWatcherEvent} event */
                 const listener = (event) => {
                     if (event.code === 'END' || event.code === 'ERROR') {
                         watcher.off('event', listener);

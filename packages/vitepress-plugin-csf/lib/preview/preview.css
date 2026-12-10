@@ -1,0 +1,87 @@
+/* The document of the frame has no variables of its own: the ones of the document are the theme of the project. */
+@import 'virtual:vitepress-plugin-csf/theme.css';
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    height: 100%;
+}
+
+body {
+    min-height: 100%;
+    margin: 0;
+    background: #fff;
+    color: #3c3c43;
+    font-family: system-ui, sans-serif;
+}
+
+:root[data-theme='dark'] body {
+    background: #1b1b1f;
+    color: #dfdfd6;
+}
+
+#vp-csf-preview {
+    display: block;
+}
+
+/* The container of the story: its children are laid out as the children of the element. */
+.vp-csf-preview-canvas {
+    display: contents;
+}
+
+/* Layouts, from the `layout` parameter of the story. */
+#vp-csf-preview[layout='padded'],
+#vp-csf-preview[layout='centered'] {
+    padding: 1rem;
+}
+
+body:has(> #vp-csf-preview[layout='centered']) {
+    display: grid;
+    place-items: center;
+}
+
+/* Fullscreen: the story is the page, and its elements fill it. Content taller than the viewport still scrolls. */
+body:has(> #vp-csf-preview[layout='fullscreen']) {
+    width: 100%;
+    height: 100%;
+}
+
+#vp-csf-preview[layout='fullscreen'] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100%;
+    padding: 0;
+}
+
+#vp-csf-preview[layout='fullscreen'] > .vp-csf-preview-canvas > *,
+#vp-csf-preview[layout='fullscreen'] > .vp-csf-preview-canvas > * > * {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 100%;
+}
+
+.vp-csf-preview-error {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    overflow: auto;
+    margin: 0;
+    padding: 2rem;
+    background: #fff1f2;
+    color: #881337;
+    font:
+        14px / 1.5 ui-monospace,
+        monospace;
+    white-space: pre-wrap;
+}
+
+/* A canvas of the docs: the page sizes the frame to the story, so the frame does not scroll. */
+:root:has(> body > #vp-csf-preview[embed]:not([layout='fullscreen'])),
+body:has(> #vp-csf-preview[embed]:not([layout='fullscreen'])) {
+    overflow: hidden;
+}

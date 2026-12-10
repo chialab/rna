@@ -1,0 +1,88 @@
+import { load } from 'virtual:custom-elements';
+import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
+import { VPBadge } from 'vitepress/theme';
+import { defineComponent, h, onMounted, shallowRef, watch } from 'vue';
+
+/**
+ * @import { ElementReference, ReferenceItem } from '@chialab/vite-plugin-csf/reference'
+ */
+
+/**
+ * `<ArgTypes of="my-button" />`: the API of an element (its attributes, properties, events, slots, CSS parts and
+ * properties, methods), from the analysis of the custom elements.
+ */
+export default defineComponent({
+    name: 'ArgTypes',
+    props: { of: { type: String, required: true } },
+    setup(props) {
+        /** The API of the element: `undefined` until it is loaded, `null` for an unknown element. */
+        const reference = shallowRef(/** @type {ElementReference | null | undefined} */ (undefined));
+
+        const loadReference = () => {
+            const tag = props.of;
+            reference.value = undefined;
+            load(tag)
+                .then((manifest) => {
+                    if (tag === props.of) {
+                        reference.value = (manifest ? buildReferenceIndex(manifest)[tag] : undefined) ?? null;
+                    }
+                })
+                .catch((error) => {
+                    console.error(error);
+                    reference.value = null;
+                });
+        };
+
+        onMounted(loadReference);
+        watch(() => props.of, loadReference);
+
+        return () => {
+            if (reference.value === undefined) {
+                return null;
+            }
+            if (!reference.value?.sections.length) {
+                return h('p', { class: 'vp-csf-muted' }, 'This component has no documented API.');
+            }
+            return h(
+                'div',
+                { class: 'vp-csf-argtypes' },
+                reference.value.sections.map((section) => {
+                    const typed = section.items.some((item) => item.type);
+                    const defaults = section.items.some((item) => item.default !== undefined);
+                    return h('section', [
+                        h('h4', { id: `api-${props.of}-${section.id}` }, section.title),
+                        h('table', [
+                            h('thead', [
+                                h('tr', [
+                                    h('th', 'Name'),
+                                    h('th', 'Description'),
+                                    typed ? h('th', section.id === 'methods' ? 'Signature' : 'Type') : null,
+                                    defaults ? h('th', 'Default') : null,
+                                ]),
+                            ]),
+                            h(
+                                'tbody',
+                                section.items.map((/** @type {ReferenceItem} */ item) =>
+                                    h('tr', [
+                                        h('td', [
+                                            h('code', item.name),
+                                            item.deprecated ? h(VPBadge, { type: 'danger', text: 'deprecated' }) : null,
+                                        ]),
+                                        h(
+                                            'td',
+                                            `${item.description ?? ''}${typeof item.deprecated === 'string' ? ` ${item.deprecated}` : ''}`
+                                        ),
+                                        typed ? h('td', item.type ? h('code', item.type) : '-') : null,
+                                        defaults
+                                            ? h('td', item.default !== undefined ? h('code', item.default) : '-')
+                                            : null,
+                                    ])
+                                )
+                            ),
+                        ]),
+                    ]);
+                })
+            );
+        };
+    },
+});

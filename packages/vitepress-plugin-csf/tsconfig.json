@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./types",
+    "declarationDir": "./types",
+    "rootDir": "./lib",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client", "@chialab/vite-plugin-cem/client", "@chialab/vite-plugin-csf/client"]
+  },
+  "include": ["lib/**/*", "client.d.ts"],
+  "references": [{ "path": "../vite-plugin-cem" }, { "path": "../vite-plugin-csf" }]
+}

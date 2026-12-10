@@ -1,0 +1,100 @@
+import { entries } from 'virtual:vitepress-plugin-csf/index';
+import { useData, useRouter } from 'vitepress';
+import DefaultTheme from 'vitepress/theme';
+import { defineComponent, h, onBeforeUnmount, onMounted } from 'vue';
+import ArgTypes from './arg-types.js';
+import CopyMarkdown from './copy-markdown.js';
+import LinkTo from './link-to.js';
+import { loadClosedSections } from './section.js';
+import { buildSidebar, sidebarEntries } from './sidebar.js';
+import { loadGlobals, onStorage, usePageUrl } from './state.js';
+import Story from './story.js';
+import StoryPage from './story-page.js';
+import { connectTests } from './tests.js';
+import { DesignToken, TokenGrid } from './tokens.js';
+import 'virtual:vitepress-plugin-csf/theme.css';
+import './style.css';
+
+/**
+ * @import { Theme } from 'vitepress'
+ */
+
+/**
+ * Whether a key event comes from a field, where the keys are text.
+ * @param {KeyboardEvent} event
+ */
+const inField = (event) => {
+    const target = /** @type {HTMLElement | null} */ (event.target);
+    return !!target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+};
+
+/** The layout of the default theme, with the "Copy as Markdown" button. */
+const Layout = defineComponent({
+    name: 'MdxLayout',
+    setup() {
+        const router = useRouter();
+        const { params } = useData();
+        const pageUrl = usePageUrl();
+
+        /** `[` and `]`: the previous and the next entry, in the order of the sidebar. */
+        const onKeyDown = (/** @type {KeyboardEvent} */ event) => {
+            if (
+                (event.key !== '[' && event.key !== ']') ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                inField(event)
+            ) {
+                return;
+            }
+            const list = sidebarEntries(entries);
+            const index = list.findIndex((entry) => entry.id === params.value?.id);
+            const next = index === -1 ? undefined : list[index + (event.key === ']' ? 1 : -1)];
+            if (next) {
+                event.preventDefault();
+                router.go(pageUrl(next.id));
+            }
+        };
+
+        onMounted(() => {
+            loadGlobals();
+            loadClosedSections();
+            connectTests();
+            addEventListener('storage', onStorage);
+            addEventListener('keydown', onKeyDown);
+        });
+        onBeforeUnmount(() => {
+            removeEventListener('storage', onStorage);
+            removeEventListener('keydown', onKeyDown);
+        });
+
+        return () =>
+            h(DefaultTheme.Layout, null, {
+                'doc-before': () => h(CopyMarkdown),
+            });
+    },
+});
+
+/**
+ * The theme of a site: the default theme of VitePress, with the stories and the docs in the sidebar
+ * and the components of the pages (`Story`, `StoryPage`, `ArgTypes`, `LinkTo`, `DesignToken`, `TokenGrid`).
+ * @type {Theme}
+ */
+export default {
+    extends: DefaultTheme,
+    Layout,
+    enhanceApp({ app, siteData }) {
+        // The data of the site is read-only: a copy with the sidebar replaces it. A sidebar of the site wins.
+        const { themeConfig } = siteData.value;
+        siteData.value = {
+            ...siteData.value,
+            themeConfig: { ...themeConfig, sidebar: themeConfig.sidebar ?? buildSidebar(entries) },
+        };
+        app.component('Story', Story);
+        app.component('StoryPage', StoryPage);
+        app.component('ArgTypes', ArgTypes);
+        app.component('LinkTo', LinkTo);
+        app.component('DesignToken', DesignToken);
+        app.component('TokenGrid', TokenGrid);
+    },
+};

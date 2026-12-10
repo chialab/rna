@@ -1,0 +1,523 @@
+.vp-csf-muted {
+    color: var(--vp-c-text-2);
+}
+
+.vp-csf-pad {
+    padding: 0.75rem 1rem;
+}
+
+.vp-csf-stack > * + * {
+    margin-top: 0.5rem;
+}
+
+.vp-csf-danger {
+    color: var(--vp-c-danger-1);
+}
+
+.vp-csf-success {
+    color: var(--vp-c-success-1);
+}
+
+.vp-csf-warning {
+    color: var(--vp-c-warning-1);
+}
+
+.vp-csf-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.VPButton:focus-visible,
+.vp-csf-field:focus-visible,
+.vp-csf-switch:focus-visible,
+.vp-csf-color:focus-visible,
+.vp-csf-section-summary:focus-visible,
+.vp-csf-token-copy:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+:root .VPButton.medium.vp-csf-small {
+    border-radius: 1rem;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.75rem;
+}
+
+.VPButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* A green badge of VitePress, for what passed: not one of its types. */
+.VPBadge.tip.vp-csf-success {
+    border-color: transparent;
+    background-color: var(--vp-c-success-soft);
+    color: var(--vp-c-success-1);
+}
+
+.vp-csf-field {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 6px;
+    padding: 0.25rem 0.5rem;
+    background: var(--vp-c-bg);
+    color: var(--vp-c-text-1);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+select.vp-csf-field {
+    appearance: auto;
+}
+
+.vp-csf-field-code {
+    font-family: var(--vp-font-family-mono);
+    resize: vertical;
+}
+
+.vp-csf-switch {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--vp-c-brand-1);
+}
+
+.vp-csf-color {
+    width: 2.5rem;
+    height: 1.75rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 6px;
+    padding: 0;
+    background: none;
+}
+
+/* The page of a story (`layout: page`): the title, the stage and the side panel. */
+.vp-csf-story-page {
+    --vp-csf-panel: 384px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--vp-csf-panel);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: calc(100vh - var(--vp-nav-height));
+}
+
+.vp-csf-filters {
+    position: absolute;
+}
+
+.vp-csf-story-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--vp-c-divider);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.vp-csf-stage {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow: auto;
+    background: var(--vp-c-bg-alt);
+    transition: padding 0.3s ease;
+}
+
+.vp-csf-stage-viewport {
+    padding-block: 2rem;
+}
+
+.vp-csf-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 480px;
+    border: 0;
+    background: var(--vp-c-bg);
+    transition:
+        width 0.3s ease,
+        height 0.3s ease,
+        min-height 0.3s ease;
+}
+
+.vp-csf-frame-fixed {
+    flex: none;
+    min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vp-csf-stage,
+    .vp-csf-frame {
+        transition: none;
+    }
+}
+
+.vp-csf-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    overflow: auto;
+    border-inline-start: 1px solid var(--vp-c-divider);
+    padding: 1rem;
+    font-size: 0.875rem;
+}
+
+/* The `details` blocks of VitePress, as tall open as closed: without the space of the title of a block. */
+.custom-block.vp-csf-section {
+    margin: 0;
+    padding-block: 0.75rem;
+}
+
+.custom-block.vp-csf-section:not([open]) > summary {
+    margin-bottom: 0;
+}
+
+.vp-csf-section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    vertical-align: middle;
+}
+
+.vp-csf-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.vp-csf-tools,
+.vp-csf-controls {
+    display: grid;
+    gap: 0.5rem;
+    padding-block: 0.25rem;
+}
+
+.vp-csf-tool,
+.vp-csf-control {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vp-csf-control-top {
+    align-items: start;
+}
+
+.vp-csf-tool label,
+.vp-csf-control label {
+    overflow: hidden;
+    color: var(--vp-c-text-2);
+    text-overflow: ellipsis;
+}
+
+.vp-csf-control label {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.8125rem;
+}
+
+.vp-csf-fieldset {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    border: 0;
+    padding: 0;
+}
+
+.vp-csf-fieldset legend {
+    margin-bottom: 0.25rem;
+    color: var(--vp-c-text-2);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.vp-csf-section .vp-csf-pad {
+    padding-inline: 0;
+}
+
+.vp-doc.vp-csf-source div[class*='language-'] {
+    margin: 0;
+    border-radius: 8px;
+}
+
+/* As VitePress does for its code blocks in its custom blocks, which are in its docs (`.vp-doc .custom-block`). */
+.custom-block .vp-csf-source div[class*='language-'] code {
+    font-weight: 400;
+    background-color: transparent;
+}
+
+.vp-csf-violations {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vp-csf-violation {
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+}
+
+.vp-csf-violation + .vp-csf-violation {
+    margin-top: 0.5rem;
+}
+
+.vp-csf-violation p {
+    margin: 0.25rem 0;
+}
+
+.vp-csf-violation a {
+    color: var(--vp-c-brand-1);
+    font-weight: 500;
+}
+
+.vp-csf-violation-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vp-csf-violation-nodes {
+    margin: 0;
+    padding-inline-start: 1rem;
+    font-size: 0.75rem;
+}
+
+.vp-csf-dot {
+    display: inline-block;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--vp-c-text-3);
+}
+
+.vp-csf-dot-running {
+    background: var(--vp-c-brand-1);
+}
+
+.vp-csf-dot-passed {
+    background: var(--vp-c-success-1);
+}
+
+.vp-csf-dot-failed {
+    background: var(--vp-c-danger-1);
+}
+
+.vp-csf-dot-skipped {
+    background: var(--vp-c-warning-1);
+}
+
+.vp-csf-tests ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vp-csf-test-file {
+    padding-block: 0.25rem 0.5rem;
+}
+
+.vp-csf-test-file-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.8125rem;
+}
+
+.vp-csf-test {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.125rem 0 0.125rem 1rem;
+}
+
+.vp-csf-test-name {
+    flex: 1;
+}
+
+.vp-csf-test-passed {
+    color: var(--vp-c-success-1);
+}
+
+.vp-csf-test-failed {
+    color: var(--vp-c-danger-1);
+}
+
+.vp-csf-test-skipped,
+.vp-csf-test-idle,
+.vp-csf-test-running {
+    color: var(--vp-c-text-2);
+}
+
+.vp-csf-error {
+    overflow: auto;
+    margin: 0.25rem 0;
+    border-radius: 6px;
+    padding: 0.5rem;
+    background: var(--vp-c-danger-soft);
+    color: var(--vp-c-text-1);
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.75rem;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 959px) {
+    .vp-csf-story-page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+    }
+
+    .vp-csf-panel {
+        border-inline-start: 0;
+        border-top: 1px solid var(--vp-c-divider);
+    }
+}
+
+/* The stories of the docs pages. */
+.vp-csf-canvas {
+    margin: 1rem 0;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.vp-csf-canvas-story {
+    padding: 1.5rem;
+    background: var(--vp-c-bg);
+}
+
+.vp-csf-canvas-frame {
+    display: block;
+    width: 100%;
+    min-height: 4rem;
+    border: 0;
+    background: var(--vp-c-bg);
+}
+
+.vp-doc .vp-csf-canvas-open {
+    display: block;
+    border-top: 1px solid var(--vp-c-divider);
+    padding: 0.375rem 1rem;
+    background: var(--vp-c-bg-soft);
+    font-size: 0.8125rem;
+    text-align: end;
+}
+
+.vp-csf-doc-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.vp-csf-doc-actions-status {
+    color: var(--vp-c-text-2);
+    font-size: 0.8125rem;
+}
+
+/* The API of the elements. */
+.vp-csf-argtypes h4 {
+    margin-top: 1.5rem;
+}
+
+.vp-doc .vp-csf-argtypes table {
+    display: table;
+    width: 100%;
+}
+
+/* The design tokens. */
+.vp-csf-token-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.vp-csf-token-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.vp-csf-token {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 5rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    padding: 0.75rem;
+}
+
+.vp-csf-token-background {
+    justify-content: flex-end;
+    min-height: 7rem;
+    padding: 0;
+}
+
+.vp-csf-token-shadow,
+.vp-csf-token-radius {
+    border-color: var(--vp-c-text-3);
+}
+
+.vp-csf-token-bar {
+    width: var(--vp-csf-token);
+    height: 0.75rem;
+    border-radius: 2px;
+    background: var(--vp-c-brand-1);
+}
+
+.vp-doc .vp-csf-token-sample {
+    margin: 0;
+    font: inherit;
+    line-height: 1.4;
+}
+
+.vp-csf-token-caption,
+.vp-csf-token-plate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: auto;
+}
+
+.vp-csf-token-plate {
+    width: 100%;
+    border-top: 1px solid var(--vp-c-divider);
+    padding: 0.5rem 0.75rem;
+    background: var(--vp-c-bg);
+}
+
+.vp-csf-token-copy {
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 4px;
+    padding: 0 0.25rem;
+    color: var(--vp-c-text-1);
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: copy;
+}
+
+.vp-csf-token-caption .vp-csf-token-copy:last-child:not(:first-child),
+.vp-csf-token-plate .vp-csf-token-copy:last-child:not(:first-child) {
+    color: var(--vp-c-text-2);
+}
+
+.vp-csf-token-copy:hover {
+    background: var(--vp-c-default-soft);
+}

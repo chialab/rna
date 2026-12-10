@@ -1,0 +1,26 @@
+import { ArgTypes, Canvas, Meta } from '@chialab/vitepress-plugin-csf/blocks';
+import * as Stories from './button.stories.js';
+
+<Meta of={Stories} />
+
+# Button
+
+**A button of the fixture.**
+
+<Canvas of={Stories.PrimaryAction} />
+
+<Canvas of={Stories.Framed} />
+
+<ArgTypes of="fixture-button" />
+
+::: code-group
+
+```sh [npm]
+npm install button
+```
+
+```sh [pnpm]
+pnpm add button
+```
+
+:::

@@ -1,0 +1,84 @@
+{
+  "name": "@chialab/vitepress-plugin-csf",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Navigate CSF stories and MDX docs of web components as pages of a VitePress site: the stories with their controls, an accessibility check and their unit tests, and the pages of the docs, with the theme of VitePress.",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./config": {
+      "types": "./types/options.d.ts",
+      "default": "./lib/options.js"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./markdown": {
+      "types": "./types/markdown.d.ts",
+      "default": "./lib/markdown.js"
+    },
+    "./tests": {
+      "types": "./types/tests.d.ts",
+      "default": "./lib/tests.js"
+    },
+    "./tests/protocol": {
+      "types": "./types/core/tests.d.ts",
+      "default": "./lib/core/tests.js"
+    },
+    "./theme": {
+      "types": "./types/theme/index.d.ts",
+      "default": "./lib/theme/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "author": "Chialab <dev@chialab.io> (https://www.chialab.it)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chialab/rna",
+    "directory": "packages/vitepress-plugin-csf"
+  },
+  "keywords": [
+    "storybook",
+    "csf",
+    "stories",
+    "mdx",
+    "docs",
+    "vitepress",
+    "web-components"
+  ],
+  "files": [
+    "lib",
+    "types",
+    "client.d.ts",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@chialab/vite-plugin-cem": "^0.1.4",
+    "@chialab/vite-plugin-csf": "^0.0.0",
+    "axe-core": "^4.14.1",
+    "shiki": "^4.4.3"
+  },
+  "peerDependencies": {
+    "vite": "^8.4.0",
+    "vitepress": "^2.0.0-alpha.20",
+    "vitest": "^4.1.0 || ^5.0.0",
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0",
+    "vite": "^8.4.2",
+    "vitepress": "^2.0.0-alpha.20",
+    "vitest": "^4.1.11",
+    "vue": "^3.5.43"
+  }
+}

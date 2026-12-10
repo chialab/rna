@@ -1,0 +1,101 @@
+import { resolve } from 'node:path';
+import cemPlugin from '@chialab/vite-plugin-cem';
+import { PREVIEW_DEFAULTS, resolveConfig as withDefaults } from '@chialab/vite-plugin-csf/config';
+import csfPlugin, { buildIndex } from '@chialab/vite-plugin-csf/vite';
+import { normalizePath } from 'vite';
+
+/**
+ * @import { CemPluginOptions } from '@chialab/vite-plugin-cem'
+ * @import { IndexEntry } from '@chialab/vite-plugin-csf'
+ * @import { PreviewConfig, TagOptions } from '@chialab/vite-plugin-csf/config'
+ * @import { TestsOptions } from '@chialab/vite-plugin-csf/tests'
+ * @import { Plugin } from 'vite'
+ */
+
+/**
+ * How the sidebar shows the entries with a tag: the badge has a type of the badges of VitePress.
+ * @typedef {TagOptions & { type?: 'info' | 'tip' | 'warning' | 'danger' }} Tag
+ */
+
+/**
+ * What the site shows of the stories.
+ * @typedef {PreviewConfig<Tag>} SiteConfig
+ */
+
+/**
+ * @typedef {Object} PreviewOptions
+ * @property {string[]} stories Globs of the stories modules, relative to `root`.
+ * @property {string[]} [docs] Globs of the MDX pages, relative to `root`.
+ * @property {string} [root] The folder of the globs and of the modules of the options. Default: the working directory.
+ * @property {string} [project] Module whose default export are the project annotations of the stories.
+ * @property {string} [theme] Stylesheet of the stories (the design tokens of the project): the frame of the stories and
+ * the pages of the docs load it.
+ * @property {SiteConfig} [config] What the site shows of the stories.
+ * @property {CemPluginOptions} [cem] The analysis of the custom elements: the controls of the stories and the API of
+ * the elements in the docs come from it.
+ * @property {string[]} [blocks] Modules the MDX pages import their blocks from. Default:
+ * `@chialab/vitepress-plugin-csf/blocks`.
+ * @property {string} [route] The path of the pages of the stories and of the docs. Default: `/components/`.
+ * @property {boolean | TestsOptions} [tests] The tests of the stories, run by the dev server.
+ */
+
+/**
+ * @typedef {Required<Pick<PreviewOptions, 'stories' | 'docs' | 'root' | 'blocks' | 'route'>> & PreviewOptions} ResolvedOptions
+ */
+
+/** The page of every entry of the site: `<route>[id].md`, with the content of `paths`. */
+export const ROUTE = '/components/';
+
+/**
+ * Typed helper for the options of a site.
+ * @param {PreviewOptions} options
+ * @returns {PreviewOptions}
+ */
+export const defineConfig = (options) => options;
+
+/**
+ * The options with their defaults.
+ * @param {PreviewOptions} options
+ * @returns {ResolvedOptions}
+ */
+export function resolveOptions(options) {
+    return {
+        ...options,
+        docs: options.docs ?? [],
+        root: resolve(options.root ?? process.cwd()),
+        blocks: options.blocks ?? ['@chialab/vitepress-plugin-csf/blocks'],
+        route: options.route ?? ROUTE,
+    };
+}
+
+/**
+ * What the site shows of the stories, with the defaults.
+ * @param {SiteConfig} [config]
+ * @returns {Required<SiteConfig>}
+ */
+export const resolveConfig = (config = {}) =>
+    withDefaults(/** @type {Partial<Required<SiteConfig>>} */ (config), PREVIEW_DEFAULTS);
+
+/**
+ * The plugins of the markdown of the pages: the stories, and the analysis of the elements for `<ArgTypes>`.
+ * @param {ResolvedOptions} options
+ * @returns {Plugin[]}
+ */
+export function markdownPlugins(options) {
+    return [
+        csfPlugin({ project: options.project && resolve(options.root, options.project) }),
+        cemPlugin({
+            fileName: false,
+            ...options.cem,
+            // Vite resolves them from its root: the source folder of the site.
+            sources: (options.cem?.sources ?? []).map((glob) => normalizePath(resolve(options.root, glob))),
+        }),
+    ];
+}
+
+/**
+ * The entries of the site: the MDX pages and the stories, in the order of their files.
+ * @param {ResolvedOptions} options
+ * @returns {{ entries: IndexEntry[]; importPaths: string[] }}
+ */
+export const indexOf = (options) => buildIndex(options.root, [...options.docs, ...options.stories]);

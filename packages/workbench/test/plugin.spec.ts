@@ -148,6 +148,12 @@ describe('build', () => {
         expect(await read('fixture/button/primary/index.html')).not.toContain('wb-prerender');
     });
 
+    it('prerenders the `$` of the docs pages as they are', async () => {
+        const html = await read('guide/getting-started/index.html');
+        expect(html).toContain('<meta name="description" content="Prices in $&#38; and $$, as written.">');
+        expect(html).toContain('<strong>Prices in $&amp; and $$, as written.</strong>');
+    });
+
     it('emits a 404 page', async () => {
         expect(await read('404.html')).toContain(
             '<a href="/docs/" style="color: #18181b">Go to the Fixture &#60;3</a>'

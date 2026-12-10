@@ -74,3 +74,23 @@ describe('modules of the stories', () => {
         expect(new Function(`return ${value}`)()).toEqual({ Primary: "() => '</script>'" });
     });
 });
+
+describe('project annotations', () => {
+    test('are empty without the project option', async () => {
+        const plugin = csfPlugin({ stories: [] });
+        expect(plugin.resolveId.handler('virtual:csf/project')).toBe('\0virtual:csf/project');
+        expect(await plugin.load.handler.call({}, '\0virtual:csf/project')).toBe('export const project = {};\n');
+    });
+
+    test('re-export the default export of the project module', async () => {
+        const plugin = csfPlugin({ stories: [], project: './project.ts' });
+        const context = { resolve: async (id) => (id === './project.ts' ? { id: '/root/project.ts' } : null) };
+        expect(await plugin.load.handler.call(context, '\0virtual:csf/project')).toBe(
+            'export { default as project } from "/root/project.ts";'
+        );
+        const missing = csfPlugin({ stories: [], project: './missing.ts' });
+        await expect(missing.load.handler.call(context, '\0virtual:csf/project')).rejects.toThrow(
+            'Cannot resolve the project annotations: ./missing.ts'
+        );
+    });
+});

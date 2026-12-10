@@ -3,14 +3,8 @@ import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
-import {
-    type Args,
-    changedGlobals,
-    type GlobalValues,
-    type IndexEntry,
-    normalizeGlobals,
-} from '@chialab/vite-plugin-csf';
-import { findEntry, parseLocation, routeUrl, WORKBENCH_PATH, withQuery } from '../core/routes.ts';
+import { type Args, type GlobalValues, type IndexEntry, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import { findEntry, parseLocation, previewUrl, routeUrl } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from './brand.ts';
 import { resolveControls } from './controls.ts';
@@ -29,9 +23,6 @@ import './splitter.ts';
 import { readStored, writeStored } from './storage.ts';
 import { tests } from './tests.ts';
 import { home, sidebarEntries, type TocComponent } from './toc.ts';
-
-/** The pages the shell frames (the preview of a story, a docs page), from the base URL. */
-const APP_URL = `${BASE_URL}${WORKBENCH_PATH}`;
 
 /** The search field, the links and the component headers of the sidebar, that the arrow keys move through. */
 const TOC_ITEMS = 'nav[aria-label="Stories"] :is(input[type=search], a[data-route], summary)';
@@ -121,7 +112,11 @@ export class App extends RoutedApp {
     /** The frame of the address on show, made when the address changes. */
     private frameOf(src: string): HTMLIFrameElement {
         if (this.frameRef?.src !== src) {
-            this.frameRef = { src, element: document.createElement('iframe') };
+            const element = document.createElement('iframe');
+            // The globals may have changed since the address was made, or the frame was loaded again: it gets the
+            // current ones.
+            element.addEventListener('load', () => this.syncGlobals(element));
+            this.frameRef = { src, element };
         }
         return this.frameRef.element;
     }
@@ -214,22 +209,27 @@ export class App extends RoutedApp {
         if (id === 'theme') {
             applyScheme(value, this);
         }
-        if (this.selected) {
-            // Globals apply on load: the preview is loaded again.
+        if (this.selected && id in globalParams) {
+            // A global the stories read from the URL (`globalParams`) applies on load: the preview is loaded again.
             this.loadFrame(this.previewUrl(this.selected, this.overrides));
+        } else {
+            // The story is rendered again with the globals: the result of axe was for the previous render.
+            this.axe = undefined;
+            this.syncGlobals(this.frame);
         }
+    }
+
+    /** Send the globals to the preview or the docs page: they apply them without being loaded again. */
+    private syncGlobals(frame: HTMLIFrameElement | undefined): void {
+        const message: ShellToPreview = { type: 'workbench:update-globals', globals: this.globals };
+        frame?.contentWindow?.postMessage(message, location.origin);
     }
 
     /** The page the frame shows for an entry: the preview of a story, or the docs page. */
     private previewUrl(entry: IndexEntry, args: Args) {
-        const globals = changedGlobals(globalTypes, this.globals);
-        // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.
-        const params = Object.fromEntries(Object.entries(globalParams).map(([id, param]) => [param, this.globals[id]]));
-        if (entry.type === 'docs') {
-            // The hash of the page, opened with this URL, is a heading of the docs.
-            return `${withQuery(`${APP_URL}docs/docs.html`, { id: entry.id, globals, ...params })}${location.hash}`;
-        }
-        return withQuery(`${APP_URL}preview/preview.html`, { id: entry.id, args, globals, ...params });
+        const url = previewUrl(BASE_URL, entry, { args, globals: this.globals, globalTypes, globalParams });
+        // The hash of the page, opened with this URL, is a heading of the docs.
+        return entry.type === 'docs' ? `${url}${location.hash}` : url;
     }
 
     private show(entry: IndexEntry | undefined, args: Args = {}) {

@@ -42,6 +42,17 @@ describe('the plugins of the site', () => {
         )();
         expect(config.ssr?.noExternal).toEqual(['@chialab/vitepress-plugin-csf', '@chialab/vite-plugin-csf']);
     });
+
+    it('scans the project annotations for the dependencies to optimize', async () => {
+        const { default: plugins } = await import('../lib/plugin.js');
+        const plugin = plugins(resolveOptions({ root: '/project', stories: [], project: './project.ts' })).find(
+            (item) => item.name === 'vitepress-plugin-csf'
+        );
+        const config = /** @type {() => import('vite').UserConfig} */ (
+            /** @type {import('vite').Plugin} */ (plugin).config
+        )();
+        expect(config.optimizeDeps?.entries).toEqual([normalizePath(resolve('/project/project.ts'))]);
+    });
 });
 
 describe('the index of the entries', () => {

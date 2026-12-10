@@ -23,20 +23,72 @@ const PREVIEW_MAIN = normalizePath(fileURLToPath(new URL('./preview/main.js', im
 /**
  * The page of the frame of the stories.
  * @param {string} script
+ * @param {string} [style] The URL of its stylesheet.
  */
-const previewHtml = (script) => `<!doctype html>
+const previewHtml = (script, style) => `<!doctype html>
 <html lang="en">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Preview</title>
-        <script type="module" src="${script}"></script>
+${style ? `        <link rel="stylesheet" href="${style}">\n` : ''}        <script type="module" src="${script}"></script>
     </head>
     <body>
         <div id="vp-csf-preview"></div>
     </body>
 </html>
 `;
+
+/** The stylesheet of the frame of the stories, in a build. */
+const PREVIEW_STYLE = '__csf/preview.css';
+
+/** The stylesheets that Vite writes in the CSS of the bundle: not the ones imported as strings or URLs. */
+const BUNDLED_CSS = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
+const NOT_BUNDLED_CSS = /[?&](?:inline|raw|url|direct)(?:[&=]|$)/;
+
+/** The placeholders of the assets in the CSS of Vite, before it renders the chunks. */
+const ASSET_URL = /__VITE_ASSET__([\w$]{22})(?:_[a-f\d]{24})?__/g;
+
+/** The rules that must come first in a stylesheet. */
+const LEADING_RULES = /@(?:charset|import)\s[^;{]*;/g;
+
+/**
+ * The CSS of the modules that a module imports, also later, in the order in which they run: the CSS of the frame of
+ * the stories. VitePress writes the CSS of the whole site in one file (no `cssCodeSplit`), with the styles of its
+ * theme, which the frame does not have; the chunks of the frame can be shared with the theme, its modules are not.
+ * @param {(id: string) => import('vite').Rollup.ModuleInfo | null} moduleInfo
+ * @param {string} entry
+ * @param {Map<string, string>} styles The CSS of the modules, by id.
+ */
+function moduleStyles(moduleInfo, entry, styles) {
+    /** @type {Set<string>} */
+    const visited = new Set();
+    /** @type {Set<string>} */
+    const later = new Set();
+    /** @type {string[]} */
+    const css = [];
+    /** @param {string} id */
+    const collect = (id) => {
+        const info = moduleInfo(id);
+        if (!info || visited.has(id)) {
+            return;
+        }
+        visited.add(id);
+        info.importedIds.forEach(collect);
+        for (const imported of info.dynamicallyImportedIds) {
+            later.add(imported);
+        }
+        const style = styles.get(id);
+        if (style !== undefined) {
+            css.push(style);
+        }
+    };
+    collect(entry);
+    for (const id of later) {
+        collect(id);
+    }
+    return css.join('\n');
+}
 
 const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
 
@@ -71,6 +123,8 @@ export default function (options) {
     const config = resolveConfig(options.config);
     /** @type {string | undefined} */
     let preview;
+    /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
+    const styles = new Map();
     /** @type {Promise<Map<string, string>> | undefined} */
     let markdown;
 
@@ -184,21 +238,50 @@ export default function (options) {
                 }
             },
 
-            async generateBundle() {
-                if (!preview) {
-                    return;
-                }
-                this.emitFile({
-                    type: 'asset',
-                    fileName: PREVIEW_PAGE,
-                    source: previewHtml(`${this.environment.config.base}${this.getFileName(preview)}`),
-                });
-                preview = undefined;
-                const pages = markdown;
-                markdown = undefined;
-                for (const [id, source] of await (pages ?? takeDocsMarkdown(options))) {
-                    this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
-                }
+            transform: {
+                filter: { id: { include: BUNDLED_CSS, exclude: NOT_BUNDLED_CSS } },
+                handler(code, id) {
+                    // After the CSS plugin of Vite, which compiles them, before it moves them to the CSS of the bundle.
+                    if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
+                        styles.set(id, code);
+                    }
+                },
+            },
+
+            generateBundle: {
+                // After the styles of the bundle are written.
+                order: 'post',
+                async handler(_, bundle) {
+                    if (!preview) {
+                        return;
+                    }
+                    const { base } = this.environment.config;
+                    const fileName = this.getFileName(preview);
+                    const entry =
+                        /** @type {import('vite').Rollup.OutputChunk} */ (bundle[fileName]).facadeModuleId ??
+                        PREVIEW_MAIN;
+                    let css = moduleStyles((id) => this.getModuleInfo(id), entry, styles).replace(
+                        ASSET_URL,
+                        (_, referenceId) => `${base}${this.getFileName(referenceId)}`
+                    );
+                    const leading = css.match(LEADING_RULES) ?? [];
+                    css = [...new Set(leading), css.replace(LEADING_RULES, '')].join('\n');
+                    if (css.trim()) {
+                        this.emitFile({ type: 'asset', fileName: PREVIEW_STYLE, source: css });
+                    }
+                    this.emitFile({
+                        type: 'asset',
+                        fileName: PREVIEW_PAGE,
+                        source: previewHtml(`${base}${fileName}`, css.trim() ? `${base}${PREVIEW_STYLE}` : undefined),
+                    });
+                    preview = undefined;
+                    styles.clear();
+                    const pages = markdown;
+                    markdown = undefined;
+                    for (const [id, source] of await (pages ?? takeDocsMarkdown(options))) {
+                        this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
+                    }
+                },
             },
         },
         ...(options.tests

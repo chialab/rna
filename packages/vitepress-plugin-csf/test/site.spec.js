@@ -60,10 +60,13 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(markdown).not.toContain('<Story');
     });
 
-    it('writes the frame of the stories, without the styles of the site', async () => {
+    it('writes the frame of the stories, with the styles of the stories and without the ones of the site', async () => {
         const preview = await output('__csf/preview.html');
         expect(preview).toContain('<script type="module"');
-        expect(preview).not.toContain('stylesheet');
+        expect(preview).toContain('<link rel="stylesheet" href="/__csf/preview.css">');
+        const frameStyle = await output('__csf/preview.css');
+        expect(frameStyle).toContain('letter-spacing: 3px');
+        expect(frameStyle).not.toContain('--vp-c-bg');
         const style = await siteStyle();
         expect(style).not.toContain('vp-csf-preview');
         expect(style).toContain('--fixture-primary');
@@ -156,6 +159,16 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             const text = await sidebar.innerText();
             expect(text.indexOf('Foundations')).toBeLessThan(text.indexOf('Fixture'));
             await expect(sidebar.getByRole('link', { name: 'Primary Action' }).count()).resolves.toBe(1);
+            expect(errors).toEqual([]);
+        });
+
+        it('renders a story with the styles of its modules and of the theme', async () => {
+            const { tab, errors } = await page('/__csf/preview.html?id=fixture-button--danger');
+            const button = tab.locator('button', { hasText: 'Delete' });
+            await button.waitFor({ timeout: 10_000 });
+            expect(await button.evaluate((element) => getComputedStyle(element).letterSpacing)).toBe('3px');
+            // The theme wins over the defaults of the frame, also in a cascade layer.
+            expect(await tab.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe('monospace');
             expect(errors).toEqual([]);
         });
 

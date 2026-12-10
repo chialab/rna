@@ -1,3 +1,5 @@
+import './button.css';
+
 export default {
     title: 'Fixture/Button',
     component: 'fixture-button',

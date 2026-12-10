@@ -49,13 +49,16 @@ import { createFilter } from 'vite';
 /**
  * @typedef {Object} PluginOptions
  * @property {string} [project] - The module of the project annotations of `@chialab/vite-plugin-csf` (its default export): the stories are composed with them and rendered by their adapter, without Storybook. `framework` is ignored.
- * @property {string} [framework='@storybook/react'] - The Storybook framework to use, without `project`
+ * @property {string} [framework='@storybook/react'] - Deprecated: use `project`, with the stories of `@chialab/vite-plugin-csf`. The Storybook framework to use, without `project`.
  * @property {FilterPattern} [include=['**\/*.stories.{js,jsx,ts,tsx}']] - Files to include
  * @property {FilterPattern} [exclude] - Files to exclude
  * @property {string} [previewFile] - Preview file path: with `project`, more project annotations (its default export or its named exports), whose decorators come after the ones of the project
  * @property {number} [networkIdleTimeout=10000] - Network idle timeout in milliseconds
  * @property {string | number} [padding='10px'] - Default padding for canvas element
  */
+
+/** The deprecation of the stories of Storybook is reported once. */
+let storybookWarned = false;
 
 /**
  * Creates a Vite plugin for CSF visual regression testing
@@ -78,6 +81,13 @@ export default function csfVisualRegressionPlugin({
         enforce: 'pre',
         apply: (config, { mode }) => mode === 'test',
         config(config) {
+            if (!project && !storybookWarned) {
+                storybookWarned = true;
+                // eslint-disable-next-line no-console
+                console.warn(
+                    '[csf-visual-regression] The stories of Storybook (`framework`) are deprecated: use `project`, with the stories of `@chialab/vite-plugin-csf`.'
+                );
+            }
             config.optimizeDeps ??= {};
             config.optimizeDeps.include ??= [];
             config.optimizeDeps.include.push(

@@ -207,6 +207,10 @@ Default: `'@storybook/react'`
 
 The Storybook framework to use, without `project`. Adjust this value according to your project setup (e.g., `@storybook/vue3`, `@storybook/angular`, etc.).
 
+::: warning Deprecated
+The stories of Storybook, and so `framework`, are deprecated and will be removed in a future major version: use [`project`](#project), with the stories of `vite-plugin-csf`. Without `project`, the plugin warns once.
+:::
+
 #### `include` and `exclude`
 
 Type: `string | string[]`  

@@ -3,11 +3,16 @@ import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { focusTrapBehavior, keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
-import { type Args, type GlobalValues, type IndexEntry, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import {
+    type Args,
+    type GlobalValues,
+    type IndexEntry,
+    normalizeGlobals,
+    resolveControls,
+} from '@chialab/vite-plugin-csf';
 import { findEntry, parseLocation, previewUrl, routeUrl } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from './brand.ts';
-import { resolveControls } from './controls.ts';
 import { codeElement } from './highlight.ts';
 import { iconElement } from './icons.ts';
 import { AccessibilityPanel } from './panels/accessibility.tsx';

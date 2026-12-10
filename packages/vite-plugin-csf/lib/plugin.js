@@ -4,6 +4,7 @@ import { normalizePath } from 'vite';
 import { buildStoriesIndex, extractSources } from './indexer.js';
 
 export { parseCsf, toImportPath } from './indexer.js';
+export { buildDocsIndex, parseMdx } from './mdx.js';
 
 /**
  * @import { Plugin, ViteDevServer } from 'vite'

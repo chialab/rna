@@ -239,3 +239,48 @@ describe('testsPlugin, in middleware mode', () => {
         expect((globalThis as { __workbenchTestsClosed?: boolean }).__workbenchTestsClosed).toBe(true);
     }, 60000);
 });
+
+describe('testsPlugin, when Vitest fails to start', () => {
+    const root = fileURLToPath(new URL('./fixture', import.meta.url));
+    let server: ViteDevServer;
+    let socket: WebSocket;
+
+    beforeAll(async () => {
+        server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            cacheDir: join(tmpdir(), 'workbench-tests-spec-missing'),
+            server: { port: 0 },
+            plugins: [testsPlugin({ include: ['tests/**/*.check.js'], config: 'tests/missing.config.js' })],
+        });
+        await server.listen();
+        const address = server.httpServer?.address();
+        const port = typeof address === 'object' ? address?.port : undefined;
+        socket = new WebSocket(`ws://localhost:${port}/?token=${server.config.webSocketToken}`, 'vite-hmr');
+        await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+    });
+
+    afterAll(async () => {
+        socket.close();
+        await server.close();
+    });
+
+    test('reports the error of a run cancelled while starting', async () => {
+        const done = new Promise<TestsSnapshot>((resolve) => {
+            socket.addEventListener('message', (event) => {
+                const message = JSON.parse(String(event.data));
+                if (message.event === SNAPSHOT_EVENT && message.data.status === 'idle' && message.data.error) {
+                    resolve(message.data);
+                }
+            });
+        });
+        const send = (data: unknown) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
+        send({ type: 'run' });
+        send({ type: 'cancel' });
+        expect((await done).error).toBeTruthy();
+        // The cancel of the failed start must not leave an unhandled rejection, which fails this run of the tests.
+        send({ type: 'cancel' });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }, 60000);
+});

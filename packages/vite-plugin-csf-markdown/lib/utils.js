@@ -44,6 +44,10 @@ export function inlineCode(text) {
 export function codeBlock(code, info = '') {
     const [, lang, meta] = /^(\S*)\s*(.*)$/s.exec(info) ?? [];
     const block = toMarkdown({ type: 'code', lang: lang || null, meta: meta || null, value: code }).slice(0, -1);
-    // An empty code has no line in the block of `toMarkdown`: it is kept as an empty line.
-    return code ? block : block.replace('\n', '\n\n');
+    if (code) {
+        return block;
+    }
+    // An empty code has no line in the block of `toMarkdown`: an empty line goes between the opening and closing fences.
+    const end = block.indexOf('\n');
+    return `${block.slice(0, end)}\n\n${block.slice(end + 1)}`;
 }

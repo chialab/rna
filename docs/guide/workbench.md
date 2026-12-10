@@ -241,7 +241,7 @@ The build exports the docs for the machines (with [`vite-plugin-csf-llms`](./vit
 
 - `docs/<id>.md`: the markdown of every page;
 - `llms.txt` and `llms-full.txt`, as of [llmstxt.org](https://llmstxt.org): the list of the pages by section, with their description (the first line in bold of the page, or its first paragraph), and all the pages in one file;
-- the content of every docs page in the shell at its route, with its description and a link to its markdown: the shell hides it once it runs.
+- the content of every docs page in the shell at its route, with its description, a link to its markdown and the links to all the docs pages by section; the home page gets the links too, so that crawlers reach every page. The shell hides them once it runs.
 
 The dev server serves the same files, rendering a page when it is asked for.
 

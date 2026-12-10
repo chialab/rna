@@ -144,9 +144,27 @@ describe('build', () => {
         expect(html).toContain(
             '<link rel="alternate" type="text/markdown" href="https://example.com/docs/docs/fixture-button--docs.md">'
         );
-        expect(html).toMatch(/<div class="wb-prerender"><article><h1>Button<\/h1>[\s\S]*<\/article><\/div>\s*<wb-app>/);
+        expect(html).toMatch(
+            /<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><article><h1>Button<\/h1>[\s\S]*<\/article><\/div>\s*<wb-app>/
+        );
         // The stories are not docs pages.
         expect(await read('fixture/button/primary/index.html')).not.toContain('wb-prerender');
+    });
+
+    it('prerenders the links to every docs page, by section, in the docs pages and in the home page', async () => {
+        const html = await read('fixture/button/index.html');
+        expect(html).toContain('<a href="/docs/fixture/button/" aria-current="page">Button</a>');
+        expect(html).toContain(
+            '<li>Guide<ul><li><a href="/docs/guide/getting-started/">Getting started</a></li></ul></li>'
+        );
+        // A section of a single page with its name is the page.
+        expect(html).toContain('<li><a href="/docs/home/">Home</a></li>');
+
+        const home = await read('index.html');
+        expect(home).toMatch(/<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><\/div>\s*<wb-app>/);
+        expect(home).toContain('<a href="/docs/fixture/button/">Button</a>');
+        expect(home).not.toContain('aria-current');
+        expect(home).toContain('body:has(> wb-app:defined) > .wb-prerender { display: none; }');
     });
 
     it('prerenders the `$` of the docs pages as they are', async () => {

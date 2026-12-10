@@ -5,7 +5,7 @@ import { marked } from 'marked';
 import type { Plugin } from 'vite';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
-import { buildDocsIndex } from './indexer.ts';
+import { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import { escapeHtml, trimEnd, trimStart } from './utils.ts';
 
 export interface ExportOptions {
@@ -26,8 +26,6 @@ export interface ExportOptions {
 interface PagesExportOptions extends ExportOptions {
     /** Title of the site, of `llms.txt` and of `llms-full.txt`. */
     title: string;
-    /** Globs of the MDX pages. */
-    docs: string[];
 }
 
 interface Page {
@@ -66,7 +64,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
     let root = process.cwd();
     let base = '/';
     let markdown: MarkdownApi | undefined;
-    let pages: Promise<Page[]> | undefined;
+    let indexer: IndexerApi | undefined;
 
     /** The pages of the given docs entries, in order; the ones that cannot be rendered are left out. */
     const render = async (entries: IndexEntry[]): Promise<Page[]> => {
@@ -134,15 +132,11 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
             return environment.name === 'client';
         },
 
-        buildStart() {
-            // A new build (watch mode): the pages of the previous one are stale.
-            pages = undefined;
-        },
-
         configResolved(config) {
             root = config.root;
             base = config.base.endsWith('/') ? config.base : `${config.base}/`;
             markdown = config.plugins.find((plugin) => plugin.name === MARKDOWN_PLUGIN)?.api as MarkdownApi | undefined;
+            indexer = config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as IndexerApi | undefined;
         },
 
         configureServer(server) {
@@ -163,7 +157,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
                 }
                 try {
                     // Only the page asked for: `llms.txt` and `llms-full.txt` need them all.
-                    const entries = buildDocsIndex(root, options.docs).filter((entry) => !id || entry.id === id);
+                    const entries = (indexer?.docsIndex() ?? []).filter((entry) => !id || entry.id === id);
                     const content = entries.length ? files(await render(entries)).get(path) : undefined;
                     if (content === undefined) {
                         next();
@@ -178,8 +172,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
         },
 
         async generateBundle(_, bundle) {
-            pages ??= render(buildDocsIndex(root, options.docs));
-            const all = await pages;
+            const all = await render(indexer?.docsIndex() ?? []);
             for (const [fileName, source] of files(all)) {
                 this.emitFile({ type: 'asset', fileName, source });
             }

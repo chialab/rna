@@ -4,13 +4,13 @@ import { entries, importers } from 'virtual:workbench/index';
 import renderMdx from 'virtual:workbench/mdx-render';
 import { Component, customElement, listen, observe, property, state, type Template } from '@chialab/dna';
 import { type GlobalValues, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import { applyGlobals } from '@chialab/vite-plugin-csf/preview';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
-import { applyGlobals } from '../preview/globals.ts';
 import { applyFonts } from '../shell/brand.ts';
 import { highlightAll } from '../shell/highlight.ts';
 import { isMessage, sameGlobals } from '../shell/protocol.ts';
-import { applyScheme } from '../shell/scheme.ts';
+import { applyScheme, currentTheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
 import { buildToc, decorateCode, decorateLinks, followAnchor, markdownButton } from './chrome.ts';
 import type { DocsPage as BaseDocsPage } from './page.tsx';
@@ -150,7 +150,7 @@ export class Docs extends Component {
      * if the project has no theme global: the one of the shell.
      */
     private applyGlobals = (): void => {
-        applyGlobals({ ...this.globals, theme: this.globals.theme ?? 'auto' });
+        applyGlobals({ ...this.globals, theme: this.globals.theme ?? 'auto' }, { autoTheme: currentTheme });
         applyScheme(document.documentElement.dataset.theme ?? 'auto', this);
     };
 
@@ -158,7 +158,7 @@ export class Docs extends Component {
         if (event.source !== window.parent || event.origin !== location.origin) {
             return;
         }
-        if (isMessage(event.data, 'workbench:update-globals')) {
+        if (isMessage(event.data, 'csf:update-globals')) {
             const globals = normalizeGlobals(globalTypes, event.data.globals);
             if (!sameGlobals(globals, this.globals)) {
                 this.globals = globals;

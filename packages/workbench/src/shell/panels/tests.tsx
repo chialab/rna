@@ -1,5 +1,11 @@
 import type { Template } from '@chialab/dna';
-import { summarize, type TestFileReport, type TestState, type TestsEntry, testsOfEntry } from '../../core/tests.ts';
+import {
+    summarize,
+    type TestFileReport,
+    type TestState,
+    type TestsEntry,
+    testsOfEntry,
+} from '@chialab/vite-plugin-csf/tests/protocol';
 import { Section, SectionAction } from '../section.tsx';
 import { tests } from '../tests.ts';
 

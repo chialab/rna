@@ -13,5 +13,9 @@
     "jsxImportSource": "@chialab/dna"
   },
   "include": ["src/**/*"],
-  "references": [{ "path": "../vite-plugin-cem" }, { "path": "../vite-plugin-csf" }]
+  "references": [
+    { "path": "../vite-plugin-cem" },
+    { "path": "../vite-plugin-csf" },
+    { "path": "../vite-plugin-csf-llms" }
+  ]
 }

@@ -189,9 +189,9 @@ export class App extends RoutedApp {
         if (event.source !== this.frame?.contentWindow || event.origin !== location.origin) {
             return;
         }
-        if (isMessage(event.data, 'workbench:rendered') && event.data.id === this.selected?.id) {
+        if (isMessage(event.data, 'csf:rendered') && event.data.id === this.selected?.id) {
             this.info = event.data;
-        } else if (isMessage(event.data, 'workbench:axe-result') && event.data.id === this.selected?.id) {
+        } else if (isMessage(event.data, 'csf:axe-result') && event.data.id === this.selected?.id) {
             this.axe = event.data;
         } else if (isMessage(event.data, 'workbench:hash') && /^#[^#]*$/.test(event.data.hash)) {
             // A heading of the docs page on show: the address of the shell follows it, without a new entry.
@@ -252,7 +252,7 @@ export class App extends RoutedApp {
 
     /** Send the globals to the preview or the docs page: they apply them without being loaded again. */
     private syncGlobals(frame: HTMLIFrameElement | undefined): void {
-        const message: ShellToPreview = { type: 'workbench:update-globals', globals: this.globals };
+        const message: ShellToPreview = { type: 'csf:update-globals', globals: this.globals };
         frame?.contentWindow?.postMessage(message, location.origin);
     }
 
@@ -317,7 +317,7 @@ export class App extends RoutedApp {
     }
 
     private syncArgs() {
-        const message: ShellToPreview = { type: 'workbench:update-args', args: this.overrides };
+        const message: ShellToPreview = { type: 'csf:update-args', args: this.overrides };
         this.frame?.contentWindow?.postMessage(message, location.origin);
         this.updateUrl();
     }
@@ -359,7 +359,7 @@ export class App extends RoutedApp {
 
     private runAxe(): void {
         this.axe = 'running';
-        const message: ShellToPreview = { type: 'workbench:run-axe' };
+        const message: ShellToPreview = { type: 'csf:run-axe' };
         this.frame?.contentWindow?.postMessage(message, location.origin);
     }
 

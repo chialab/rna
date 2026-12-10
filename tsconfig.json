@@ -122,7 +122,7 @@
       "path": "./packages/vite-plugin-csf"
     },
     {
-      "path": "./packages/vite-plugin-csf-markdown"
+      "path": "./packages/vite-plugin-csf-llms"
     },
     {
       "path": "./packages/vite-plugin-hmr-dna"
@@ -132,6 +132,9 @@
     },
     {
       "path": "./packages/vite-plugin-worker-proxy"
+    },
+    {
+      "path": "./packages/vitepress-plugin-csf"
     },
     {
       "path": "./packages/vitest-axe"

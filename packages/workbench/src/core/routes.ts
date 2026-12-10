@@ -1,10 +1,10 @@
+import { type IndexEntry, sanitize } from '@chialab/vite-plugin-csf';
 import {
-    changedGlobals,
-    type GlobalType,
-    type GlobalValues,
-    type IndexEntry,
-    sanitize,
-} from '@chialab/vite-plugin-csf';
+    previewUrl as framePreviewUrl,
+    type PreviewOptions,
+    parseJsonObject,
+    withQuery,
+} from '@chialab/vite-plugin-csf/protocol';
 
 /**
  * The URLs of the workbench: every entry has its own path from the base URL, made of its title, one segment per level
@@ -33,24 +33,7 @@ export interface Location {
     legacy: boolean;
 }
 
-/** Parse a JSON object, as found in the `args` and `globals` parameters. Anything else is an empty object. */
-export function parseJsonObject(raw: string | null | undefined): Record<string, unknown> {
-    try {
-        const json = JSON.parse(raw ?? '');
-        return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};
-    } catch {
-        return {};
-    }
-}
-
-/** `base?key=value&…`: objects are written as JSON, empty values are left out. */
-export function withQuery(base: string, params: Record<string, string | object | undefined>): string {
-    const query = Object.entries(params).flatMap(([key, value]) => {
-        const text = typeof value === 'object' && Object.keys(value).length ? JSON.stringify(value) : value;
-        return typeof text === 'string' && text ? [`${key}=${encodeURIComponent(text).replaceAll('%2F', '/')}`] : [];
-    });
-    return query.length ? `${base}?${query.join('&')}` : base;
-}
+export { parseJsonObject, withQuery };
 
 /** `interaction/button/with-icon/`: the path of an entry from the base URL, the title and, for a story, its name. */
 export function routePath(entry: Pick<IndexEntry, 'type' | 'title' | 'name'>): string {
@@ -110,42 +93,18 @@ export function iframeTarget(search: string, base: string): string {
     return `${base}${WORKBENCH_PATH}${docs ? 'docs/docs.html' : 'preview/preview.html'}${search}`;
 }
 
-/** What the page of an entry is shown with (`previewUrl`). */
-export interface PreviewOptions {
-    /** The args that override the ones of the story. */
-    args?: Record<string, unknown>;
-    /** The values of the globals: only the ones that differ from the defaults are written. */
-    globals: GlobalValues;
-    globalTypes: GlobalType[];
-    /** Globals also passed as URL parameters, by global id (`globalParams` of the configuration). */
-    globalParams: Record<string, string>;
-    /** The preview is embedded in a page (`embed`): it tells the host how tall the story is. */
-    embed?: boolean;
-    /** The view mode of the story: `docs` for the framed canvases of the docs pages, which do not run `play`. */
-    viewMode?: 'story' | 'docs';
-}
+export type { PreviewOptions };
 
 /**
- * The URL of the page that shows an entry, from the base URL: the preview of a story, or the docs page. The same for the
- * frame of the shell and for the framed canvases of the docs, so that a story gets the same globals in both.
+ * The URL of the page that shows an entry, from the base URL: the preview of a story, or the docs page (without the args
+ * and the view mode of a story).
  */
-export function previewUrl(
-    base: string,
-    entry: Pick<IndexEntry, 'id' | 'type'>,
-    { args = {}, globals, globalTypes, globalParams, embed = false, viewMode }: PreviewOptions
-): string {
-    // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.
-    const params = Object.fromEntries(Object.entries(globalParams).map(([id, param]) => [param, globals[id]]));
-    const changed = changedGlobals(globalTypes, globals);
-    const url =
-        entry.type === 'docs'
-            ? withQuery(`${base}${WORKBENCH_PATH}docs/docs.html`, { id: entry.id, globals: changed, ...params })
-            : withQuery(`${base}${WORKBENCH_PATH}preview/preview.html`, {
-                  id: entry.id,
-                  viewMode: viewMode === 'docs' ? viewMode : undefined,
-                  args,
-                  globals: changed,
-                  ...params,
-              });
-    return embed ? `${url}&embed` : url;
+export function previewUrl(base: string, entry: Pick<IndexEntry, 'id' | 'type'>, options: PreviewOptions): string {
+    return entry.type === 'docs'
+        ? framePreviewUrl(`${base}${WORKBENCH_PATH}docs/docs.html`, entry.id, {
+              ...options,
+              args: undefined,
+              viewMode: undefined,
+          })
+        : framePreviewUrl(`${base}${WORKBENCH_PATH}preview/preview.html`, entry.id, options);
 }

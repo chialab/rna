@@ -2,22 +2,25 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin, { type CemPluginOptions } from '@chialab/vite-plugin-cem';
-import csfPlugin, { type CsfOptions } from '@chialab/vite-plugin-csf/vite';
 import markdownPlugin, {
     MARKDOWN_ENVIRONMENT,
     type MarkdownOptions,
     remarkDocs,
-} from '@chialab/vite-plugin-csf-markdown';
+} from '@chialab/vite-plugin-csf/markdown';
+import testsPlugin, { type TestsOptions } from '@chialab/vite-plugin-csf/tests';
+import csfPlugin, { type CsfOptions } from '@chialab/vite-plugin-csf/vite';
+import llmsPlugin, { type LlmsOptions } from '@chialab/vite-plugin-csf-llms';
 import mdx from '@mdx-js/rollup';
 import type { Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
-import exportPlugin, { type ExportOptions } from './export.ts';
-import indexerPlugin from './indexer.ts';
+import indexerPlugin, { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import type { MdxOptions } from './options.ts';
 import pagesPlugin, { APP_DIR } from './pages.ts';
-import testsPlugin, { type TestsOptions } from './tests.ts';
+import prerenderPlugin from './prerender.ts';
 
-export type { ExportOptions } from './export.ts';
+/** The publication of the docs for the machines (`@chialab/vite-plugin-csf-llms`). */
+export type ExportOptions = Omit<LlmsOptions, 'docs' | 'title'>;
+export type { TestsOptions } from '@chialab/vite-plugin-csf/tests';
 export type {
     BrandLink,
     GlobalType,
@@ -30,7 +33,6 @@ export type {
 } from './options.ts';
 export { defineConfig } from './options.ts';
 export { APP_DIR, WORKBENCH_PATH } from './pages.ts';
-export type { TestsOptions } from './tests.ts';
 export { MARKDOWN_ENVIRONMENT };
 
 const DNA = '@chialab/dna';
@@ -41,7 +43,9 @@ const DOCS_PAGE_ID = 'virtual:workbench/docs-page';
 /** A module of the workbench, which its dependencies are resolved from. */
 const WORKBENCH_MODULE = fileURLToPath(import.meta.url);
 
-export interface WorkbenchOptions extends ConfigPluginOptions, CsfOptions {
+export interface WorkbenchOptions extends ConfigPluginOptions, Omit<CsfOptions, 'route'> {
+    /** Globs of the stories modules, relative to the Vite root. */
+    stories: string[];
     /**
      * The analysis of the custom elements (`@chialab/vite-plugin-cem`, with `sources`): the controls of the stories
      * and the API of the elements in the docs come from it. By default no element is analyzed and no manifest is
@@ -59,11 +63,14 @@ export interface WorkbenchOptions extends ConfigPluginOptions, CsfOptions {
     /** The JSX runtime of the MDX pages and their renderer (default: DNA). */
     mdx?: MdxOptions;
     /**
-     * The markdown of the MDX pages (`@chialab/vite-plugin-csf-markdown`), for the export of the docs: the pages are the
+     * The markdown of the MDX pages (`@chialab/vite-plugin-csf/markdown`), for the export of the docs: the pages are the
      * ones of `docs`, and they import their blocks from `@chialab/workbench/blocks`.
      */
     markdown?: Omit<MarkdownOptions, 'input' | 'blocks'>;
-    /** The export of the docs: `llms.txt`, `llms-full.txt`, the markdown of the pages and the prerendered pages. */
+    /**
+     * The export of the docs: `llms.txt`, `llms-full.txt` and the markdown of the pages (`@chialab/vite-plugin-csf-llms`),
+     * and the prerendered pages.
+     */
     export?: ExportOptions;
     /**
      * The tests panel, in dev: the shell lists the Vitest tests of the story, the ones of its `vitest` field and of the
@@ -177,13 +184,25 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         : undefined;
     return [
         configPlugin(options),
-        csfPlugin({ stories: options.stories, project: options.project }),
-        indexerPlugin(docs),
+        csfPlugin({ project: options.project }),
+        indexerPlugin(options.stories, docs),
         ...pagesPlugin({ title }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
-        ...(markdown ? [...markdown.plugins, exportPlugin({ ...options.export, title })] : []),
-        ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
+        ...(markdown ? [...markdown.plugins, llmsPlugin({ ...options.export, docs, title }), prerenderPlugin()] : []),
+        ...(options.tests
+            ? [
+                  testsPlugin(
+                      options.tests === true ? {} : options.tests,
+                      (config) =>
+                          (
+                              config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as
+                                  | IndexerApi
+                                  | undefined
+                          )?.storiesIndex().importPaths ?? []
+                  ),
+              ]
+            : []),
         {
             name: 'workbench-deps',
             config(config) {

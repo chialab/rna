@@ -8,7 +8,7 @@ describe('indexerPlugin', () => {
     const root = fileURLToPath(new URL('./fixture', import.meta.url));
 
     test('builds the docs index once, until a page or a stories module changes', () => {
-        const plugin = indexerPlugin(['*.mdx']);
+        const plugin = indexerPlugin([], ['*.mdx']);
         (plugin.configResolved as (config: ResolvedConfig) => void)({ root } as ResolvedConfig);
         const watcher = new EventEmitter();
         (plugin.configureServer as (server: ViteDevServer) => void)({ watcher } as unknown as ViteDevServer);

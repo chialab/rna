@@ -1,5 +1,5 @@
 import type { Template } from '@chialab/dna';
-import type { AxeViolation } from '../../core/axe.ts';
+import type { AxeViolation } from '@chialab/vite-plugin-csf/protocol';
 import type { AxeResultMessage } from '../protocol.ts';
 import { Section, SectionAction } from '../section.tsx';
 

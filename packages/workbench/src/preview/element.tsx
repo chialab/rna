@@ -1,6 +1,6 @@
-import { entries, importers } from 'virtual:csf/index';
 import { project as baseProject } from 'virtual:csf/project';
 import { globalTypes, title } from 'virtual:workbench/config';
+import { entries, importers } from 'virtual:workbench/index';
 import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
 import {
     type Args,
@@ -11,13 +11,13 @@ import {
     type ProjectAnnotations,
     type StoryRun,
 } from '@chialab/vite-plugin-csf';
-import { docsAutoplay } from '../core/docs-story.ts';
-import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
+import { loadArgTypes, withElementArgTypes } from '@chialab/vite-plugin-csf/elements';
+import { applyGlobals, docsAutoplay } from '@chialab/vite-plugin-csf/preview';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from '../shell/brand.ts';
 import { isMessage, type PreviewToShell, type ResizeMessage, sameGlobals, toCloneable } from '../shell/protocol.ts';
-import { applyGlobals } from './globals.ts';
+import { currentTheme } from '../shell/scheme.ts';
 
 /** The query string of the page: the initial values of the properties of the preview. */
 const params = new URLSearchParams(location.search);
@@ -85,7 +85,7 @@ export class Preview extends Component {
             // Embedded in a page of another origin: tell the host how tall the story is.
             this.resizeObserver = new ResizeObserver(() => {
                 const message: ResizeMessage = {
-                    type: 'workbench:resize',
+                    type: 'csf:resize',
                     height: this.getBoundingClientRect().height,
                     layout: this.layout,
                 };
@@ -144,7 +144,8 @@ export class Preview extends Component {
     }
 
     /** Apply the globals to the document; the automatic theme follows the shell and the system. */
-    private applyGlobals = (): void => applyGlobals(this.globals);
+    // `auto` is the theme of the shell, which follows the system unless the user chose one.
+    private applyGlobals = (): void => applyGlobals(this.globals, { autoTheme: currentTheme });
 
     private schedule = (): Promise<void> => {
         this.queue = this.queue.then(() => this.load()).catch((error: unknown) => this.showError(error));
@@ -167,7 +168,7 @@ export class Preview extends Component {
         this.ready = false;
         this.played = false;
         const id = this.story;
-        const entry = entries.find((item) => item.id === id);
+        const entry = entries.find((item) => item.type === 'story' && item.id === id);
         if (!entry) {
             throw new Error(`Story "${id}" not found. Known stories: ${entries.length}.`);
         }
@@ -217,7 +218,7 @@ export class Preview extends Component {
     private rendered(composed: ComposedStory, { source, args }: { source?: string; args: Args }): void {
         this.ready = true;
         this.postToShell({
-            type: 'workbench:rendered',
+            type: 'csf:rendered',
             id: composed.id,
             args,
             argTypes: composed.argTypes,
@@ -234,7 +235,7 @@ export class Preview extends Component {
             await this.queue;
             const results = await axe.run(this.canvas);
             this.postToShell({
-                type: 'workbench:axe-result',
+                type: 'csf:axe-result',
                 id,
                 passes: results.passes.length,
                 incomplete: results.incomplete.length,
@@ -251,7 +252,7 @@ export class Preview extends Component {
             });
         } catch (error) {
             this.postToShell({
-                type: 'workbench:axe-result',
+                type: 'csf:axe-result',
                 id,
                 passes: 0,
                 incomplete: 0,
@@ -266,11 +267,11 @@ export class Preview extends Component {
         if (event.source !== window.parent || (!this.embed && event.origin !== location.origin)) {
             return;
         }
-        if (isMessage(event.data, 'workbench:update-args')) {
+        if (isMessage(event.data, 'csf:update-args')) {
             this.args = event.data.args;
-        } else if (isMessage(event.data, 'workbench:run-axe')) {
+        } else if (isMessage(event.data, 'csf:run-axe')) {
             this.runAxe();
-        } else if (isMessage(event.data, 'workbench:update-globals')) {
+        } else if (isMessage(event.data, 'csf:update-globals')) {
             const globals = normalizeGlobals(globalTypes, event.data.globals);
             if (!sameGlobals(globals, this.globals)) {
                 this.globals = globals;

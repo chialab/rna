@@ -1,12 +1,14 @@
 import { resolve } from 'node:path';
 import type { IndexEntry } from '@chialab/vite-plugin-csf';
-import { buildDocsIndex, createIndexWatcher, literal } from '@chialab/vite-plugin-csf/vite';
+import { buildDocsIndex, buildStoriesIndex, createIndexWatcher, literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath, type Plugin } from 'vite';
 
 export const INDEXER_PLUGIN = 'workbench-indexer';
 
-/** The api of the indexer, for the plugins that build on the docs pages (found by `INDEXER_PLUGIN`). */
+/** The api of the indexer, for the plugins that build on the stories and the docs pages (found by `INDEXER_PLUGIN`). */
 export interface IndexerApi {
+    /** The static index of the stories, as `virtual:workbench/index` has it. */
+    storiesIndex(): { entries: IndexEntry[]; importPaths: string[] };
     /** The entries of the MDX pages, as `virtual:workbench/index` has them. */
     docsIndex(): IndexEntry[];
 }
@@ -14,10 +16,11 @@ export interface IndexerApi {
 const INDEX_ID = 'virtual:workbench/index';
 
 /**
- * The index of the workbench, `virtual:workbench/index`: the stories of `virtual:csf/index` and, after them, the MDX
- * pages found by the globs of `docs`, with a lazy `import()` of every page.
+ * The index of the workbench, `virtual:workbench/index`: the stories found by the globs of `stories` (the `?csf`
+ * imports of `vite-plugin-csf`) and, after them, the MDX pages found by the globs of `docs`, with a lazy `import()` of
+ * every page.
  */
-export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
+export default function indexerPlugin(stories: string[], docs: string[]): Plugin<IndexerApi> {
     let root = process.cwd();
     /** The entries of the MDX pages, until a page or a stories module changes. */
     let entries: IndexEntry[] | undefined;
@@ -39,7 +42,7 @@ export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
     return {
         name: INDEXER_PLUGIN,
 
-        api: { docsIndex },
+        api: { storiesIndex: () => buildStoriesIndex(root, stories), docsIndex },
 
         configResolved(config) {
             root = config.root;
@@ -66,12 +69,18 @@ export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
                     ({ importPath }) =>
                         `    ${literal(importPath)}: () => import(${literal(normalizePath(resolve(root, importPath.slice(1))))}),`
                 );
-                return `import { entries as stories, importers as storiesImporters, sources } from 'virtual:csf/index';
+                const indexes = stories.map((glob) => `${normalizePath(resolve(root, glob))}?csf`);
+                return `${indexes.map((index, i) => `import * as stories${i} from ${literal(index)};`).join('\n')}
 
-export { sources };
-export const entries = [...stories, ...${literal(pages)}];
+const stories = [${indexes.map((_, i) => `stories${i}`).join(', ')}];
+export const sources = Object.assign({}, ...stories.map((index) => index.sources));
+export const entries = [
+    // A story of more globs is indexed once.
+    ...new Map(stories.flatMap((index) => index.entries).map((entry) => [entry.id, entry])).values(),
+    ...${literal(pages)},
+];
 export const importers = {
-    ...storiesImporters,
+    ...Object.assign({}, ...stories.map((index) => index.importers)),
 ${importers.join('\n')}
 };
 `;

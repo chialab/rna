@@ -1,4 +1,10 @@
-import { emptySnapshot, REQUEST_EVENT, SNAPSHOT_EVENT, type TestsRequest, type TestsSnapshot } from '../core/tests.ts';
+import {
+    emptySnapshot,
+    REQUEST_EVENT,
+    SNAPSHOT_EVENT,
+    type TestsRequest,
+    type TestsSnapshot,
+} from '@chialab/vite-plugin-csf/tests/protocol';
 
 /**
  * The client of the test runner of the dev server (`tests.ts`), over the websocket of Vite. Not available in a build,

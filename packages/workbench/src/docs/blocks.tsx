@@ -14,14 +14,14 @@ import {
     storyNameFromExport,
     toId,
 } from '@chialab/vite-plugin-csf';
+import { loadArgTypes, withElementArgTypes } from '@chialab/vite-plugin-csf/elements';
+import { docsAutoplay, docsHeight, docsInline } from '@chialab/vite-plugin-csf/preview';
 import {
     buildReferenceIndex,
     type ElementReference,
     type ReferenceItem,
     type ReferenceSection,
 } from '@chialab/vite-plugin-csf/reference';
-import { docsAutoplay, docsHeight, docsInline } from '../core/docs-story.ts';
-import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
 import { idUrl, previewUrl } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
 import { isMessage } from '../shell/protocol.ts';
@@ -234,7 +234,7 @@ export class CanvasElement extends Component {
         if (event.source !== this.frame.contentWindow || this.story?.height) {
             return;
         }
-        if (isMessage(event.data, 'workbench:resize')) {
+        if (isMessage(event.data, 'csf:resize')) {
             const { height, layout } = event.data;
             this.frame.style.height = layout === 'fullscreen' ? FULLSCREEN_HEIGHT : `${Math.ceil(height)}px`;
         }

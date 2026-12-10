@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CSF_PLUGIN, type CsfApi } from '@chialab/vite-plugin-csf/vite';
 import { type Connect, normalizePath, type Plugin, searchForWorkspaceRoot } from 'vite';
 import { iframeTarget, routePath, WORKBENCH_PATH } from './core/routes.ts';
 import { pageTitle } from './core/title.ts';
@@ -56,7 +55,6 @@ export function pageSource(page: string): string {
 export default function pagesPlugin(options: PagesOptions): Plugin[] {
     let root = process.cwd();
     let base = '/';
-    let csf: CsfApi | undefined;
     let indexer: IndexerApi | undefined;
     /** The id of a page for Vite: its path from the root, as if it were a file of the project. */
     const pageId = (page: string) => normalizePath(resolve(root, WORKBENCH_PATH, page));
@@ -88,7 +86,6 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
             configResolved(config) {
                 root = config.root;
                 base = config.base;
-                csf = config.plugins.find((plugin) => plugin.name === CSF_PLUGIN)?.api as CsfApi | undefined;
                 indexer = config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as
                     | IndexerApi
                     | undefined;
@@ -197,7 +194,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                     delete bundle[shellFile];
                     this.emitFile({ type: 'asset', fileName: 'index.html', source: html });
                     const routes = new Map<string, string>();
-                    for (const entry of [...(csf?.index().entries ?? []), ...(indexer?.docsIndex() ?? [])]) {
+                    for (const entry of [...(indexer?.storiesIndex().entries ?? []), ...(indexer?.docsIndex() ?? [])]) {
                         const route = routePath(entry);
                         const other = routes.get(route);
                         if (other !== undefined || route.startsWith(WORKBENCH_PATH) || route.startsWith('assets/')) {

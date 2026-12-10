@@ -2,7 +2,7 @@ import { globalTypes, title } from 'virtual:workbench/config';
 import DocsPage from 'virtual:workbench/docs-page';
 import { entries, importers } from 'virtual:workbench/index';
 import renderMdx from 'virtual:workbench/mdx-render';
-import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
+import { Component, customElement, listen, observe, property, state, type Template } from '@chialab/dna';
 import { type GlobalValues, normalizeGlobals } from '@chialab/vite-plugin-csf';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
@@ -103,7 +103,6 @@ export class Docs extends Component {
         this.page ??= params.get('id') ?? undefined;
         // The fonts of the workbench, on the element: the variables of the document are the project's.
         applyFonts(this);
-        this.addEventListener('click', followAnchor);
         this.applyGlobals();
         // The globals chosen in the shell, without loading the page again.
         window.addEventListener('message', this.onMessage);
@@ -116,9 +115,14 @@ export class Docs extends Component {
     disconnectedCallback(): void {
         super.disconnectedCallback();
         this.started = false;
-        this.removeEventListener('click', followAnchor);
         window.removeEventListener('message', this.onMessage);
         matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
+    }
+
+    /** The anchors of the page scroll to their heading without a new entry in the history (`followAnchor`). */
+    @listen('click')
+    protected onClick(event: MouseEvent): void {
+        followAnchor(event);
     }
 
     @observe('page')

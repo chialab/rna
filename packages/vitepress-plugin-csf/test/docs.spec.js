@@ -15,7 +15,7 @@ vi.mock('@chialab/vite-plugin-csf/markdown', async (importOriginal) => {
     };
 });
 
-const { renderDocs, takeDocsMarkdown } = await import('../lib/docs.js');
+const { forgetDocs, lastDocs, renderDocs, takeDocsMarkdown } = await import('../lib/docs.js');
 const { resolveOptions } = await import('../lib/options.js');
 const { default: preview } = await import('./fixture/preview.js');
 
@@ -31,14 +31,24 @@ describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
         expect(plain.get('fixture-button--docs')).not.toContain('<Story');
     });
 
-    it('writes the plain markdown of the build from the last render, once', async () => {
+    it('writes the plain markdown of the build from the last render, until the build forgets it', async () => {
         render.calls.length = 0;
         const { plain } = await renderDocs(options);
         expect(await takeDocsMarkdown(options)).toBe(plain);
         expect(render.calls).toHaveLength(1);
+        forgetDocs(options);
         const again = await takeDocsMarkdown(options);
         expect(render.calls).toHaveLength(2);
         expect(render.calls[1].variants).toBeUndefined();
         expect(again).toEqual(plain);
+    });
+
+    it('keeps the render for the search of the same build, after the build took the plain markdown', async () => {
+        render.calls.length = 0;
+        const docs = await renderDocs(options);
+        await takeDocsMarkdown(options);
+        expect(await lastDocs(options)).toBe(docs);
+        expect(render.calls).toHaveLength(1);
+        forgetDocs(options);
     });
 });

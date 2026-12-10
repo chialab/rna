@@ -39,6 +39,12 @@ export function searchRender(input, render) {
     const page = new RegExp(`^${options.route.replace(/^\//, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^/]+)\\.md$`);
     /** @type {Map<string, IndexEntry> | undefined} The entries by id, indexed once for all the pages. */
     let entries;
+    /**
+     * The markdown of the docs pages, rendered once: VitePress indexes the pages for the client and again for the
+     * server bundle, after the client let the render of the site go.
+     * @type {Promise<import('./docs.js').DocsMarkdown> | undefined}
+     */
+    let docs;
     return async (src, env, md) => {
         const id = env.relativePath?.match(page)?.[1];
         entries ??= new Map(indexOf(options).entries.map((item) => [item.id, item]));
@@ -56,7 +62,7 @@ export function searchRender(input, render) {
             return '';
         }
         const markdown =
-            entry.type === 'story' ? storyMarkdown(entry) : ((await lastDocs(options)).site.get(entry.id) ?? '');
+            entry.type === 'story' ? storyMarkdown(entry) : ((await (docs ??= lastDocs(options))).site.get(entry.id) ?? '');
         const html = await md.renderAsync(markdown, env);
         return env.frontmatter?.search === false ? '' : html;
     };

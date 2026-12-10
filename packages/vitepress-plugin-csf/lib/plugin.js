@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { docsMarkdown, takeDocsMarkdown } from './docs.js';
+import { docsMarkdown, forgetDocs, takeDocsMarkdown } from './docs.js';
 import { indexOf, markdownPlugins, resolveConfig } from './options.js';
 
 /**
@@ -281,7 +281,10 @@ export default function (options) {
                     styles.clear();
                     const pages = markdown;
                     markdown = undefined;
-                    for (const [id, source] of await (pages ?? takeDocsMarkdown(options))) {
+                    const plain = await (pages ?? takeDocsMarkdown(options));
+                    // The search of the client is indexed by now: the next build renders the pages again.
+                    forgetDocs(options);
+                    for (const [id, source] of plain) {
                         this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
                     }
                 },

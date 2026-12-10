@@ -101,15 +101,22 @@ export function lastDocs(options) {
 
 /**
  * The plain markdown of the docs pages, by id: the one of the last `renderDocs` of the site (the build of a site),
- * taken from the cache, else a build of its own.
+ * else a build of its own. The render stays in the cache, for the search of the same build, until `forgetDocs`.
  * @param {ResolvedOptions} options
  * @returns {Promise<Map<string, string>>}
  */
 export async function takeDocsMarkdown(options) {
-    const key = keyOf(options);
-    const docs = rendered.get(key);
-    rendered.delete(key);
+    const docs = rendered.get(keyOf(options));
     return (await (docs ?? render(options, undefined, false))).plain;
+}
+
+/**
+ * Drops the render of the docs pages of a site from the cache, once its build wrote them: a later build renders them
+ * again.
+ * @param {ResolvedOptions} options
+ */
+export function forgetDocs(options) {
+    rendered.delete(keyOf(options));
 }
 
 /**

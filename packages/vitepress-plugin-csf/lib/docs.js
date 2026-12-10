@@ -25,7 +25,8 @@ const CACHE = Symbol.for('@chialab/vitepress-plugin-csf/docs');
 
 /**
  * The last render of the docs of every site, by its options: the dynamic route renders them while VitePress reads its
- * config, the build of the site takes the plain markdown from there instead of rendering the pages again. On
+ * config, the build of the site takes the plain markdown from there, and the search the pages, instead of rendering
+ * them again. On
  * `globalThis`, for the module of the dynamic route and the one of the config may be loaded twice.
  * @type {Map<string, Promise<DocsMarkdown>>}
  */
@@ -89,8 +90,18 @@ export function renderDocs(options) {
 }
 
 /**
- * The plain markdown of the docs pages, by id: the one of the last `renderDocs` of the site, once (the build of a
- * site), else a build of its own.
+ * The markdown of the docs pages of a site: the one of the last `renderDocs` of the site (the dynamic route renders
+ * them while VitePress reads its config), else a build of its own.
+ * @param {ResolvedOptions} options
+ * @returns {Promise<DocsMarkdown>}
+ */
+export function lastDocs(options) {
+    return rendered.get(keyOf(options)) ?? renderDocs(options);
+}
+
+/**
+ * The plain markdown of the docs pages, by id: the one of the last `renderDocs` of the site (the build of a site),
+ * taken from the cache, else a build of its own.
  * @param {ResolvedOptions} options
  * @returns {Promise<Map<string, string>>}
  */

@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, serve } from 'vitepress';
@@ -50,6 +50,18 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         const footer = html.slice(html.indexOf('class="VPDocFooter'));
         expect(footer).toContain('href="/components/foundations-colors--docs.html"');
         expect(footer).not.toContain('fixture-button--primary-action');
+    });
+
+    it('indexes the docs pages and the stories for the local search', async () => {
+        const chunks = await readdir(join(root, '.vitepress/dist/assets/chunks'));
+        const file = chunks.find((name) => name.startsWith('@localSearchIndexroot'));
+        expect(file).toBeDefined();
+        const index = await output(`assets/chunks/${file}`);
+        expect(index).toContain('"/components/fixture-button--docs.html#button"');
+        expect(index).toContain('"title":"Button / Danger"');
+        expect(index).toContain('"/components/fixture-button--danger.html#');
+        expect(index).toContain('["danger",');
+        expect(index).not.toContain('fixture-button--hidden');
     });
 
     it('writes the sidebar of the section of the page only, with the badges of its tags', async () => {

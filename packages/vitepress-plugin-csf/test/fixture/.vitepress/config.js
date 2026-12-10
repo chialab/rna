@@ -1,4 +1,4 @@
-import csf from '@chialab/vitepress-plugin-csf';
+import csf, { searchRender } from '@chialab/vitepress-plugin-csf';
 import { defineConfig } from 'vitepress';
 import preview from '../preview.js';
 
@@ -6,5 +6,6 @@ import preview from '../preview.js';
 export default defineConfig({
     title: 'Fixture',
     srcDir: 'docs',
+    themeConfig: { search: { provider: 'local', options: { _render: searchRender(preview) } } },
     vite: { plugins: [csf(preview)] },
 });

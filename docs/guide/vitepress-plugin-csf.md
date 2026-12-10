@@ -150,6 +150,23 @@ The styles of the docs of VitePress apply to the stories rendered in the page: t
 
 The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of the theme; alerts and code groups are the ones of VitePress.
 
+## Search
+
+The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their markdown, the pages of the stories with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its second argument.
+
+```ts
+// .vitepress/config.ts
+import csf, { searchRender } from '@chialab/vitepress-plugin-csf';
+import stories from './stories';
+
+export default defineConfig({
+    themeConfig: {
+        search: { provider: 'local', options: { _render: searchRender(stories) } },
+    },
+    vite: { plugins: [csf(stories)] },
+});
+```
+
 ## Globals
 
 The globals are set in the side panel of the page of a story and kept for every page, as in the workbench. The `auto` theme follows the appearance of the site.

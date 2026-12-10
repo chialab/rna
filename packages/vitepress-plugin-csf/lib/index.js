@@ -4,6 +4,7 @@ import { pagerOf, withPager } from './pager.js';
 import plugin from './plugin.js';
 
 export { defineConfig, ROUTE, resolveOptions } from './options.js';
+export { searchRender } from './search.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'

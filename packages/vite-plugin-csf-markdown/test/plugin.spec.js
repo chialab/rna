@@ -70,6 +70,10 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
     });
 
+    it('composes the story: its render reads the parameters, its decorators apply', () => {
+        expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
+    });
+
     it('writes a code group as a heading for every tab', () => {
         expect(markdown).toContain('#### npm\n\n```sh\nnpm install button\n```');
     });
@@ -95,6 +99,12 @@ describe('without the project annotations', () => {
         expect(markdown).toContain('```tsx [Primary Action]\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
+
+    it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
+        const markdown = await build({}, [csfPlugin({ stories: ['*.stories.js'] })]);
+        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).not.toContain('<button>Save</button>');
+    });
 });
 
 describe('API of the elements', () => {
@@ -103,6 +113,32 @@ describe('API of the elements', () => {
         expect(markdown).toContain('### Element: `<fixture-button>`');
         expect(markdown).toContain('A button of the fixture.');
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
+    });
+
+    it('is loaded only for the elements of the page', async () => {
+        /** The elements of the project: their API is loaded (analyzed) only when asked. */
+        /** @type {import('vite').Plugin} */
+        const elements = {
+            name: 'elements',
+            resolveId: (id) => (id === 'virtual:custom-elements' ? '\0elements' : null),
+            load: (id) =>
+                id === '\0elements'
+                    ? `export const keys = ['fixture-button', 'other-element'];
+export const load = async (tag) => {
+    (globalThis.__csfMarkdownLoaded ??= []).push(tag);
+};`
+                    : null,
+        };
+        try {
+            globalThis.__csfMarkdownLoaded = [];
+            await build({ plugins: [elements] });
+            expect(globalThis.__csfMarkdownLoaded).toEqual(['fixture-button']);
+            globalThis.__csfMarkdownLoaded = [];
+            await build({ plugins: [elements] }, [], 'stub');
+            expect(globalThis.__csfMarkdownLoaded).toEqual([]);
+        } finally {
+            Reflect.deleteProperty(globalThis, '__csfMarkdownLoaded');
+        }
     });
 
     it('is not written without the analysis', async () => {

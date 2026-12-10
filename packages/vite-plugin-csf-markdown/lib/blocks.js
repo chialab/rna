@@ -1,11 +1,11 @@
 import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
-import { storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
+import { composeStory, storyNameFromExport, toId } from '@chialab/vite-plugin-csf';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
 import { createElement, renderToString } from './render.js';
 
 /**
- * @import { StoryContext } from '@chialab/vite-plugin-csf'
+ * @import { ComponentAnnotations, StoryAnnotations, StoryContext } from '@chialab/vite-plugin-csf'
  * @import { ElementReference, ReferenceItem, ReferenceSection } from '@chialab/vite-plugin-csf/reference'
  * @import { FC, ReactNode } from 'react'
  */
@@ -15,18 +15,29 @@ import { createElement, renderToString } from './render.js';
  */
 
 /**
- * The API of every element, from the elements of `@chialab/vite-plugin-cem` (none without it): the markdown is
- * rendered synchronously, in Node, where their size is no concern.
- * @type {Record<string, ElementReference | undefined>}
+ * The API of the elements loaded for the pages (`loadArgTypes`), from the elements of `@chialab/vite-plugin-cem` (none
+ * without it).
+ * @type {Map<string, ElementReference | undefined>}
  */
-const reference = Object.fromEntries(
+const reference = new Map();
+
+/**
+ * Load the API of the given elements, before a page that shows it renders: the markdown is rendered synchronously, and
+ * the elements are analyzed only when they are loaded. The pages load the elements of their `<ArgTypes of>`; a block of
+ * a project that writes the API of other elements loads them too.
+ * @param {string[]} [tags] The tags of the elements; all of them when not given.
+ * @returns {Promise<void>}
+ */
+export async function loadArgTypes(tags = keys) {
     await Promise.all(
-        keys.map(async (tag) => {
-            const manifest = await load(tag);
-            return [tag, manifest ? buildReferenceIndex(manifest)[tag] : undefined];
-        })
-    )
-);
+        tags
+            .filter((tag) => !reference.has(tag) && keys.includes(tag))
+            .map(async (tag) => {
+                const manifest = await load(tag);
+                reference.set(tag, manifest ? buildReferenceIndex(manifest)[tag] : undefined);
+            })
+    );
+}
 
 /**
  * @typedef {Object} MetaProps
@@ -117,17 +128,27 @@ export const Meta = (props = {}) => {
  */
 export function storyOf(story) {
     const known = storyExports.get(story);
-    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
-    const title = known?.meta?.id ?? known?.meta?.title;
-    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
     const meta = known?.meta;
-    const args = { ...project.args, ...meta?.args, ...story.args };
-    const context = /** @type {StoryContext} */ ({ name: name ?? '', args, component: meta?.component });
-    // The render of the story, of its meta, or of the adapter of the project, as when the story is composed.
-    const render = story.render ?? meta?.render ?? project.adapter?.render;
-    const vnode = render?.(args, context);
+    const name = story.name ?? (known ? storyNameFromExport(known.exportName) : undefined);
+    const title = meta?.id ?? meta?.title;
+    const id = known && title ? toId(title, storyNameFromExport(known.exportName)) : undefined;
+    if (!project.adapter) {
+        // Without the project annotations, no source.
+        return { id, name, source: '' };
+    }
+    // Composed like the workbench composes it: the context of the render has the parameters, the args, the argTypes,
+    // the tags of the story, and the decorators apply.
+    const composed = composeStory(
+        known?.exportName ?? '',
+        /** @type {StoryAnnotations} */ (story),
+        /** @type {ComponentAnnotations} */ (meta ?? {}),
+        project
+    );
+    const rendered = composed.render({ viewMode: 'docs' });
+    // Not mounted: what the decorators registered is released now.
+    rendered.cleanup().catch(console.error);
     // The source as the adapter of the project writes it, like the source panel of the workbench.
-    const source = (project.adapter?.toSource?.(vnode, context) ?? '')
+    const source = (rendered.source ?? '')
         // The paths of the modules: only their names.
         .replace(/file:\/\/\/?(?:[^/"']+\/)+/g, '')
         .split('\n')
@@ -177,7 +198,7 @@ function bullet(section, item) {
  * @type {FC<{ of: string }>}
  */
 export const ArgTypes = ({ of }) => {
-    const component = of ? reference[of] : undefined;
+    const component = of ? reference.get(of) : undefined;
     if (!component) {
         return null;
     }

@@ -144,11 +144,13 @@ defineConfig({
 
 ## Docs
 
-The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`.
+The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`. The source of every story is folded under it ("Code").
 
 The styles of the docs of VitePress apply to the stories rendered in the page: the stories have the `vp-raw` class, so the [`postcssIsolateStyles`](https://vitepress.dev/guide/markdown#raw) plugin of VitePress keeps them out.
 
 The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of the theme; alerts and code groups are the ones of VitePress.
+
+The HTML of a page, for the clients without JavaScript and the crawlers, also has what only the browser renders: the source of the stories and the API of the elements, from the markdown of the page (the one of `docs/<id>.md`). The API is shown until the theme loads it, with its headings as bold text, out of the outline of the page.
 
 ## Search
 

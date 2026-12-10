@@ -411,6 +411,22 @@ select.vp-csf-field {
     text-align: end;
 }
 
+/* The source of a story of the docs pages, folded under it. */
+.vp-csf-canvas-source {
+    border-top: 1px solid var(--vp-c-divider);
+}
+
+.vp-csf-canvas-source-label {
+    padding: 0.375rem 1rem;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.vp-doc .vp-csf-canvas-source div[class*='language-'] {
+    margin: 0;
+    border-radius: 0;
+}
+
 .vp-csf-doc-actions {
     display: flex;
     align-items: center;

@@ -15,12 +15,13 @@ const FULLSCREEN_HEIGHT = '480px';
 /**
  * `<Story of="…" />`: a story of a docs page (`<Canvas of>` of the MDX), with the link to its page. It is rendered in
  * the page, with the globals of the site, once it gets near the viewport; a story that declares
- * `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story.
+ * `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story. Its content, the source of the
+ * story (from the markdown of the page), is shown under it, folded.
  */
 export default defineComponent({
     name: 'PreviewStory',
     props: { of: { type: String, required: true } },
-    setup(props) {
+    setup(props, { slots }) {
         const entry = computed(() => entries.find((item) => item.id === props.of));
         const pageUrl = usePageUrl();
         const globals = useStoryGlobals();
@@ -153,6 +154,12 @@ export default defineComponent({
                             'data-theme': globals.value.theme,
                         }),
                 h('a', { class: 'vp-csf-canvas-open', href: pageUrl(props.of) }, `Open ${name}`),
+                slots.default
+                    ? h('details', { class: 'vp-csf-canvas-source' }, [
+                          h('summary', { class: 'vp-csf-canvas-source-label' }, 'Code'),
+                          slots.default(),
+                      ])
+                    : null,
             ]);
         };
     },

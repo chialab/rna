@@ -1,4 +1,8 @@
-import { storyOf } from '@chialab/vite-plugin-csf/markdown/blocks';
+import {
+    ArgTypes as MarkdownArgTypes,
+    Canvas as MarkdownCanvas,
+    storyOf,
+} from '@chialab/vite-plugin-csf/markdown/blocks';
 import { renderToString } from '@chialab/vite-plugin-csf/markdown/render';
 
 /**
@@ -31,19 +35,63 @@ function fenced(code, info) {
 }
 
 /**
- * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme).
+ * The headings of a block as bold text: the content that a component replaces once it runs stays out of the outline
+ * of the page, whose links would lose their anchors.
+ * @param {string} markdown
+ */
+function headingsAsText(markdown) {
+    let fence = '';
+    return markdown
+        .split('\n')
+        .map((line) => {
+            const open = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+            if (open && (!fence || (open[0] === fence[0] && open.length >= fence.length))) {
+                fence = fence ? '' : open;
+                return line;
+            }
+            const heading = fence ? null : line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
+            return heading ? `**${heading[1]}**` : line;
+        })
+        .join('\n');
+}
+
+/**
+ * A component of the theme with the markdown of the export as its content: the page has it in its HTML (for the
+ * clients without JavaScript and the crawlers), and the component shows it until it has its own.
+ * @param {string} name The name of the component.
+ * @param {string} attributes Its attributes.
+ * @param {string | null} markdown
+ */
+const withContent = (name, attributes, markdown) =>
+    markdown?.trim()
+        ? `\n<${name} ${attributes}>\n\n${markdown.trim()}\n\n</${name}>\n`
+        : `\n<${name} ${attributes} />\n`;
+
+/**
+ * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme), with its source.
  * @param {{ of?: CanvasStory }} props
  */
-export const Canvas = ({ of }) => {
-    const id = of ? storyOf(of).id : undefined;
-    return id ? `\n<Story of="${attribute(id)}" />\n` : null;
+export const Canvas = (props) => {
+    const id = props.of ? storyOf(props.of).id : undefined;
+    // The markdown blocks return their markdown, as a string.
+    return id
+        ? withContent('Story', `of="${attribute(id)}"`, /** @type {string | null} */ (MarkdownCanvas(props)))
+        : null;
 };
 
 /**
- * `<ArgTypes of="my-button" />`: the API of the element (`<ArgTypes>` of the theme).
+ * `<ArgTypes of="my-button" />`: the API of the element (`<ArgTypes>` of the theme), with its markdown until the theme
+ * loads it.
  * @param {{ of?: string }} props
  */
-export const ArgTypes = ({ of }) => (of ? `\n<ArgTypes of="${attribute(of)}" />\n` : null);
+export const ArgTypes = ({ of }) =>
+    of
+        ? withContent(
+              'ArgTypes',
+              `of="${attribute(of)}"`,
+              headingsAsText(/** @type {string | null} */ (MarkdownArgTypes({ of })) ?? '')
+          )
+        : null;
 
 /**
  * `::: code-group` of the markdown: the code groups of VitePress.

@@ -38,7 +38,11 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         const docs = await output('components/fixture-button--docs.html');
         expect(docs).toContain('data-story="fixture-button--primary-action"');
         expect(docs).toContain('href="/components/fixture-button--primary-action.html"');
-        expect(docs).not.toContain('language-tsx');
+        // The source of the stories and the API of the element are in the HTML of the page, from its markdown.
+        expect(docs).toMatch(/<details class="vp-csf-canvas-source">[\s\S]*language-tsx[\s\S]*Save[\s\S]*<\/details>/);
+        expect(docs).toMatch(/class="vp-csf-argtypes-markdown"[\s\S]*<strong>Properties<\/strong>[\s\S]*variant/);
+        // Not in the outline of the page: the theme replaces the API once it runs.
+        expect(docs).not.toMatch(/<h\d[^>]* id="properties"/);
         const story = await output('components/fixture-button--danger.html');
         expect(story).toContain('class="vp-csf-story-page"');
         expect(story).toContain('aria-label="Story tools"');
@@ -137,6 +141,8 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         it('shows the API of the elements', async () => {
             const { tab, errors } = await page('/components/fixture-button--docs.html');
             await tab.locator('.vp-csf-argtypes').getByText('variant', { exact: true }).waitFor({ timeout: 10_000 });
+            // The markdown of the API, until it was loaded, is gone.
+            expect(await tab.locator('.vp-csf-argtypes-markdown').count()).toBe(0);
             expect(errors).toEqual([]);
         });
 

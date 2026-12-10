@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globSync } from 'tinyglobby';
 import { createBuilder, createRunnableDevEnvironment, createServerModuleRunner, normalizePath, parseAst } from 'vite';
@@ -34,8 +34,9 @@ export { remarkDocs };
  * to the ones of this package), or `null` for the blocks of this package alone. For example the markdown of the pages
  * of a site (`components`) and a plain markdown copy of them (`{ plain: null }`). The blocks of a variant are
  * functions: the pages call them through the blocks of the build.
- * @property {string[]} [noExternal] Packages bundled with the pages, because they need the plugins of the environment
- * (JSX, sub-imports, …). In dev, also the packages that a plugin of the environment replaces (`plugins`).
+ * @property {string[]} [noExternal] In dev, the packages loaded by the environment instead of Node, because they need
+ * its plugins (JSX, sub-imports, …) or a plugin of the environment replaces them (`plugins`). A build bundles every
+ * package with the pages.
  * @property {Plugin[]} [plugins] More plugins of the markdown environment only.
  */
 
@@ -80,7 +81,7 @@ const NO_EXTERNAL = ['@chialab/vite-plugin-csf'];
 /**
  * React renders the pages to markdown: it is a dependency of this package, not of the projects whose pages it renders.
  * The pages import its JSX runtime through `./react/` (see `compile.js`), where it resolves. In dev, the module runner
- * imports it with Node; in a build, it is external with its absolute file URL (`externalsPlugin`).
+ * imports it with Node; in a build, it is bundled with the pages, as every other package.
  */
 const REACT = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
 
@@ -115,37 +116,6 @@ function pagesOfBuild() {
     // Nobody may be waiting (a build of the markdown alone): the error is reported by the build anyway.
     pages.promise.catch(() => undefined);
     return pages;
-}
-
-/**
- * In the build, the bundle is imported from a folder where the dependencies of the packages are not resolvable
- * (pnpm only links the dependencies a package declares): the external ones are imported by their absolute file URL.
- * @param {string[]} noExternal
- * @returns {Plugin}
- */
-function externalsPlugin(noExternal) {
-    return {
-        name: 'csf-markdown-externals',
-        apply: 'build',
-        resolveId: {
-            order: 'pre',
-            filter: { id: /^[\w@]/ },
-            async handler(id, importer, options) {
-                if (noExternal.some((name) => id === name || id.startsWith(`${name}/`))) {
-                    return null;
-                }
-                const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
-                if (!resolved || resolved.external || !isAbsolute(resolved.id)) {
-                    return resolved;
-                }
-                // Only the JavaScript modules: the others (styles, assets) are for Vite to load.
-                // By their file URL: Node does not import an absolute path of Windows (`C:/…`).
-                return resolved.id.includes('/node_modules/') && /\.[cm]?js$/.test(resolved.id)
-                    ? { id: pathToFileURL(resolved.id).href, external: true }
-                    : resolved;
-            },
-        },
-    };
 }
 
 /**
@@ -420,7 +390,8 @@ export default function markdownPlugin(options) {
                 environments: {
                     [MARKDOWN_ENVIRONMENT]: {
                         consumer: 'server',
-                        // In a build, `externalsPlugin` chooses the external modules, and imports them by their absolute file URLs.
+                        // In a build, every package is bundled with the pages: the bundle is imported from a folder where
+                        // the dependencies of the packages do not resolve (pnpm only links the ones a package declares).
                         resolve: env.command === 'serve' ? { noExternal, external: REACT } : { noExternal: true },
                         optimizeDeps: { noDiscovery: true, include: [] },
                         dev: {
@@ -622,12 +593,9 @@ export default function markdownPlugin(options) {
         plugins: [
             coordinator,
             builderPlugin,
-            ...[
-                externalsPlugin(noExternal),
-                virtualPlugin(options),
-                mdxPlugin(BLOCKS_ID, options.blocks),
-                ...(options.plugins ?? []),
-            ].map(markdownOnly),
+            ...[virtualPlugin(options), mdxPlugin(BLOCKS_ID, options.blocks), ...(options.plugins ?? [])].map(
+                markdownOnly
+            ),
         ],
     };
 }

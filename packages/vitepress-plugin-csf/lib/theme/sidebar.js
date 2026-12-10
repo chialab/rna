@@ -96,31 +96,50 @@ function componentText(component) {
 const prefixOf = (component) => `${component.entries[0]?.id.split('--')[0]}--`;
 
 /**
+ * The item of a component: a link to its first entry, or, when it is open, a group with its docs page and its stories.
+ * A docs page alone in its title is a link of its own.
+ * @param {SidebarComponent} component
+ * @param {SidebarComponent} [open]
+ * @returns {DefaultTheme.SidebarItem}
+ */
+function componentItem(component, open) {
+    const [first] = component.entries;
+    if (component !== open || (component.entries.length === 1 && first?.type === 'docs')) {
+        return { text: componentText(component), link: `${route}${first?.id}` };
+    }
+    return {
+        text: componentText(component),
+        collapsed: false,
+        items: component.entries.map((entry) => ({
+            text: escapeHtml(entry.type === 'docs' ? 'Docs' : entry.name),
+            link: `${route}${entry.id}`,
+        })),
+    };
+}
+
+/**
+ * Whether a section is a component alone, with the same title (`Home`): the component takes the place of the section.
+ * @param {{ label: string; components: SidebarComponent[] }} section
+ */
+const isComponentAlone = (section) => section.components.length === 1 && !section.components[0]?.title.includes('/');
+
+/**
  * The sidebar of VitePress of the entries, with the given component open: a section for the first segment of the
- * titles, and a link for every component, to its first entry. The open component is a group with its docs page and its
- * stories. A docs page alone in its title is a link of its own.
+ * titles, and an item for every component (`componentItem`). A section that is a component alone is the item of the
+ * component, not a section with the same name.
  * @param {{ label: string; components: SidebarComponent[] }[]} toc
  * @param {SidebarComponent} [open]
  * @returns {DefaultTheme.SidebarItem[]}
  */
 const sidebarOf = (toc, open) =>
-    toc.map((section) => ({
-        text: escapeHtml(section.label),
-        items: section.components.map((component) => {
-            const [first] = component.entries;
-            if (component !== open || (component.entries.length === 1 && first?.type === 'docs')) {
-                return { text: componentText(component), link: `${route}${first?.id}` };
-            }
-            return {
-                text: componentText(component),
-                collapsed: false,
-                items: component.entries.map((entry) => ({
-                    text: escapeHtml(entry.type === 'docs' ? 'Docs' : entry.name),
-                    link: `${route}${entry.id}`,
-                })),
-            };
-        }),
-    }));
+    toc.map((section) =>
+        isComponentAlone(section)
+            ? componentItem(/** @type {SidebarComponent} */ (section.components[0]), open)
+            : {
+                  text: escapeHtml(section.label),
+                  items: section.components.map((component) => componentItem(component, open)),
+              }
+    );
 
 /**
  * The sidebars of VitePress of the entries, by path: the pages of a component (`<route><title>--`) have the sidebar with

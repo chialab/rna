@@ -42,6 +42,28 @@ describe('the sidebar of the site', () => {
         }
     });
 
+    it('shows a page alone in its section as the page, not as a section with the same name', () => {
+        const home = entry({ id: 'home--docs', title: 'Home', name: 'Docs', type: 'docs' });
+        const guide = entry({ id: 'guide--docs', title: 'Guide', name: 'Docs', type: 'docs' });
+        const guideStory = entry({ id: 'guide--example', title: 'Guide', name: 'Example', type: 'story' });
+        const items = /** @type {Record<string, import('vitepress').DefaultTheme.SidebarItem[]>} */ (
+            buildSidebar([home, guide, guideStory, ...entries])
+        );
+        expect(items['/']?.[0]?.text).toBe('Forms');
+        expect(items['/']?.slice(1)).toEqual([
+            { text: 'Guide', link: '/components/guide--docs' },
+            { text: 'Home', link: '/components/home--docs' },
+        ]);
+        expect(items['/components/guide--']?.[1]).toEqual({
+            text: 'Guide',
+            collapsed: false,
+            items: [
+                { text: 'Docs', link: '/components/guide--docs' },
+                { text: 'Example', link: '/components/guide--example' },
+            ],
+        });
+    });
+
     it('lists the paths of the components before the ones that contain them', () => {
         const paths = Object.keys(sidebar);
         expect(paths.indexOf('/components/forms-button--')).toBeLessThan(paths.indexOf('/components/'));

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, createBuilder, normalizePath } from 'vite';
@@ -22,7 +22,8 @@ const hook = (plugin, name) => /** @type {Hook} */ (plugin[name]);
  * @returns {string}
  */
 function fixture() {
-    const root = mkdtempSync(join(tmpdir(), 'vite-plugin-cem-'));
+    // The real path: on Windows the temporary directory can be a short 8.3 path (`RUNNER~1`), not the one Vite resolves.
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vite-plugin-cem-')));
     for (const name of ['base', 'tabs']) {
         mkdirSync(join(root, name));
     }
@@ -251,6 +252,26 @@ describe('build', () => {
         });
         const manifest = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
         expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
+    });
+
+    test('groups the files with a mapping of native paths, with and without the sources', async () => {
+        const root = fixture();
+        // Native paths: with `\\` on Windows, where the ids of Vite and the paths of the globs have `/`.
+        const mapping = {
+            [join(root, 'base/index.ts')]: 'base',
+            [join(root, 'tabs/index.ts')]: 'tabs',
+            [join(root, 'main.ts')]: 'main',
+        };
+        await buildFixture(root, { modulePath: mapping });
+        const manifest = JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path).sort()).toEqual([
+            'base',
+            'main',
+            'tabs',
+        ]);
+        await buildFixture(root, { sources: ['*/index.ts'], modulePath: mapping, fileName: 'elements.json' });
+        const elements = JSON.parse(readFileSync(join(root, 'dist/elements.json'), 'utf8'));
+        expect(elements.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['base', 'tabs']);
     });
 
     test('analyzes the sources again after a change in watch mode, also outside the module graph', async () => {

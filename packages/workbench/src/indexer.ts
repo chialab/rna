@@ -104,22 +104,45 @@ export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
     return entries;
 }
 
+export const INDEXER_PLUGIN = 'workbench-indexer';
+
+/** The api of the indexer, for the plugins that build on the docs pages (found by `INDEXER_PLUGIN`). */
+export interface IndexerApi {
+    /** The entries of the MDX pages, as `virtual:workbench/index` has them. */
+    docsIndex(): IndexEntry[];
+}
+
 const INDEX_ID = 'virtual:workbench/index';
 
 /**
  * The index of the workbench, `virtual:workbench/index`: the stories of `virtual:csf/index` and, after them, the MDX
  * pages found by the globs of `docs`, with a lazy `import()` of every page.
  */
-export default function indexerPlugin(docs: string[]): Plugin {
+export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
     let root = process.cwd();
     /** The entries the module was made with, to know whether a change of a file changes them. */
     let loaded: string | undefined;
+    /** The entries of the MDX pages, until a page or a stories module changes. */
+    let entries: IndexEntry[] | undefined;
+    const docsIndex = () => {
+        entries ??= buildDocsIndex(root, docs);
+        return entries;
+    };
 
     return {
-        name: 'workbench-indexer',
+        name: INDEXER_PLUGIN,
+
+        api: { docsIndex },
 
         configResolved(config) {
             root = config.root;
+        },
+
+        buildStart() {
+            // A new build of the watch mode: the pages may have changed.
+            if (this.meta.watchMode) {
+                entries = undefined;
+            }
         },
 
         resolveId: {
@@ -130,16 +153,16 @@ export default function indexerPlugin(docs: string[]): Plugin {
         load: {
             filter: { id: new RegExp(`^\0${INDEX_ID}$`) },
             handler() {
-                const entries = buildDocsIndex(root, docs);
-                loaded = JSON.stringify(entries);
-                const importers = entries.map(
+                const pages = docsIndex();
+                loaded = JSON.stringify(pages);
+                const importers = pages.map(
                     ({ importPath }) =>
                         `    ${literal(importPath)}: () => import(${literal(resolve(root, importPath.slice(1)))}),`
                 );
                 return `import { entries as stories, importers as storiesImporters, sources } from 'virtual:csf/index';
 
 export { sources };
-export const entries = [...stories, ...${literal(entries)}];
+export const entries = [...stories, ...${literal(pages)}];
 export const importers = {
     ...storiesImporters,
 ${importers.join('\n')}
@@ -152,10 +175,11 @@ ${importers.join('\n')}
             // A new or removed page changes the index; a changed one (or the stories module its title comes from) only
             // when its entry changes.
             const invalidate = (file: string) => {
-                if (loaded === undefined || !/\.(mdx|stories\.[cm]?[jt]sx?)$/.test(file)) {
+                if (!/\.(mdx|stories\.[cm]?[jt]sx?)$/.test(file)) {
                     return;
                 }
-                if (JSON.stringify(buildDocsIndex(root, docs)) === loaded) {
+                entries = undefined;
+                if (loaded === undefined || JSON.stringify(docsIndex()) === loaded) {
                     return;
                 }
                 loaded = undefined;

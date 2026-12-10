@@ -19,3 +19,6 @@ export const WithParameters = {
     decorators: [(storyFn) => `<div>${storyFn()}</div>`],
     render: (_args, { parameters }) => `<button>${parameters.label}</button>`,
 };
+
+/** A source with a code fence. */
+export const Markdown = { render: () => '```js\nconsole.log(1);\n```' };

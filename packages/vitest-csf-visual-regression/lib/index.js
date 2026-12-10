@@ -142,6 +142,11 @@ export default function csfVisualRegressionPlugin({
                         ({ width, height }) => {
                             const iframe = document.querySelector('[data-vitest="true"]');
                             if (iframe instanceof HTMLIFrameElement) {
+                                // The size of the frame before the first resize, restored after the test.
+                                iframe.dataset.csfVisualRegressionSize ??= JSON.stringify([
+                                    iframe.style.width,
+                                    iframe.style.height,
+                                ]);
                                 iframe.style.width = `${width}px`;
                                 iframe.style.height = `${height}px`;
                             }
@@ -151,6 +156,20 @@ export default function csfVisualRegressionPlugin({
                 } else {
                     // eslint-disable-next-line no-console
                     console.warn('_csfVisualRegressionSetSize command is only implemented for Playwright provider.');
+                }
+            };
+
+            config.test.browser.commands._csfVisualRegressionResetSize = async ({ provider, page }) => {
+                if (provider.name === 'playwright') {
+                    await page.evaluate(() => {
+                        const iframe = document.querySelector('[data-vitest="true"]');
+                        if (iframe instanceof HTMLIFrameElement && iframe.dataset.csfVisualRegressionSize) {
+                            const [width, height] = JSON.parse(iframe.dataset.csfVisualRegressionSize);
+                            iframe.style.width = width;
+                            iframe.style.height = height;
+                            delete iframe.dataset.csfVisualRegressionSize;
+                        }
+                    });
                 }
             };
 
@@ -186,17 +205,24 @@ function renderCode({ project, framework, previewFile }) {
         // The stories of @chialab/vite-plugin-csf: composed with their meta and the project annotations, rendered by
         // the adapter of the project.
         return `
-    const { composeStory } = await import('@chialab/vite-plugin-csf');
+    const { composeStory, mergeParameters } = await import('@chialab/vite-plugin-csf');
     const { default: projectAnnotations } = await import(${JSON.stringify(project)});
     ${preview}
     const { default: previewDefault, ...previewExports } = ${previewFile ? 'previewAnnotations' : '{}'};
     const preview = previewDefault ?? previewExports;
+    // The annotations of the preview are combined with the ones of the project, as Storybook combines the project
+    // annotations: the args and the argTypes and parameters (deeply) are merged, the lists are concatenated.
     const annotations = {
         ...projectAnnotations,
         ...preview,
+        args: { ...projectAnnotations.args, ...preview.args },
+        argTypes: mergeParameters(projectAnnotations.argTypes, preview.argTypes),
+        parameters: mergeParameters(projectAnnotations.parameters, preview.parameters),
         decorators: [...(projectAnnotations.decorators ?? []), ...(preview.decorators ?? [])],
+        loaders: [...(projectAnnotations.loaders ?? []), ...(preview.loaders ?? [])],
+        tags: [...(projectAnnotations.tags ?? []), ...(preview.tags ?? [])],
     };
-    const projectTags = [...(projectAnnotations.tags ?? []), ...(preview.tags ?? [])];
+    const projectTags = annotations.tags;
     const isStory = (exportName, story) => exportName !== 'default' && !exportName.startsWith('__') && !!story && typeof story === 'object';
     const renderStory = (exportName, story, canvasElement) =>
         composeStory(exportName, story, stories.default ?? {}, annotations).run({ canvasElement });
@@ -237,6 +263,7 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
 
     describe(stories.default?.component ?? ${JSON.stringify(fileName)}, () => {
         let canvasElement;
+        let cleanup;
         beforeEach(() => {
             canvasElement = document.createElement('div');
             canvasElement.className = 'csf-visual-regression-root';
@@ -247,11 +274,16 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
             canvasElement.style.padding = '${typeof padding === 'number' ? `${padding}px` : padding}';
             document.body.appendChild(canvasElement);
         });
-        afterEach(() => {
+        afterEach(async () => {
+            // Unmount the story, with the cleanup of its render.
+            await cleanup?.();
+            cleanup = undefined;
             canvasElement?.remove();
             vi.useRealTimers();
             vi.useRealRandom();
             vi.useRealGeolocation();
+            // The next story renders in the frame of the size of the config, not of the size of this one.
+            await commands._csfVisualRegressionResetSize();
         });
 
         const meta = stories.default ?? {};
@@ -310,7 +342,8 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                 }
 
                 await options.beforeRender?.({ canvasElement, page, commands, userEvent, vi });
-                await renderStory(storyName, story, canvasElement);
+                const rendered = await renderStory(storyName, story, canvasElement);
+                cleanup = typeof rendered === 'function' ? rendered : undefined;
                 await commands._csfVisualRegressionWaitLoad({ timeout: ${networkIdleTimeout} });
                 await options.afterRender?.({ canvasElement, page, commands, userEvent, vi });
                 await commands._csfVisualRegressionSetSize();

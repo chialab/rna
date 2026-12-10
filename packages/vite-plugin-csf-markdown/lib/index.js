@@ -2,8 +2,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globSync } from 'tinyglobby';
-import { createRunnableDevEnvironment, normalizePath } from 'vite';
+import { createRunnableDevEnvironment, createServerModuleRunner, normalizePath } from 'vite';
 import mdxPlugin from './compile.js';
+import { withPageGlobals } from './custom-elements.js';
 import remarkDocs from './remark-docs.js';
 import { literal } from './utils.js';
 
@@ -341,6 +342,13 @@ export default function markdownPlugin(options) {
                             // when a page is asked.
                             createEnvironment: (name, environmentConfig) =>
                                 createRunnableDevEnvironment(name, environmentConfig, {
+                                    // The pages are evaluated with their globals, when the api asks for them.
+                                    runner(runnableEnvironment, runnerOptions) {
+                                        const runner = createServerModuleRunner(runnableEnvironment, runnerOptions);
+                                        const load = runner.import.bind(runner);
+                                        runner.import = (url) => withPageGlobals(() => load(url));
+                                        return runner;
+                                    },
                                     runnerOptions: { hmr: false },
                                 }),
                         },
@@ -355,6 +363,9 @@ export default function markdownPlugin(options) {
                             reportCompressedSize: false,
                             rolldownOptions: {
                                 input,
+                                // Named after their content: Node imports a page once, and again only when it changed
+                                // (watch mode), and the module of an identical build is the one it already has.
+                                output: { entryFileNames: '[name]-[hash].js' },
                                 // A module that replaces a package may not export all of it: like in dev, what is missing is undefined.
                                 shimMissingExports: true,
                                 onLog(level, log, handler) {
@@ -431,10 +442,8 @@ export default function markdownPlugin(options) {
 
         buildStart() {
             if (this.environment.name === MARKDOWN_ENVIRONMENT) {
-                // Dates in the pages must not depend on the machine.
-                process.env.TZ = 'UTC';
                 started = true;
-                // A new build: the pages of the previous one are stale.
+                // A new build (watch mode): the pages of the previous one are stale.
                 if (settled) {
                     built = pagesOfBuild();
                     settled = false;
@@ -464,8 +473,6 @@ export default function markdownPlugin(options) {
             }
             try {
                 const { config } = this.environment;
-                // A new URL for every build: Node caches the modules it imported.
-                const version = Date.now();
                 const bundleDir = resolve(config.root, config.build.outDir);
                 /** @type {Map<string, string>} */
                 const pages = new Map();
@@ -475,9 +482,9 @@ export default function markdownPlugin(options) {
                     if (chunk.type !== 'chunk' || !chunk.isEntry || !chunk.facadeModuleId) {
                         continue;
                     }
-                    const url = `${pathToFileURL(resolve(bundleDir, chunk.fileName)).href}?v=${version}`;
+                    const url = pathToFileURL(resolve(bundleDir, chunk.fileName)).href;
                     try {
-                        const markdown = String((await import(url)).default);
+                        const markdown = String((await withPageGlobals(() => import(url))).default);
                         pages.set(normalizePath(chunk.facadeModuleId), markdown);
                         if (outDir) {
                             const file = resolve(outDir, `${chunk.name}.md`);

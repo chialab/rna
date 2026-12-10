@@ -2,7 +2,7 @@ import { globalTypes, title } from 'virtual:workbench/config';
 import DocsPage from 'virtual:workbench/docs-page';
 import { entries, importers } from 'virtual:workbench/index';
 import renderMdx from 'virtual:workbench/mdx-render';
-import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
+import { Component, customElement, listen, observe, property, state, type Template } from '@chialab/dna';
 import { type GlobalValues, normalizeGlobals } from '@chialab/vite-plugin-csf';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
@@ -12,7 +12,7 @@ import { highlightAll } from '../shell/highlight.ts';
 import { isMessage, sameGlobals } from '../shell/protocol.ts';
 import { applyScheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
-import { buildToc, decorateCode, decorateLinks, markdownButton } from './chrome.ts';
+import { buildToc, decorateCode, decorateLinks, followAnchor, markdownButton } from './chrome.ts';
 import type { DocsPage as BaseDocsPage } from './page.tsx';
 import * as styles from './styles.ts';
 
@@ -117,6 +117,12 @@ export class Docs extends Component {
         this.started = false;
         window.removeEventListener('message', this.onMessage);
         matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
+    }
+
+    /** The anchors of the page scroll to their heading without a new entry in the history (`followAnchor`). */
+    @listen('click', 'a[href]')
+    protected onLinkClick(event: MouseEvent, link: HTMLAnchorElement): void {
+        followAnchor(event, link);
     }
 
     @observe('page')

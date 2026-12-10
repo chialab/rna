@@ -74,6 +74,10 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
     });
 
+    it('writes a source with a code fence in a longer fence', () => {
+        expect(markdown).toContain('````tsx [Markdown]\n```js\nconsole.log(1);\n```\n````');
+    });
+
     it('writes a code group as a heading for every tab', () => {
         expect(markdown).toContain('#### npm\n\n```sh\nnpm install button\n```');
     });
@@ -167,6 +171,54 @@ describe('the build of the app', () => {
     });
 });
 
+describe('globals of the pages', () => {
+    /**
+     * Run with a time zone of the process, and check that the pages did not change it, nor left their globals.
+     * @param {() => Promise<string | undefined>} render
+     */
+    async function check(render) {
+        const timeZone = process.env.TZ;
+        process.env.TZ = 'Asia/Tokyo';
+        try {
+            const markdown = await render();
+            expect(markdown).toContain('Element: defined. Registry: object. Time zone: UTC.');
+            expect(typeof globalThis.customElements).toBe('undefined');
+            expect(process.env.TZ).toBe('Asia/Tokyo');
+            expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Asia/Tokyo');
+        } finally {
+            if (timeZone === undefined) {
+                delete process.env.TZ;
+            } else {
+                process.env.TZ = timeZone;
+            }
+        }
+    }
+
+    it('are set only while the pages render, in a build', async () => {
+        await check(() => build({}, [], 'globals'));
+    });
+
+    it('are set only while the pages render, in dev', async () => {
+        const plugin = markdownPlugin({ input: [] });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            await check(async () => (await plugin.api.render([join(fixture, 'globals.mdx')]))[0]);
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
+});
+
 describe('front matter', () => {
     it('quotes the values that YAML does not read as the same string', async () => {
         const markdown = await build({}, [], 'meta');
@@ -201,6 +253,8 @@ describe('API of the elements', () => {
         expect(markdown).toContain('### Element: `<fixture-button>`');
         expect(markdown).toContain('A button of the fixture.');
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
+        // The default value has backticks: the inline code has more.
+        expect(markdown).toContain('- **icon** (default: `` `<svg></svg>` ``) — The template of the icon.');
     });
 
     it('is loaded only for the elements of the page', async () => {

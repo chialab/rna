@@ -115,11 +115,9 @@ export function decorateLinks(root: HTMLElement): void {
  * (see the frame of `stage.tsx`): the address of the page is replaced, and the shell is told the new hash, to replace
  * its own. The links of the stories, and the clicks with a modifier key or another button, are left as they are.
  */
-export function followAnchor(event: MouseEvent): void {
-    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
+export function followAnchor(event: MouseEvent, link: HTMLAnchorElement): void {
     const { metaKey, ctrlKey, shiftKey, altKey, button } = event;
     if (
-        !link ||
         event.defaultPrevented ||
         metaKey ||
         ctrlKey ||

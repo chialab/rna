@@ -120,9 +120,9 @@ export class Docs extends Component {
     }
 
     /** The anchors of the page scroll to their heading without a new entry in the history (`followAnchor`). */
-    @listen('click')
-    protected onClick(event: MouseEvent): void {
-        followAnchor(event);
+    @listen('click', 'a[href]')
+    protected onLinkClick(event: MouseEvent, link: HTMLAnchorElement): void {
+        followAnchor(event, link);
     }
 
     @observe('page')

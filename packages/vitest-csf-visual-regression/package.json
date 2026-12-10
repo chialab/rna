@@ -18,8 +18,7 @@
       "types": "./types/csf.d.ts"
     },
     "./storybook": {
-      "types": "./types/storybook.d.ts",
-      "default": "./lib/storybook.js"
+      "types": "./types/storybook.d.ts"
     }
   },
   "author": "Chialab <dev@chialab.io> (https://www.chialab.it)",

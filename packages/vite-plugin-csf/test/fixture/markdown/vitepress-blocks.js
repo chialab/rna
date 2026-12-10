@@ -1,4 +1,4 @@
-import { storyOf } from '../../lib/blocks.js';
+import { storyOf } from '../../../lib/markdown/blocks.js';
 
 /** A live story of the site, then its source. */
 export const Canvas = ({ of }) => {

@@ -2,7 +2,7 @@ import { evaluate } from '@mdx-js/mdx';
 import { createElement } from 'react';
 import * as runtime from 'react/jsx-runtime';
 import { describe, expect, it } from 'vitest';
-import { renderToString } from '../lib/markdown.js';
+import { renderToString } from '../../lib/markdown/markdown.js';
 
 /**
  * The markdown of an MDX page.

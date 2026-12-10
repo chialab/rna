@@ -312,37 +312,58 @@ export const toImportPath = (root, file) => `/${relative(root, file).replaceAll(
  * @returns {{ entries: IndexEntry[]; importPaths: string[] }}
  */
 export function buildStoriesIndex(root, stories) {
-    const files = globSync(stories, { cwd: root, absolute: true }).sort();
     /** @type {IndexEntry[]} */
     const entries = [];
     /** @type {string[]} */
     const importPaths = [];
-    for (const file of files) {
-        const importPath = toImportPath(root, file);
-        /** @type {ParsedCsf | undefined} */
-        let parsed;
-        try {
-            parsed = parseCsf(file, readFileSync(file, 'utf8'));
-        } catch (err) {
-            console.warn(`[csf] ${/** @type {Error} */ (err).message}`);
-            continue;
-        }
-        if (!parsed?.title) {
-            console.warn(`[csf] ${importPath}: missing static "title", skipped.`);
-            continue;
-        }
-        importPaths.push(importPath);
-        for (const story of parsed.stories) {
-            entries.push({
-                id: storyId({ id: parsed.id, title: parsed.title }, story.exportName),
-                type: 'story',
-                title: parsed.title,
-                name: story.name,
-                importPath,
-                exportName: story.exportName,
-                tags: combineTags(parsed.tags, story.tags),
-            });
+    for (const file of globSync(stories, { cwd: root, absolute: true }).sort()) {
+        const module = readStoriesModule(root, file);
+        if (module) {
+            importPaths.push(module.importPath);
+            entries.push(...module.entries);
         }
     }
     return { entries, importPaths };
+}
+
+/**
+ * The entries of the stories of a module, without running it: `undefined`, with a warning, when it cannot be parsed or
+ * its title is not static.
+ * @param {string} root
+ * @param {string} file
+ * @returns {{ importPath: string; entries: IndexEntry[] } | undefined}
+ */
+export function readStoriesModule(root, file) {
+    const importPath = toImportPath(root, file);
+    /** @type {ParsedCsf | undefined} */
+    let parsed;
+    try {
+        parsed = parseCsf(file, readFileSync(file, 'utf8'));
+    } catch (err) {
+        console.warn(`[csf] ${/** @type {Error} */ (err).message}`);
+        return undefined;
+    }
+    if (!parsed?.title) {
+        console.warn(`[csf] ${importPath}: missing static "title", skipped.`);
+        return undefined;
+    }
+    return { importPath, entries: storyEntries({ ...parsed, title: parsed.title }, importPath) };
+}
+
+/**
+ * The entries of the stories of a parsed module, in the order of the module.
+ * @param {ParsedCsf & { title: string }} parsed
+ * @param {string} importPath
+ * @returns {IndexEntry[]}
+ */
+export function storyEntries(parsed, importPath) {
+    return parsed.stories.map((story) => ({
+        id: storyId({ id: parsed.id, title: parsed.title }, story.exportName),
+        type: 'story',
+        title: parsed.title,
+        name: story.name,
+        importPath,
+        exportName: story.exportName,
+        tags: combineTags(parsed.tags, story.tags),
+    }));
 }

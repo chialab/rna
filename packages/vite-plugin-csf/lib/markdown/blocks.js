@@ -1,13 +1,13 @@
 import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
-import { composeStories, composeStory } from '@chialab/vite-plugin-csf';
-import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
+import { composeStories, composeStory } from '../compose.js';
+import { buildReferenceIndex } from '../reference.js';
 import { createElement, renderToString } from './render.js';
 import { codeBlock, inlineCode } from './utils.js';
 
 /**
- * @import { ComponentAnnotations, ComposedStory, StoryAnnotations, StoryContext } from '@chialab/vite-plugin-csf'
- * @import { ElementReference, ReferenceItem, ReferenceSection } from '@chialab/vite-plugin-csf/reference'
+ * @import { ComponentAnnotations, ComposedStory, StoryAnnotations, StoryContext } from '../types.js'
+ * @import { ElementReference, ReferenceItem, ReferenceSection } from '../reference.js'
  * @import { FC, ReactNode } from 'react'
  */
 

@@ -15,17 +15,49 @@
     "./client": {
       "types": "./client.d.ts"
     },
+    "./config": {
+      "types": "./types/config.d.ts",
+      "default": "./lib/config.js"
+    },
     "./decorators": {
       "types": "./types/fetch-mock.d.ts",
       "default": "./lib/fetch-mock.js"
     },
-    "./page": {
-      "types": "./types/page.d.ts",
-      "default": "./lib/page.js"
+    "./elements": {
+      "types": "./types/elements.d.ts",
+      "default": "./lib/elements.js"
+    },
+    "./markdown": {
+      "types": "./types/markdown/index.d.ts",
+      "default": "./lib/markdown/index.js"
+    },
+    "./markdown/blocks": {
+      "types": "./types/markdown/blocks.d.ts",
+      "default": "./lib/markdown/blocks.js"
+    },
+    "./markdown/render": {
+      "types": "./types/markdown/render.d.ts",
+      "default": "./lib/markdown/render.js"
+    },
+    "./preview": {
+      "types": "./types/preview.d.ts",
+      "default": "./lib/preview.js"
+    },
+    "./protocol": {
+      "types": "./types/protocol.d.ts",
+      "default": "./lib/protocol.js"
     },
     "./reference": {
       "types": "./types/reference.d.ts",
       "default": "./lib/reference.js"
+    },
+    "./tests": {
+      "types": "./types/tests/index.d.ts",
+      "default": "./lib/tests/index.js"
+    },
+    "./tests/protocol": {
+      "types": "./types/tests/protocol.d.ts",
+      "default": "./lib/tests/protocol.js"
     },
     "./vite": {
       "types": "./types/plugin.d.ts",
@@ -45,7 +77,9 @@
     "csf",
     "stories",
     "vite",
-    "web-components"
+    "web-components",
+    "mdx",
+    "markdown"
   ],
   "files": [
     "lib",
@@ -58,15 +92,40 @@
   "dependencies": {
     "custom-elements-manifest": "^2.1.0",
     "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm-strikethrough": "^2.0.1",
     "mdast-util-mdx": "^3.0.0",
+    "mdast-util-to-markdown": "^2.2.6",
     "micromark-extension-mdxjs": "^3.0.0",
     "tinyglobby": "^0.2.17"
   },
   "peerDependencies": {
-    "vite": "^8.0.0"
+    "@mdx-js/mdx": "^3.1.1",
+    "@types/react": "^19.3.0",
+    "react": "^19.3.1",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.0 || ^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@mdx-js/mdx": {
+      "optional": true
+    },
+    "@types/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@chialab/vite-plugin-cem": "^0.1.4",
+    "@mdx-js/mdx": "^3.1.1",
     "@types/mdast": "^4.0.4",
-    "vite": "^8.2.2"
+    "@types/react": "^19.3.0",
+    "react": "^19.3.1",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11"
   }
 }

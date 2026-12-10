@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { literal } from '@chialab/vite-plugin-csf/vite';
 import { globSync } from 'tinyglobby';
-import { createRunnableDevEnvironment, createServerModuleRunner, normalizePath } from 'vite';
+import { createBuilder, createRunnableDevEnvironment, createServerModuleRunner, normalizePath } from 'vite';
+import { literal } from '../plugin.js';
 import mdxPlugin from './compile.js';
 import { withPageGlobals } from './custom-elements.js';
 import remarkDocs from './remark-docs.js';
@@ -26,7 +26,7 @@ export { remarkDocs };
  * @property {string[]} [blocks] Modules the pages import the blocks from (`<Meta>`, `<Canvas>`, `<ArgTypes>`, …): in
  * the pages they are the markdown blocks of this package.
  * @property {string} [components] Module whose named exports replace or add markdown blocks: React components that
- * return markdown, like the ones of `@chialab/vite-plugin-csf-markdown/blocks`, which they can wrap. For example a
+ * return markdown, like the ones of `@chialab/vite-plugin-csf/markdown/blocks`, which they can wrap. For example a
  * `Canvas` that writes a live story of the site that shows the pages (`<Story of="…" />`, with the id of
  * `storyOf(story)`), or a `CodeGroup` that keeps the `::: code-group` of VitePress.
  * @property {string[]} [noExternal] Packages bundled with the pages, because they need the plugins of the environment
@@ -46,7 +46,7 @@ export { remarkDocs };
 export const MARKDOWN_ENVIRONMENT = 'markdown';
 
 /** Name of the plugin that has the `api` (`MarkdownApi`), for the other plugins to find it. */
-export const MARKDOWN_PLUGIN = 'vite-plugin-csf-markdown';
+export const MARKDOWN_PLUGIN = 'vite-plugin-csf:markdown';
 
 /** The blocks of the pages: the ones of this package, replaced or completed by the ones of the project. */
 const BLOCKS_ID = 'virtual:csf-markdown/blocks';
@@ -70,7 +70,7 @@ const FALLBACKS = {
 const BLOCKS = normalizePath(fileURLToPath(new URL('./blocks.js', import.meta.url)));
 
 /** This package is bundled with the pages: the components of the pages render with it. */
-const NO_EXTERNAL = ['@chialab/vite-plugin-csf-markdown'];
+const NO_EXTERNAL = ['@chialab/vite-plugin-csf'];
 
 /**
  * React renders the pages to markdown: it is a dependency of this package, not of the projects whose pages it renders.
@@ -535,4 +535,49 @@ export default function markdownPlugin(options) {
             ].map(markdownOnly),
         ],
     };
+}
+
+/**
+ * @typedef {Omit<MarkdownOptions, 'outDir'> & { root?: string }} RenderPagesOptions
+ */
+
+/**
+ * The markdown of the MDX pages, without writing them: a build of the markdown environment alone, outside of the build
+ * of a site. For a site that asks for its pages at once (the dynamic routes of VitePress). The other plugins the blocks
+ * read (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) go in `plugins`.
+ * @param {RenderPagesOptions} options
+ * @returns {Promise<Map<string, string>>} The markdown by the absolute path of the page; a page that failed is missing.
+ */
+export async function renderPages({ root = process.cwd(), ...options }) {
+    const markdown = markdownPlugin(options);
+    // A build sets `NODE_ENV` to `production` when it is not set: a dev server of the same process (the one of
+    // VitePress, whose dynamic routes call this) would then run as a production one.
+    const nodeEnv = process.env.NODE_ENV;
+    try {
+        const builder = await createBuilder({
+            root,
+            configFile: false,
+            publicDir: false,
+            logLevel: 'warn',
+            plugins: markdown.plugins,
+        });
+        await builder.build(/** @type {BuildEnvironment} */ (builder.environments[MARKDOWN_ENVIRONMENT]));
+    } finally {
+        if (nodeEnv === undefined) {
+            delete process.env.NODE_ENV;
+        } else {
+            process.env.NODE_ENV = nodeEnv;
+        }
+    }
+    const files = Object.values(pagesOf(resolve(root), options.input));
+    const pages = await markdown.api.render(files);
+    /** @type {Map<string, string>} */
+    const result = new Map();
+    files.forEach((file, index) => {
+        const page = pages[index];
+        if (page !== undefined) {
+            result.set(normalizePath(file), page);
+        }
+    });
+    return result;
 }

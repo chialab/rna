@@ -1,6 +1,6 @@
 import { compile } from '@mdx-js/mdx';
 import { describe, expect, it } from 'vitest';
-import remarkDocs from '../lib/remark-docs.js';
+import remarkDocs from '../../lib/markdown/remark-docs.js';
 
 const run = async (source) => String(await compile(source, { remarkPlugins: [remarkDocs], jsxImportSource: 'react' }));
 

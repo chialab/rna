@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docsAutoplay, docsHeight, docsInline } from '../src/core/docs-story.ts';
+import { docsAutoplay, docsHeight, docsInline } from '../lib/preview.js';
 
 describe('docsHeight', () => {
     it('reads iframeHeight or height from the docs story parameters', () => {

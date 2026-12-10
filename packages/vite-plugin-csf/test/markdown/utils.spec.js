@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeBlock, inlineCode } from '../lib/utils.js';
+import { codeBlock, inlineCode } from '../../lib/markdown/utils.js';
 
 describe('inlineCode', () => {
     it('writes a text between backticks', () => {

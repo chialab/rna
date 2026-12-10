@@ -6,7 +6,7 @@ import { composeStories } from './compose.js';
  */
 
 /**
- * The stories of a project: the `entries` and the `importers` of `virtual:csf/index`.
+ * The stories of a project: the `entries` and the `importers` of the index of a glob (`?csf`).
  * @typedef {Object} StoriesIndex
  * @property {IndexEntry[]} entries
  * @property {Record<string, () => Promise<unknown>>} importers

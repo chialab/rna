@@ -5,9 +5,9 @@ export default {
     ...config,
     plugins: [
         {
-            name: 'workbench-tests-closed',
+            name: 'csf-tests-closed',
             closeBundle() {
-                globalThis.__workbenchTestsClosed = true;
+                globalThis.__csfTestsClosed = true;
             },
         },
     ],

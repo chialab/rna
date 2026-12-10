@@ -1,28 +1,27 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { normalizePath } from 'vite';
-import { buildStoriesIndex, extractSources } from './indexer.js';
+import { extractSources } from './indexer.js';
+import { buildIndex, buildIndexTree } from './mdx.js';
 
-export { parseCsf, toImportPath } from './indexer.js';
-export { buildDocsIndex, parseMdx } from './mdx.js';
+export { buildStoriesIndex, parseCsf, toImportPath } from './indexer.js';
+export { buildDocsIndex, buildIndex, buildIndexTree, parseMdx } from './mdx.js';
 
 /**
  * @import { Plugin, ViteDevServer } from 'vite'
- * @import { IndexEntry } from './types.js'
+ */
+
+/**
+ * @typedef {import('./mdx.js').IndexTreeItem} IndexTreeItem
  */
 
 /**
  * @typedef {Object} CsfOptions
- * @property {string[]} stories Globs of the stories modules, relative to the Vite root.
  * @property {string} [project] Module whose default export are the project annotations (adapter, decorators, …) of the
  * stories. Without it, `virtual:csf/project` has empty annotations: the stories have no adapter to render them.
- */
-
-/**
- * The api of the plugin, for the plugins that build on the stories (found by `CSF_PLUGIN`).
- * @typedef {Object} CsfApi
- * @property {() => { entries: IndexEntry[]; importPaths: string[] }} index The static index of the stories, as
- * `virtual:csf/index` has it.
+ * @property {string} [route] The path of the pages of the `tree` of an index: its items are linked to `<route><id>`.
+ * Default: `/`.
  */
 
 /**
@@ -106,50 +105,112 @@ export function createIndexWatcher({ id, files, entries, onChange }) {
 
 export const CSF_PLUGIN = 'vite-plugin-csf';
 
-const INDEX_ID = 'virtual:csf/index';
 const PROJECT_ID = 'virtual:csf/project';
 const SOURCE_PREFIX = 'virtual:csf/source/';
-const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
+const INDEX_PREFIX = 'virtual:csf/index?glob=';
+const INDEX_QUERY = '?csf';
+const INDEX_FILES = /\.(mdx|stories\.[cm]?[jt]sx?)$/;
+const MOUNT = normalizePath(fileURLToPath(new URL('./mount.js', import.meta.url)));
 
 /**
- * The stories of the project, as modules of the pages (types in `@chialab/vite-plugin-csf/client`):
- * - `virtual:csf/index`: the static index of the stories (`entries`, read without running them), a lazy `import()` of
- *   each stories module (`importers`) and of the source code of its stories (`sources`);
- * - `virtual:csf/project`: the project annotations (`export { default as project }`).
- * @param {CsfOptions} options
- * @returns {Plugin<CsfApi>}
+ * The code of the module of the index of a glob.
+ * @param {string} root
+ * @param {ReturnType<typeof buildIndex>} index
+ * @param {string | undefined} route
+ * @returns {string}
  */
-export default function csfPlugin(options) {
+function indexModule(root, { entries, importPaths }, route) {
+    const importers = importPaths.map(
+        (path) => `    ${literal(path)}: () => import(${literal(normalizePath(resolve(root, path.slice(1))))}),`
+    );
+    const sources = importPaths.map(
+        (path) => `    ${literal(path)}: () => import(${literal(`${SOURCE_PREFIX}${path.slice(1)}`)}),`
+    );
+    // The composition and the project annotations are imported only to load a story: a page that only reads the index
+    // (the sidebar of a site, rendered on the server too) does not run them.
+    return `const mount = () => Promise.all([import(${literal(MOUNT)}), import(${literal(PROJECT_ID)})]);
+
+export const entries = JSON.parse(${literal(JSON.stringify(entries))});
+export const importers = {
+${importers.join('\n')}
+};
+export const sources = {
+${sources.join('\n')}
+};
+export const tree = JSON.parse(${literal(JSON.stringify(buildIndexTree(entries, route)))});
+export const loadStory = async (id) => {
+    const [{ findStory }, { project }] = await mount();
+    return findStory(id, { entries, importers }, project);
+};
+export const mountStory = async (id, canvasElement, options) => {
+    const [{ mountStoryOf }, { project }] = await mount();
+    return mountStoryOf(id, canvasElement, { entries, importers }, project, options);
+};
+`;
+}
+
+/**
+ * The stories and the MDX docs of a project, as modules of the pages (types in `@chialab/vite-plugin-csf/client`):
+ * - an import of a glob of MDX pages and stories modules with the `?csf` query is their index:
+ *   the static index of the stories and of the pages (`entries`, read without running them), a lazy `import()` of each
+ *   stories module (`importers`) and of the source code of its stories (`sources`), their `tree`, and `loadStory` and
+ *   `mountStory` to load or mount a story by its id;
+ * - `virtual:csf/project`: the project annotations (`export { default as project }`).
+ * @param {CsfOptions} [options]
+ * @returns {Plugin}
+ */
+export default function csfPlugin(options = {}) {
     let root = process.cwd();
-    // A new or removed stories module changes the index; a changed one only when its title or its stories change (the
-    // modules are parsed again only when their code changed).
-    const watcher = createIndexWatcher({
-        id: INDEX_ID,
-        files: STORIES_FILE,
-        entries: () => buildStoriesIndex(root, options.stories).entries,
-    });
+    /**
+     * The watchers of the indexes, by their glob: a new or removed file changes an index; a changed one only when its
+     * title or its stories change (the modules are parsed again only when their code changed).
+     * @type {Map<string, ReturnType<typeof createIndexWatcher>>}
+     */
+    const watchers = new Map();
+    /** @type {ViteDevServer | undefined} */
+    let server;
 
     return {
         name: CSF_PLUGIN,
-
-        api: {
-            index: () => buildStoriesIndex(root, options.stories),
-        },
 
         configResolved(config) {
             root = config.root;
         },
 
         resolveId: {
-            filter: { id: /^virtual:csf\// },
-            handler(id) {
-                return `\0${id}`;
+            // Before the resolver of Vite, which would resolve the path of a single file.
+            order: 'pre',
+            filter: { id: [/^virtual:csf\//, /\?csf$/] },
+            handler(id, importer) {
+                if (id.startsWith('virtual:csf/')) {
+                    return `\0${id}`;
+                }
+                const glob = resolve(importer ? dirname(importer) : root, id.slice(0, -INDEX_QUERY.length));
+                return `\0${INDEX_PREFIX}${encodeURIComponent(normalizePath(relative(root, glob)))}`;
             },
         },
 
         load: {
             filter: { id: /^\0virtual:csf\// },
             async handler(id) {
+                if (id.startsWith(`\0${INDEX_PREFIX}`)) {
+                    const glob = decodeURIComponent(id.slice(INDEX_PREFIX.length + 1));
+                    let watcher = watchers.get(glob);
+                    if (!watcher) {
+                        watcher = createIndexWatcher({
+                            id: id.slice(1),
+                            files: INDEX_FILES,
+                            entries: () => buildIndex(root, [glob]).entries,
+                        });
+                        watchers.set(glob, watcher);
+                        if (server) {
+                            watcher.watch(server);
+                        }
+                    }
+                    const index = buildIndex(root, [glob]);
+                    watcher.loaded(index.entries);
+                    return indexModule(root, index, options.route);
+                }
                 if (id.startsWith(`\0${SOURCE_PREFIX}`)) {
                     const file = resolve(root, id.slice(SOURCE_PREFIX.length + 1));
                     this.addWatchFile(file);
@@ -167,24 +228,14 @@ export default function csfPlugin(options) {
                     }
                     return `export { default as project } from ${literal(resolved.id)};`;
                 }
-                if (id !== `\0${INDEX_ID}`) {
-                    return;
-                }
-                const { entries, importPaths } = buildStoriesIndex(root, options.stories);
-                watcher.loaded(entries);
-                const importers = importPaths.map(
-                    (path) =>
-                        `    ${literal(path)}: () => import(${literal(normalizePath(resolve(root, path.slice(1))))}),`
-                );
-                const sources = importPaths.map(
-                    (path) => `    ${literal(path)}: () => import(${literal(`${SOURCE_PREFIX}${path.slice(1)}`)}),`
-                );
-                return `export const entries = JSON.parse(${literal(JSON.stringify(entries))});\nexport const importers = {\n${importers.join('\n')}\n};\nexport const sources = {\n${sources.join('\n')}\n};\n`;
             },
         },
 
-        configureServer(server) {
-            watcher.watch(server);
+        configureServer(devServer) {
+            server = devServer;
+            for (const watcher of watchers.values()) {
+                watcher.watch(devServer);
+            }
         },
     };
 }

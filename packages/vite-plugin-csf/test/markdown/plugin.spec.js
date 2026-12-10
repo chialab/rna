@@ -3,22 +3,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
-import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import { createBuilder, createServer } from 'vite';
 import { describe, expect, it } from 'vitest';
-import markdownPlugin, { MARKDOWN_ENVIRONMENT } from '../lib/index.js';
+import markdownPlugin, { MARKDOWN_ENVIRONMENT } from '../../lib/markdown/index.js';
+import csfPlugin from '../../lib/plugin.js';
 
-const fixture = fileURLToPath(new URL('./fixture', import.meta.url));
+const fixture = fileURLToPath(new URL('../fixture/markdown', import.meta.url));
 
 /** The stories of the fixture, with its project annotations: the adapter writes the source of the stories. */
-const csf = () => csfPlugin({ stories: ['*.stories.js'], project: './project.js' });
+const csf = () => csfPlugin({ project: './project.js' });
 
 /** The analysis of the element of the fixture. */
 const cem = () => cemPlugin({ sources: ['button-element.js'], fileName: false });
 
 /**
  * Build the fixture page with the given options of the plugin, and read its markdown.
- * @param {Partial<import('../lib/index.js').MarkdownOptions>} [options]
+ * @param {Partial<import('../../lib/markdown/index.js').MarkdownOptions>} [options]
  * @param {import('vite').Plugin[]} [plugins] The other plugins of the config.
  * @returns {Promise<string>}
  */
@@ -241,7 +241,7 @@ describe('without the project annotations', () => {
     });
 
     it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
-        const markdown = await build({}, [csfPlugin({ stories: ['*.stories.js'] })]);
+        const markdown = await build({}, [csfPlugin()]);
         expect(markdown).toContain('```tsx [Primary Action]\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });

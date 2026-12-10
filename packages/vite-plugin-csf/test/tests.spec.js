@@ -3,31 +3,34 @@ import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import csfPlugin from '@chialab/vite-plugin-csf/vite';
-import { createServer, type Plugin, type ViteDevServer } from 'vite';
+import { createServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import {
-    REQUEST_EVENT,
-    SNAPSHOT_EVENT,
-    summarize,
-    type TestFileReport,
-    type TestsSnapshot,
-    testsOfEntry,
-} from '../src/core/tests.ts';
-import testsPlugin, { collectTests, matchTests } from '../src/tests.ts';
+import { buildStoriesIndex } from '../lib/indexer.js';
+import testsPlugin, { collectTests, matchTests } from '../lib/tests/index.js';
+import { REQUEST_EVENT, SNAPSHOT_EVENT, summarize, testsOfEntry } from '../lib/tests/protocol.js';
+
+/**
+ * @import { Plugin, ViteDevServer } from 'vite'
+ * @import { TestFileReport, TestsSnapshot } from '../lib/tests/protocol.js'
+ */
 
 const root = fileURLToPath(new URL('./fixture', import.meta.url));
 
-/** The plugins of a server of the tests panel, with the stories of the fixture. */
-const plugins = (config: string): Plugin[] => [
-    csfPlugin({ stories: ['tests/**/*.stories.js'] }),
-    testsPlugin({ config: `tests/${config}` }),
+/**
+ * The plugins of a server of the tests, with the stories of the fixture.
+ * @param {string} config
+ * @returns {Plugin[]}
+ */
+const plugins = (config) => [
+    testsPlugin({ config: `tests/${config}` }, () => buildStoriesIndex(root, ['tests/**/*.stories.js']).importPaths),
 ];
 
-const file = (
-    state: TestFileReport['state'],
-    ...tests: TestFileReport['tests'][number]['state'][]
-): TestFileReport => ({
+/**
+ * @param {TestFileReport['state']} state
+ * @param {TestFileReport['tests'][number]['state'][]} tests
+ * @returns {TestFileReport}
+ */
+const file = (state, ...tests) => ({
     file: 'packages/a/src/a.test.ts',
     state,
     tests: tests.map((s, i) => ({ name: `t${i}`, state: s })),
@@ -58,7 +61,8 @@ describe('summarize', () => {
 });
 
 describe('testsOfEntry', () => {
-    const snapshot: TestsSnapshot = {
+    /** @type {TestsSnapshot} */
+    const snapshot = {
         status: 'idle',
         files: {
             'a.test.ts': { ...file('idle'), file: 'a.test.ts' },
@@ -74,7 +78,8 @@ describe('testsOfEntry', () => {
             '/c.stories.ts': { files: ['c.test.ts'], unmatched: [], stories: {} },
         },
     };
-    const names = (result: ReturnType<typeof testsOfEntry>) => ({
+    /** @param {ReturnType<typeof testsOfEntry>} result */
+    const names = (result) => ({
         files: result.files.map((item) => item.file),
         unmatched: result.unmatched,
     });
@@ -151,14 +156,22 @@ describe('collectTests', () => {
 });
 
 describe('testsPlugin', () => {
-    let server: ViteDevServer;
-    let socket: WebSocket;
-    const snapshots: TestsSnapshot[] = [];
+    /** @type {ViteDevServer} */
+    let server;
+    /** @type {WebSocket} */
+    let socket;
+    /** @type {TestsSnapshot[]} */
+    const snapshots = [];
 
-    /** The first snapshot, from now on, that passes the check. */
-    const next = (check: (snapshot: TestsSnapshot) => boolean) =>
-        new Promise<TestsSnapshot>((resolve) => {
-            const listener = (event: MessageEvent) => {
+    /**
+     * The first snapshot, from now on, that passes the check.
+     * @param {(snapshot: TestsSnapshot) => boolean} check
+     * @returns {Promise<TestsSnapshot>}
+     */
+    const next = (check) =>
+        new Promise((resolve) => {
+            /** @param {MessageEvent} event */
+            const listener = (event) => {
                 const message = JSON.parse(String(event.data));
                 if (message.type === 'custom' && message.event === SNAPSHOT_EVENT && check(message.data)) {
                     socket.removeEventListener('message', listener);
@@ -167,14 +180,15 @@ describe('testsPlugin', () => {
             };
             socket.addEventListener('message', listener);
         });
-    const send = (data: unknown) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
+    /** @param {unknown} data */
+    const send = (data) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
 
     beforeAll(async () => {
         server = await createServer({
             root,
             configFile: false,
             logLevel: 'silent',
-            cacheDir: join(tmpdir(), 'workbench-tests-spec'),
+            cacheDir: join(tmpdir(), 'csf-tests-spec'),
             server: { port: 0 },
             plugins: plugins('vitest.config.js'),
         });
@@ -311,18 +325,18 @@ describe('testsPlugin, in middleware mode', () => {
             root,
             configFile: false,
             logLevel: 'silent',
-            cacheDir: join(tmpdir(), 'workbench-tests-spec-middleware'),
+            cacheDir: join(tmpdir(), 'csf-tests-spec-middleware'),
             server: { middlewareMode: true, hmr: { server: httpServer } },
             plugins: plugins('vitest.close.config.js'),
         });
         httpServer.on('request', server.middlewares);
-        await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+        await new Promise((resolve) => httpServer.listen(0, () => resolve(undefined)));
         const address = httpServer.address();
         const port = typeof address === 'object' ? address?.port : undefined;
         const socket = new WebSocket(`ws://localhost:${port}/?token=${server.config.webSocketToken}`, 'vite-hmr');
         await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
         try {
-            const done = new Promise<void>((resolve) => {
+            const done = new Promise((resolve) => {
                 socket.addEventListener('message', (event) => {
                     const message = JSON.parse(String(event.data));
                     if (
@@ -346,20 +360,22 @@ describe('testsPlugin, in middleware mode', () => {
             await server.close();
             httpServer.close();
         }
-        expect((globalThis as { __workbenchTestsClosed?: boolean }).__workbenchTestsClosed).toBe(true);
+        expect(/** @type {{ __csfTestsClosed?: boolean }} */ (globalThis).__csfTestsClosed).toBe(true);
     }, 60000);
 });
 
 describe('testsPlugin, when Vitest fails to start', () => {
-    let server: ViteDevServer;
-    let socket: WebSocket;
+    /** @type {ViteDevServer} */
+    let server;
+    /** @type {WebSocket} */
+    let socket;
 
     beforeAll(async () => {
         server = await createServer({
             root,
             configFile: false,
             logLevel: 'silent',
-            cacheDir: join(tmpdir(), 'workbench-tests-spec-missing'),
+            cacheDir: join(tmpdir(), 'csf-tests-spec-missing'),
             server: { port: 0 },
             plugins: plugins('missing.config.js'),
         });
@@ -376,7 +392,8 @@ describe('testsPlugin, when Vitest fails to start', () => {
     });
 
     test('reports the error of a run cancelled while starting', async () => {
-        const done = new Promise<TestsSnapshot>((resolve) => {
+        /** @type {Promise<TestsSnapshot>} */
+        const done = new Promise((resolve) => {
             socket.addEventListener('message', (event) => {
                 const message = JSON.parse(String(event.data));
                 if (message.event === SNAPSHOT_EVENT && message.data.status === 'idle' && message.data.error) {
@@ -384,7 +401,8 @@ describe('testsPlugin, when Vitest fails to start', () => {
                 }
             });
         });
-        const send = (data: unknown) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
+        /** @param {unknown} data */
+        const send = (data) => socket.send(JSON.stringify({ type: 'custom', event: REQUEST_EVENT, data }));
         send({ type: 'run' });
         send({ type: 'cancel' });
         expect((await done).error).toBeTruthy();

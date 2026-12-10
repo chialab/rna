@@ -4,8 +4,13 @@
     "outDir": "./types",
     "declarationDir": "./types",
     "rootDir": "./lib",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node", "@chialab/vite-plugin-cem/client"]
   },
   "include": ["lib/**/*", "client.d.ts"],
-  "references": []
+  "references": [
+    {
+      "path": "../vite-plugin-cem"
+    }
+  ]
 }

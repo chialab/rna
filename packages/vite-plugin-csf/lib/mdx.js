@@ -5,7 +5,9 @@ import { mdxFromMarkdown } from 'mdast-util-mdx';
 import { mdxjs } from 'micromark-extension-mdxjs';
 import { globSync } from 'tinyglobby';
 import { toId } from './ids.js';
-import { parseCsf, toImportPath } from './indexer.js';
+import { parseCsf, readStoriesModule, storyEntries, toImportPath } from './indexer.js';
+
+const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
 
 /**
  * @import { Nodes } from 'mdast'
@@ -137,61 +139,150 @@ function resolveModule(from, specifier) {
 }
 
 /**
- * The entries of the MDX pages found by the globs, in the order of their paths. The title of a page is the one of its
- * `<Meta>`, or the one of the stories module of `<Meta of={...} />`; its tags are the ones of the meta of that module and
- * the ones of its `<Meta>`; the modules it imports as namespaces are its `related` stories
- * (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning; a page that is not valid MDX
- * is an error.
+ * A page of the docs: its entry, and the entries of the stories of its `<Meta of={...} />`.
+ * @typedef {Object} DocsPage
+ * @property {IndexEntry} entry
+ * @property {IndexEntry[]} stories
+ */
+
+/**
+ * A page of the docs. The title of a page is the one of its `<Meta>`, or the one of the stories module of
+ * `<Meta of={...} />`; its tags are the ones of the meta of that module and the ones of its `<Meta>`; the modules it
+ * imports as namespaces are its `related` stories (`<Canvas of={Stories.Primary} />`). A page without a title is left
+ * out (`undefined`), with a warning; a page that is not valid MDX is an error.
+ * @param {string} root
+ * @param {string} file
+ * @returns {DocsPage | undefined}
+ */
+function readDocsPage(root, file) {
+    const importPath = toImportPath(root, file);
+    /** @type {ParsedMdx} */
+    let parsed;
+    try {
+        parsed = parseMdx(readFileSync(file, 'utf8'));
+    } catch (error) {
+        throw new Error(`Unable to parse ${importPath}: ${/** @type {Error} */ (error).message}`, { cause: error });
+    }
+    const related = Object.values(parsed.namespaces)
+        .map((specifier) => resolveModule(file, specifier))
+        .filter((resolved) => resolved !== undefined)
+        .map((resolved) => toImportPath(root, resolved));
+    let title = parsed.title;
+    let tags = parsed.tags;
+    /** @type {IndexEntry[]} */
+    let stories = [];
+    if (parsed.of) {
+        const target = resolveModule(file, parsed.of);
+        /** @type {ReturnType<typeof parseCsf>} */
+        let meta;
+        try {
+            meta = target ? parseCsf(target, readFileSync(target, 'utf8')) : undefined;
+        } catch (error) {
+            // A stories module with a syntax error (while it is edited): the page comes back once it is fixed.
+            console.warn(`[csf] ${importPath}: ${/** @type {Error} */ (error).message}, skipped.`);
+            return undefined;
+        }
+        title ||= meta?.title;
+        // As in Storybook, the page of the stories has the tags of their meta too (`deprecated`, `stable`…).
+        tags = [...new Set([...(meta?.tags ?? []), ...parsed.tags])];
+        if (target && meta?.title) {
+            stories = storyEntries({ ...meta, title: meta.title }, toImportPath(root, target));
+        }
+    }
+    if (!title) {
+        console.warn(`[csf] ${importPath}: the page has no title (\`<Meta title="…" />\`), skipped.`);
+        return undefined;
+    }
+    return {
+        entry: { id: toId(title, 'Docs'), type: 'docs', title, name: 'Docs', importPath, tags, related },
+        stories,
+    };
+}
+
+/**
+ * The entries of the MDX pages found by the globs, in the order of their paths (see `readDocsPage`).
  * @param {string} root
  * @param {string[]} docs
  * @returns {IndexEntry[]}
  */
 export function buildDocsIndex(root, docs) {
-    /** @type {IndexEntry[]} */
-    const entries = [];
-    for (const file of globSync(docs, { cwd: root, absolute: true }).sort()) {
-        const importPath = toImportPath(root, file);
-        /** @type {ParsedMdx} */
-        let parsed;
-        try {
-            parsed = parseMdx(readFileSync(file, 'utf8'));
-        } catch (error) {
-            throw new Error(`Unable to parse ${importPath}: ${/** @type {Error} */ (error).message}`, { cause: error });
-        }
-        const related = Object.values(parsed.namespaces)
-            .map((specifier) => resolveModule(file, specifier))
-            .filter((resolved) => resolved !== undefined)
-            .map((resolved) => toImportPath(root, resolved));
-        let title = parsed.title;
-        let tags = parsed.tags;
-        if (parsed.of) {
-            const target = resolveModule(file, parsed.of);
-            /** @type {ReturnType<typeof parseCsf>} */
-            let meta;
-            try {
-                meta = target ? parseCsf(target, readFileSync(target, 'utf8')) : undefined;
-            } catch (error) {
-                // A stories module with a syntax error (while it is edited): the page comes back once it is fixed.
-                console.warn(`[csf] ${importPath}: ${/** @type {Error} */ (error).message}, skipped.`);
-                continue;
+    return globSync(docs, { cwd: root, absolute: true })
+        .sort()
+        .flatMap((file) => readDocsPage(root, file)?.entry ?? []);
+}
+
+/**
+ * The index of the files found by the globs, in the order of their paths: an MDX page is a docs entry followed by the
+ * stories of its `<Meta of={...} />`, a stories module its stories. A story is indexed once, also when more pages show
+ * it. The import paths are the ones of the stories modules of the entries.
+ * @param {string} root
+ * @param {string[]} globs
+ * @returns {{ entries: IndexEntry[]; importPaths: string[] }}
+ */
+export function buildIndex(root, globs) {
+    /** @type {Map<string, IndexEntry>} */
+    const entries = new Map();
+    /** @type {Set<string>} */
+    const importPaths = new Set();
+    /** @param {IndexEntry[]} items */
+    const add = (items) => {
+        for (const entry of items) {
+            if (!entries.has(entry.id)) {
+                entries.set(entry.id, entry);
+                if (entry.type === 'story') {
+                    importPaths.add(entry.importPath);
+                }
             }
-            title ||= meta?.title;
-            // As in Storybook, the page of the stories has the tags of their meta too (`deprecated`, `stable`…).
-            tags = [...new Set([...(meta?.tags ?? []), ...parsed.tags])];
         }
-        if (!title) {
-            console.warn(`[csf] ${importPath}: the page has no title (\`<Meta title="…" />\`), skipped.`);
-            continue;
+    };
+    for (const file of globSync(globs, { cwd: root, absolute: true }).sort()) {
+        if (file.endsWith('.mdx')) {
+            const page = readDocsPage(root, file);
+            if (page) {
+                add([page.entry, ...page.stories]);
+            }
+        } else if (STORIES_FILE.test(file)) {
+            add(readStoriesModule(root, file)?.entries ?? []);
         }
-        entries.push({
-            id: toId(title, 'Docs'),
-            type: 'docs',
-            title,
-            name: 'Docs',
-            importPath,
-            tags,
-            related,
-        });
     }
-    return entries;
+    return { entries: [...entries.values()], importPaths: [...importPaths] };
+}
+
+/**
+ * A node of the tree of the index, in the shape of the items of the sidebar of VitePress.
+ * @typedef {Object} IndexTreeItem
+ * @property {string} text
+ * @property {string} [link]
+ * @property {IndexTreeItem[]} [items]
+ * @property {boolean} [collapsed]
+ */
+
+/**
+ * The tree of the entries, by the segments of their titles (`Components/Button`: `Components` › `Button`): the node of a
+ * title has an item for every entry with that title (`Docs`, then the stories), linked to `<route><id>`.
+ * @param {IndexEntry[]} entries
+ * @param {string} [route] The path of the pages of the entries: `/components/`.
+ * @returns {IndexTreeItem[]}
+ */
+export function buildIndexTree(entries, route = '/') {
+    /** @type {IndexTreeItem[]} */
+    const tree = [];
+    for (const entry of entries) {
+        let level = tree;
+        /** @type {IndexTreeItem | undefined} */
+        let node;
+        for (const segment of entry.title.split('/').map((part) => part.trim())) {
+            node = level.find((child) => child.text === segment && child.items);
+            if (!node) {
+                node = { text: segment, items: [] };
+                level.push(node);
+            }
+            level = /** @type {IndexTreeItem[]} */ (node.items);
+        }
+        if (node) {
+            node.collapsed = true;
+        }
+        level.push({ text: entry.name, link: `${route}${entry.id}` });
+    }
+    return tree;
 }

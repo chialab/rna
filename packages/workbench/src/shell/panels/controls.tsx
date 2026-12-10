@@ -1,6 +1,5 @@
 import type { Template } from '@chialab/dna';
-import type { Args } from '@chialab/vite-plugin-csf';
-import { type ControlSpec, optionLabel, parseControlValue } from '../controls.ts';
+import { type Args, type ControlSpec, optionLabel, parseControlValue } from '@chialab/vite-plugin-csf';
 import { field, select } from '../ui.ts';
 
 const label = 'wb:min-w-0 wb:break-words wb:text-xs wb:font-medium wb:text-zinc-700';

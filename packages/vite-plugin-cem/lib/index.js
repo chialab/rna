@@ -5,11 +5,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { isAbsolute, posix, relative } from 'node:path';
-import { bundle, createSourceFile as createSourceFileFallback } from '@chialab/cem-analyzer';
+import { bundle } from '@chialab/cem-analyzer';
 import { applyInheritance } from '@chialab/cem-analyzer/helpers';
 import picomatch from 'picomatch';
 import { globSync } from 'tinyglobby';
-import { createFilter, normalizePath } from 'vite';
+import { createFilter, normalizePath, parse } from 'vite';
 
 /**
  * @typedef {((sourceFile: SourceFile) => string | null | void) | Record<string, string> | string} ModulePath
@@ -57,46 +57,18 @@ function groupSourceFiles(sourceFiles, modulePath) {
 }
 
 /**
- * @type {Map<string, Promise<unknown>>}
- */
-const importCache = new Map();
-
-/**
- * Attempts to dynamically import a module and returns null if the module is not found.
- * @param {string} moduleName The name of the module to import.
- * @returns {Promise<unknown>} The imported module or null if not found.
- */
-async function tryImport(moduleName) {
-    const loadPromise =
-        importCache.get(moduleName) ||
-        import(moduleName).catch((err) => {
-            if (/** @type {{ code?: string }} */ (err).code === 'ERR_MODULE_NOT_FOUND') {
-                return null;
-            }
-            throw err;
-        });
-    importCache.set(moduleName, loadPromise);
-    return await loadPromise;
-}
-
-/**
- * Creates a SourceFile from the given code and identifier.
+ * Creates a SourceFile from the given code and identifier, with the parser of Vite.
  * @param {string} id The identifier (file path) of the source code.
  * @param {string} code The source code to create the SourceFile from.
  * @returns {Promise<SourceFile>} The created SourceFile.
  */
 async function createSourceFile(id, code) {
-    const rolldown = /** @type {typeof import('rolldown/utils') | null} */ (await tryImport('rolldown/utils'));
-    if (rolldown?.parse) {
-        const { program, comments } = await rolldown.parse(id, code);
-        return {
-            fileName: id,
-            program,
-            comments,
-        };
-    }
-
-    return createSourceFileFallback(id, code);
+    const { program, comments } = await parse(id, code);
+    return {
+        fileName: id,
+        program,
+        comments,
+    };
 }
 
 /**

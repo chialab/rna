@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parseControlValue, resolveControls } from '../src/shell/controls.ts';
+import { parseControlValue, resolveControls } from '../lib/controls.js';
 
 describe('resolveControls', () => {
     test('uses argTypes, infers from args and hides control: false', () => {

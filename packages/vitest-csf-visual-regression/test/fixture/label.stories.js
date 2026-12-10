@@ -9,14 +9,23 @@ const expectText = (text) => ({
         expect(globalThis.mounted?.size ?? 0).toBe(0);
         expect(window.innerWidth).toBeLessThan(1000);
     },
-    afterRender: ({ canvasElement }) => expect(canvasElement.textContent).toBe(text),
+    afterRender: ({ canvasElement }) => {
+        expect(canvasElement.textContent).toBe(text);
+        // The padding of the options of the meta.
+        expect(canvasElement.style.padding).toBe('4px');
+    },
 });
 
 export default {
     title: 'Label',
     component: 'fixture-label',
     args: { label: 'Meta' },
+    // Not a story: an export of the module for other stories.
+    excludeStories: ['shared'],
+    visualRegression: { padding: 4 },
 };
+
+export const shared = { label: 'Shared' };
 
 /** A story wider than the frame: the frame is resized for its screenshot. */
 export const Big = {
@@ -34,4 +43,10 @@ export const Custom = {
     args: { label: 'Story' },
     render: (args) => args.label.toUpperCase(),
     visualRegression: expectText('[(STORY)]'),
+};
+
+/** A story that is not tested. */
+export const Untested = {
+    tags: ['!test'],
+    visualRegression: expectText('never rendered'),
 };

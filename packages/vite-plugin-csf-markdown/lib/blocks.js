@@ -15,18 +15,29 @@ import { createElement, renderToString } from './render.js';
  */
 
 /**
- * The API of every element, from the elements of `@chialab/vite-plugin-cem` (none without it): the markdown is
- * rendered synchronously, in Node, where their size is no concern.
- * @type {Record<string, ElementReference | undefined>}
+ * The API of the elements loaded for the pages (`loadArgTypes`), from the elements of `@chialab/vite-plugin-cem` (none
+ * without it).
+ * @type {Map<string, ElementReference | undefined>}
  */
-const reference = Object.fromEntries(
+const reference = new Map();
+
+/**
+ * Load the API of the given elements, before a page that shows it renders: the markdown is rendered synchronously, and
+ * the elements are analyzed only when they are loaded. The pages load the elements of their `<ArgTypes of>`; a block of
+ * a project that writes the API of other elements loads them too.
+ * @param {string[]} [tags] The tags of the elements; all of them when not given.
+ * @returns {Promise<void>}
+ */
+export async function loadArgTypes(tags = keys) {
     await Promise.all(
-        keys.map(async (tag) => {
-            const manifest = await load(tag);
-            return [tag, manifest ? buildReferenceIndex(manifest)[tag] : undefined];
-        })
-    )
-);
+        tags
+            .filter((tag) => !reference.has(tag) && keys.includes(tag))
+            .map(async (tag) => {
+                const manifest = await load(tag);
+                reference.set(tag, manifest ? buildReferenceIndex(manifest)[tag] : undefined);
+            })
+    );
+}
 
 /**
  * @typedef {Object} MetaProps
@@ -187,7 +198,7 @@ function bullet(section, item) {
  * @type {FC<{ of: string }>}
  */
 export const ArgTypes = ({ of }) => {
-    const component = of ? reference[of] : undefined;
+    const component = of ? reference.get(of) : undefined;
     if (!component) {
         return null;
     }

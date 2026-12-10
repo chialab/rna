@@ -10,7 +10,7 @@ import markdownPlugin, {
 import testsPlugin, { type TestsOptions } from '@chialab/vite-plugin-csf/tests';
 import csfPlugin, { type CsfOptions } from '@chialab/vite-plugin-csf/vite';
 import llmsPlugin, { type LlmsOptions } from '@chialab/vite-plugin-csf-llms';
-import mdx from '@mdx-js/rollup';
+import { createProcessor, type ProcessorOptions } from '@mdx-js/mdx';
 import { normalizePath, type Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
 import indexerPlugin, { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
@@ -106,6 +106,28 @@ function modulePlugin(name: string, id: string, file: string | undefined, fallba
 }
 
 /**
+ * Compile the MDX pages (`.mdx`) to JavaScript modules, with the compiler of MDX: development builds use the
+ * development JSX runtime.
+ */
+function mdxCompilePlugin(options: ProcessorOptions): Plugin {
+    let processor: ReturnType<typeof createProcessor> | undefined;
+    return {
+        name: 'workbench-mdx',
+        enforce: 'pre',
+        config(_config, env) {
+            processor = createProcessor({ ...options, development: env.mode === 'development' });
+        },
+        transform: {
+            filter: { id: /\.mdx$/ },
+            async handler(value, path) {
+                processor ??= createProcessor(options);
+                return { code: String(await processor.process({ path, value })), map: null };
+            },
+        },
+    };
+}
+
+/**
  * The MDX pages in the browser: compiled with their JSX runtime and the syntax of the docs (`remark-docs`: code groups,
  * alerts), and rendered by their renderer in the page of the docs (`docsPage`).
  */
@@ -127,15 +149,11 @@ function mdxPlugins(options: WorkbenchOptions): Plugin[] {
                 },
             },
         },
-        {
-            enforce: 'pre',
-            ...(mdx({
-                include: /\.mdx$/,
-                jsxImportSource,
-                ...(dna ? { elementAttributeNameCase: 'html' } : {}),
-                remarkPlugins: [remarkDocs],
-            }) as Plugin),
-        },
+        mdxCompilePlugin({
+            jsxImportSource,
+            ...(dna ? { elementAttributeNameCase: 'html' } : {}),
+            remarkPlugins: [remarkDocs],
+        }),
         modulePlugin('workbench-mdx-render', MDX_RENDER_ID, options.mdx?.render, `${APP_DIR}/docs/render`),
         modulePlugin('workbench-docs-page', DOCS_PAGE_ID, options.docsPage, `${APP_DIR}/docs/page`),
     ]);

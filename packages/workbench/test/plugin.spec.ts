@@ -285,6 +285,12 @@ describe('dev', () => {
         expect(html).toContain(`src="${files}/docs/docs.js"`);
     });
 
+    it('compiles the MDX pages with the development JSX of DNA', async () => {
+        const code = await (await fetch(`${origin}/docs/home.mdx`)).text();
+        expect(code).toContain('jsxDEV as _jsxDEV');
+        expect(code).toMatch(/\bclassName:\s*"note"/);
+    });
+
     it('serves the markdown of a docs page and llms.txt', async () => {
         const markdown = await fetch(`${origin}/docs/docs/home--docs.md`);
         expect(markdown.headers.get('content-type')).toBe('text/plain; charset=utf-8');

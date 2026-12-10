@@ -104,6 +104,11 @@ export default function (options) {
             config() {
                 // An alias and not a virtual module: CSS `@import` resolves it too.
                 return {
+                    ssr: {
+                        // The theme and the modules of the stories import virtual modules: VitePress renders the pages
+                        // with them, also when the packages are installed and not linked.
+                        noExternal: ['@chialab/vitepress-plugin-csf', '@chialab/vite-plugin-csf'],
+                    },
                     resolve: {
                         alias: [
                             {

@@ -24,3 +24,14 @@ describe('the options of the site', () => {
         expect(render.plugins?.map((item) => /** @type {{ name: string }} */ (item).name)).toContain('vite-plugin-cem');
     });
 });
+
+describe('the plugins of the site', () => {
+    it('bundles the theme and the modules of the stories in the render of the pages', async () => {
+        const { default: plugins } = await import('../lib/plugin.js');
+        const plugin = plugins(resolveOptions({ root: '/project', stories: [] })).find(
+            (item) => item.name === 'vitepress-plugin-csf'
+        );
+        const config = /** @type {() => import('vite').UserConfig} */ (plugin?.config)();
+        expect(config.ssr?.noExternal).toEqual(['@chialab/vitepress-plugin-csf', '@chialab/vite-plugin-csf']);
+    });
+});

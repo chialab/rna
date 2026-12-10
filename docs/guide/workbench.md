@@ -52,7 +52,7 @@ vite --config vite.config.workbench.ts
 vite build --config vite.config.workbench.ts
 ```
 
-The dev server serves the shell at every path; the build emits a static site, with the shell at the path of every story and of every docs page, so that any static host serves it. The workbench needs an absolute `base` URL (`/` by default): the shell is emitted at many depths.
+The dev server serves the shell at every path; the build emits a static site, with the shell at the path of every story and of every docs page, so that any static host serves it. The workbench needs an absolute `base` URL (`/` by default): the shell is emitted at many depths. It always ends with a slash (`/foo` is `/foo/`), `import.meta.env.BASE_URL` too.
 
 `vite build` builds the pages and, in parallel, the markdown of the docs (the `markdown` environment of `vite-plugin-csf-markdown`). From the JavaScript API, build with `createBuilder(config).then((builder) => builder.buildApp())`: `build()` builds the pages alone.
 

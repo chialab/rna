@@ -1,6 +1,7 @@
 import { LLMS_PLUGIN, type LlmsApi, type LlmsPage } from '@chialab/vite-plugin-csf-llms';
 import { marked } from 'marked';
 import type { Plugin } from 'vite';
+import { compareTitles } from './core/order.ts';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
 import { escapeHtml } from './utils.ts';
@@ -9,8 +10,9 @@ import { escapeHtml } from './utils.ts';
 const HIDE = '<style>body:has(> wb-app:defined) > .wb-prerender { display: none; }</style>';
 
 /**
- * The links to every docs page, by section as in the sidebar (a section of a single page with its name is the page):
- * the clients without JavaScript, crawlers among them, reach every page from any page.
+ * The links to the docs pages, by section and in the order of the sidebar (a section of a single page with its name is
+ * the page): the clients without JavaScript, crawlers among them, reach every page from any page.
+ * @param pages The pages in the order of the sidebar.
  * @param base The base URL of the site.
  * @param current The page that shows the links, if any.
  */
@@ -35,7 +37,15 @@ function pagesNav(pages: LlmsPage[], base: string, current?: LlmsPage): string {
  * pages, from the pages of `@chialab/vite-plugin-csf-llms`. The home page gets the links to the pages. The shell hides
  * them once it is running.
  */
-export default function prerenderPlugin(): Plugin {
+export interface PrerenderOptions {
+    /** The order of the sidebar (`order` of the config). */
+    order?: readonly string[];
+    /** The tags of the config: the pages with a hidden tag are not listed, as in the sidebar. */
+    tags?: Record<string, { hidden?: boolean }>;
+}
+
+export default function prerenderPlugin(options: PrerenderOptions = {}): Plugin {
+    const order = options.order ?? [];
     let llms: LlmsApi | undefined;
     let base = '/';
 
@@ -60,9 +70,16 @@ export default function prerenderPlugin(): Plugin {
                 return;
             }
             const all = await llms.pages();
+            // The pages that the sidebar lists, in its order: by section, then by title.
+            const listed = all
+                .filter((page) => !page.entry.tags.some((tag) => options.tags?.[tag]?.hidden))
+                .sort(
+                    (a, b) =>
+                        compareTitles(order, a.section, b.section) || compareTitles(order, a.entry.title, b.entry.title)
+                );
             // The home page: the links to the pages.
             const home = bundle['index.html'];
-            const homeNav = pagesNav(all, base);
+            const homeNav = pagesNav(listed, base);
             if (home?.type === 'asset' && homeNav) {
                 home.source = String(home.source)
                     .replace('</head>', () => `${HIDE}\n    </head>`)
@@ -82,7 +99,7 @@ export default function prerenderPlugin(): Plugin {
                 ].join('\n    ');
                 const { html, headings } = prepareHeadings(await marked.parse(page.markdown));
                 const toc = tocHtml(headings);
-                const body = `<div class="wb-prerender">${pagesNav(all, base, page)}<article>${html}</article>${toc ? `<nav aria-label="On this page">${toc}</nav>` : ''}</div>`;
+                const body = `<div class="wb-prerender">${pagesNav(listed, base, page)}<article>${html}</article>${toc ? `<nav aria-label="On this page">${toc}</nav>` : ''}</div>`;
                 // Replacer functions: a `$` of the docs is not a pattern of the replacement.
                 shell.source = String(shell.source)
                     .replace('</head>', () => `${head}\n    </head>`)

@@ -1,6 +1,7 @@
 import { order, tags } from 'virtual:workbench/config';
 import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { fuzzyMatch } from '../core/fuzzy.ts';
+import { compareTitles } from '../core/order.ts';
 
 export interface TocComponent {
     /** Full title, `Interaction/Button`. */
@@ -17,16 +18,6 @@ export interface TocSection {
     components: TocComponent[];
     score: number;
 }
-
-const rank = (list: string[], key: string) => {
-    const index = list.indexOf(key);
-    return index === -1 ? Number.POSITIVE_INFINITY : index;
-};
-
-const compare = (list: string[], a: string, b: string) => {
-    const diff = rank(list, a) - rank(list, b);
-    return Number.isNaN(diff) || diff === 0 ? a.localeCompare(b) : diff;
-};
 
 /** Build the sidebar tree: sections (first title segment) → components (second segment) → stories. */
 export function buildToc(entries: IndexEntry[], query = ''): TocSection[] {
@@ -78,10 +69,10 @@ export function buildToc(entries: IndexEntry[], query = ''): TocSection[] {
 
     // While searching, the best matches come first; otherwise the configured order.
     const result = [...sections.values()].sort((a, b) =>
-        searching ? b.score - a.score : compare(order, a.label, b.label)
+        searching ? b.score - a.score : compareTitles(order, a.label, b.label)
     );
     for (const section of result) {
-        section.components.sort((a, b) => (searching ? b.score - a.score : compare(order, a.title, b.title)));
+        section.components.sort((a, b) => (searching ? b.score - a.score : compareTitles(order, a.title, b.title)));
     }
     return result;
 }

@@ -27,7 +27,11 @@ const plugins = (options: Partial<WorkbenchOptions> = {}): Plugin[] => [
         project: './project.js',
         docs: ['*.mdx'],
         cem: { sources: ['button-element.js'] },
-        config: { title: 'Fixture <3' },
+        config: {
+            title: 'Fixture <3',
+            order: ['Home', 'Guide'],
+            tags: { internal: { hidden: true } },
+        },
         theme: './theme.css',
         export: { site: 'https://example.com', summary: 'The fixture.' },
         ...options,
@@ -151,14 +155,17 @@ describe('build', () => {
         expect(await read('fixture/button/primary/index.html')).not.toContain('wb-prerender');
     });
 
-    it('prerenders the links to every docs page, by section, in the docs pages and in the home page', async () => {
+    it('prerenders the links to the docs pages, as in the sidebar, in the docs pages and in the home page', async () => {
         const html = await read('fixture/button/index.html');
-        expect(html).toContain('<a href="/docs/fixture/button/" aria-current="page">Button</a>');
+        // In the configured order, a section of a single page with its name as the page; without the hidden pages.
         expect(html).toContain(
-            '<li>Guide<ul><li><a href="/docs/guide/getting-started/">Getting started</a></li></ul></li>'
+            '<nav aria-label="Pages"><ul>' +
+                '<li><a href="/docs/home/">Home</a></li>' +
+                '<li>Guide<ul><li><a href="/docs/guide/getting-started/">Getting started</a></li></ul></li>' +
+                '<li>Fixture<ul><li><a href="/docs/fixture/button/" aria-current="page">Button</a></li></ul></li>' +
+                '</ul></nav>'
         );
-        // A section of a single page with its name is the page.
-        expect(html).toContain('<li><a href="/docs/home/">Home</a></li>');
+        expect(html).not.toContain('internal-notes');
 
         const home = await read('index.html');
         expect(home).toMatch(/<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><\/div>\s*<wb-app>/);

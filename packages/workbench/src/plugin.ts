@@ -207,7 +207,13 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         ...pagesPlugin({ title }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
-        ...(markdown ? [...markdown.plugins, llmsPlugin({ ...options.export, docs, title }), prerenderPlugin()] : []),
+        ...(markdown
+            ? [
+                  ...markdown.plugins,
+                  llmsPlugin({ ...options.export, docs, title }),
+                  prerenderPlugin({ order: options.config?.order, tags: options.config?.tags }),
+              ]
+            : []),
         ...(options.tests
             ? [
                   testsPlugin(

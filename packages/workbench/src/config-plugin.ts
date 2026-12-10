@@ -71,9 +71,10 @@ export default function configPlugin(options: ConfigPluginOptions): Plugin {
                 if (!html.includes('<wb-app')) {
                     return html;
                 }
+                // Replacer functions: a `$` of the title or of the head is not a pattern of the replacement.
                 return html
-                    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(config.title)}</title>`)
-                    .replace('</head>', `${options.head ?? ''}</head>`);
+                    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(config.title)}</title>`)
+                    .replace('</head>', () => `${options.head ?? ''}</head>`);
             },
         },
     };

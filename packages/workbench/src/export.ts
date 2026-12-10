@@ -200,9 +200,10 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
                 const { html, headings } = prepareHeadings(await marked.parse(page.markdown));
                 const toc = tocHtml(headings);
                 const body = `<div class="wb-prerender"><article>${html}</article>${toc ? `<nav aria-label="On this page">${toc}</nav>` : ''}</div>`;
+                // Replacer functions: a `$` of the docs is not a pattern of the replacement.
                 shell.source = String(shell.source)
-                    .replace('</head>', `${head}\n    </head>`)
-                    .replace('<wb-app', `${body}\n        <wb-app`);
+                    .replace('</head>', () => `${head}\n    </head>`)
+                    .replace('<wb-app', () => `${body}\n        <wb-app`);
             }
         },
     };

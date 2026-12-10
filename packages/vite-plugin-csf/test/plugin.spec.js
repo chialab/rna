@@ -16,14 +16,15 @@ async function setup() {
     const plugin = csfPlugin({ stories: ['*.stories.ts'] });
     plugin.configResolved({ root });
     const watcher = new EventEmitter();
+    const moduleGraph = { getModuleById: () => ({}), invalidateModule: vi.fn() };
     const server = {
         watcher,
-        moduleGraph: { getModuleById: () => ({}), invalidateModule: vi.fn() },
+        environments: { client: { moduleGraph }, ssr: { moduleGraph } },
         ws: { send: vi.fn() },
     };
     plugin.configureServer(server);
     await plugin.load.handler.call({}, '\0virtual:csf/index');
-    return { file, watcher, server };
+    return { file, watcher, server, moduleGraph };
 }
 
 describe('index in dev', () => {
@@ -34,11 +35,11 @@ describe('index in dev', () => {
         expect(server.ws.send).not.toHaveBeenCalled();
     });
 
-    test('a new story invalidates the index and reloads the pages', async () => {
-        const { file, watcher, server } = await setup();
+    test('a new story invalidates the index in every environment and reloads the pages', async () => {
+        const { file, watcher, server, moduleGraph } = await setup();
         writeFileSync(file, `${STORIES}export const Secondary = {};\n`);
         watcher.emit('change', file);
-        expect(server.moduleGraph.invalidateModule).toHaveBeenCalledOnce();
+        expect(moduleGraph.invalidateModule).toHaveBeenCalledTimes(2);
         expect(server.ws.send).toHaveBeenCalledWith({ type: 'full-reload' });
     });
 });

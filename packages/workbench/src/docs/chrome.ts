@@ -166,10 +166,10 @@ export function markdownButton(id: string): HTMLElement {
 }
 
 /**
- * Fill `nav` with the headings (`h2`, `h3`) of `root`, and mark the one being read. The headings get an id and an
- * anchor. With less than two headings the list is empty: returns whether it has items.
+ * Fill `nav` with the headings (`h2`, `h3`) of `root`, and mark the one being read until `signal` is aborted. The
+ * headings get an id and an anchor. With less than two headings the list is empty: returns whether it has items.
  */
-export function buildToc(root: HTMLElement, nav: HTMLElement): boolean {
+export function buildToc(root: HTMLElement, nav: HTMLElement, signal?: AbortSignal): boolean {
     const used = new Set<string>();
     // The headings of the stories and of the collapsed sections are not part of the page.
     const headings = [...root.querySelectorAll<HTMLHeadingElement>('h2, h3')].filter(
@@ -189,6 +189,9 @@ export function buildToc(root: HTMLElement, nav: HTMLElement): boolean {
     nav.innerHTML = tocHtml(items);
     if (!nav.hasChildNodes()) {
         return false;
+    }
+    if (signal?.aborted) {
+        return true;
     }
     const anchors = nav.querySelectorAll('a');
     const links = new Map(headings.map((heading, index) => [heading, anchors[index] as HTMLAnchorElement]));
@@ -221,5 +224,6 @@ export function buildToc(root: HTMLElement, nav: HTMLElement): boolean {
     for (const heading of headings) {
         observer.observe(heading);
     }
+    signal?.addEventListener('abort', () => observer.disconnect(), { once: true });
     return true;
 }

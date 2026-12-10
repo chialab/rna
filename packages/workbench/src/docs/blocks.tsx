@@ -125,6 +125,8 @@ export class CanvasElement extends Component {
     private story?: DocsStory;
     private cleanup?: () => Promise<void>;
     private observer?: IntersectionObserver;
+    /** Aborted when the story is rendered again: a mount still running is cleaned up as soon as it ends. */
+    private mounted?: AbortController;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -136,12 +138,14 @@ export class CanvasElement extends Component {
         super.disconnectedCallback();
         window.removeEventListener('message', this.onMessage);
         this.observer?.disconnect();
+        this.mounted?.abort();
         this.cleanup?.().catch((error: unknown) => console.error(error));
     }
 
     @observe('of')
     protected ofChanged(): void {
         this.observer?.disconnect();
+        this.mounted?.abort();
         this.cleanup?.().catch((error: unknown) => console.error(error));
         this.cleanup = undefined;
         this.canvas.replaceChildren();
@@ -150,6 +154,12 @@ export class CanvasElement extends Component {
         if (this.story?.inline) {
             this.mountLater(this.story);
         }
+    }
+
+    /** Render the story again, with the current globals of the page. */
+    refresh(): void {
+        this.ofChanged();
+        this.forceUpdate();
     }
 
     render(): Template {
@@ -220,13 +230,20 @@ export class CanvasElement extends Component {
     }
 
     private async mount(story: DocsStory): Promise<void> {
+        const mounted = new AbortController();
+        this.mounted = mounted;
         // The `play` functions do not run in the docs, as in Storybook, unless the story asks for it.
-        this.cleanup = await story.composed.run({
+        const cleanup = await story.composed.run({
             canvasElement: this.canvas,
             globals: this.globals,
             viewMode: 'docs',
             play: story.autoplay,
         });
+        if (mounted.signal.aborted) {
+            await cleanup();
+        } else {
+            this.cleanup = cleanup;
+        }
     }
 
     /** The preview of a framed story tells how tall the story is (`embed`): the frame follows it. */

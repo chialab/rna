@@ -96,6 +96,8 @@ export class Docs extends Component {
     private readonly ghost = document.createElement('div');
     /** The page is rendered on changes once the element is connected. */
     private started = false;
+    /** Aborted when the content of the page is replaced, or the element is disconnected: it stops its observers. */
+    private rendered?: AbortController;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -115,6 +117,7 @@ export class Docs extends Component {
     disconnectedCallback(): void {
         super.disconnectedCallback();
         this.started = false;
+        this.rendered?.abort();
         window.removeEventListener('message', this.onMessage);
         matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
     }
@@ -126,11 +129,20 @@ export class Docs extends Component {
     }
 
     @observe('page')
-    @observe('globals')
     protected pageChanged(): void {
         if (this.started) {
-            this.applyGlobals();
             this.load().catch((error: unknown) => this.showError(error));
+        }
+    }
+
+    /** The content of the page does not depend on the globals: only its stories are rendered again. */
+    @observe('globals')
+    protected globalsChanged(): void {
+        if (this.started) {
+            this.applyGlobals();
+            for (const canvas of this.querySelectorAll('wb-canvas')) {
+                canvas.refresh();
+            }
         }
     }
 
@@ -186,12 +198,16 @@ export class Docs extends Component {
         // The stories of the page, for its canvases, before the page renders them.
         await loadStories(entry.related ?? []);
         const { default: Content } = (await importer()) as { default: unknown };
-        if (id !== this.page) {
+        // The page changed, or the element was disconnected, while it loaded.
+        if (id !== this.page || !this.started) {
             return;
         }
         document.title = pageTitle(entry, title);
 
         const { content, toc } = this.view;
+        this.rendered?.abort();
+        const rendered = new AbortController();
+        this.rendered = rendered;
         content.replaceChildren();
         // The blocks that the syntax of the docs adds (`remark-docs`): code groups and alerts.
         await renderMdx(Content, { components: { Alert, CodeGroup } }, content);
@@ -201,7 +217,7 @@ export class Docs extends Component {
         content.prepend(markdownButton(entry.id));
         decorateCode(content);
         decorateLinks(content);
-        this.view.outline = buildToc(content, toc);
+        this.view.outline = buildToc(content, toc, rendered.signal);
         await this.hideGhost();
         this.ready = true;
         if (location.hash) {

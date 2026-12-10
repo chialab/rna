@@ -6,14 +6,13 @@ import {
     type Args,
     type ComposedStory,
     composeStories,
-    type GlobalValues,
     type Meta,
-    normalizeGlobals,
     type ProjectAnnotations,
     type StoryRun,
 } from '@chialab/vite-plugin-csf';
 import { docsAutoplay } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
+import { type GlobalValues, normalizeGlobals } from '../core/globals.ts';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from '../shell/brand.ts';

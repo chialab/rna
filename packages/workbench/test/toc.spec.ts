@@ -1,5 +1,5 @@
-import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { describe, expect, test, vi } from 'vitest';
+import type { Entry } from '../src/core/entry.ts';
 import { buildToc, home, sidebarEntries } from '../src/shell/toc.ts';
 
 vi.mock('virtual:workbench/config', () => ({
@@ -7,7 +7,7 @@ vi.mock('virtual:workbench/config', () => ({
     tags: { deprecated: { hidden: true }, stable: { label: 'Stable' } },
 }));
 
-const entry = (title: string, name: string, tags: string[] = ['stable']): IndexEntry => ({
+const entry = (title: string, name: string, tags: string[] = ['stable']): Entry => ({
     id: `${title}-${name}`,
     type: 'story',
     title,

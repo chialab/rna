@@ -3,7 +3,9 @@ import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { focusTrapBehavior, keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
-import { type Args, type GlobalValues, type IndexEntry, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import type { Args } from '@chialab/vite-plugin-csf';
+import type { Entry } from '../core/entry.ts';
+import { type GlobalValues, normalizeGlobals } from '../core/globals.ts';
 import { findEntry, parseLocation, previewUrl, routeUrl } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyFonts } from './brand.ts';
@@ -28,7 +30,7 @@ import { home, sidebarEntries, type TocComponent } from './toc.ts';
 const TOC_ITEMS = 'nav[aria-label="Stories"] :is(input[type=search], a[data-route], summary)';
 
 /** The path of an entry for the router, from the base URL, with the args that are set. */
-const routeOf = (entry: IndexEntry, args: Args = {}): string => routeUrl('', entry, args);
+const routeOf = (entry: Entry, args: Args = {}): string => routeUrl('', entry, args);
 
 /**
  * The workbench shell: story tree, toolbar, preview iframe and controls.
@@ -37,7 +39,7 @@ const routeOf = (entry: IndexEntry, args: Args = {}): string => routeUrl('', ent
  */
 @customElement('wb-app')
 export class App extends RoutedApp {
-    @state() private selected?: IndexEntry;
+    @state() private selected?: Entry;
     @state() private info?: RenderedMessage;
     @state() private source?: string;
     @state() private frameSrc = '';
@@ -224,7 +226,7 @@ export class App extends RoutedApp {
     }
 
     /** Open an entry: a navigation of the router, which shows it (`route`). */
-    private open(entry: IndexEntry, args: Args = {}) {
+    private open(entry: Entry, args: Args = {}) {
         this.menuOpen = false;
         this.navigate(routeOf(entry, args)).catch((error: unknown) => console.error(error));
     }
@@ -252,13 +254,13 @@ export class App extends RoutedApp {
     }
 
     /** The page the frame shows for an entry: the preview of a story, or the docs page. */
-    private previewUrl(entry: IndexEntry, args: Args) {
+    private previewUrl(entry: Entry, args: Args) {
         const url = previewUrl(BASE_URL, entry, { args, globals: this.globals, globalTypes, globalParams });
         // The hash of the page, opened with this URL, is a heading of the docs.
         return entry.type === 'docs' ? `${url}${location.hash}` : url;
     }
 
-    private show(entry: IndexEntry | undefined, args: Args = {}) {
+    private show(entry: Entry | undefined, args: Args = {}) {
         // One render for all the changes.
         this.collectUpdatesStart();
         this.selected = entry;
@@ -287,7 +289,7 @@ export class App extends RoutedApp {
         }
     }
 
-    private loadSource(entry: IndexEntry | undefined) {
+    private loadSource(entry: Entry | undefined) {
         if (!entry?.exportName) {
             return;
         }

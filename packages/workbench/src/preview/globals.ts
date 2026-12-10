@@ -1,4 +1,4 @@
-import type { GlobalValues } from '@chialab/vite-plugin-csf';
+import type { GlobalValues } from '../core/globals.ts';
 import { resolveScheme } from '../core/scheme.ts';
 import { currentTheme } from '../shell/scheme.ts';
 

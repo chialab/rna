@@ -1,5 +1,5 @@
-import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { describe, expect, test } from 'vitest';
+import type { Entry } from '../src/core/entry.ts';
 import {
     findEntry,
     idUrl,
@@ -12,7 +12,7 @@ import {
     withQuery,
 } from '../src/core/routes.ts';
 
-const entries: IndexEntry[] = [
+const entries: Entry[] = [
     {
         id: 'interaction-button--docs',
         type: 'docs',

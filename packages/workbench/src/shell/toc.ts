@@ -1,5 +1,5 @@
 import { order, tags } from 'virtual:workbench/config';
-import type { IndexEntry } from '@chialab/vite-plugin-csf';
+import type { Entry } from '../core/entry.ts';
 import { fuzzyMatch } from '../core/fuzzy.ts';
 
 export interface TocComponent {
@@ -7,7 +7,7 @@ export interface TocComponent {
     title: string;
     label: string;
     tags: string[];
-    stories: IndexEntry[];
+    stories: Entry[];
     /** Best fuzzy score of its entries while searching. */
     score: number;
 }
@@ -29,7 +29,7 @@ const compare = (list: string[], a: string, b: string) => {
 };
 
 /** Build the sidebar tree: sections (first title segment) → components (second segment) → stories. */
-export function buildToc(entries: IndexEntry[], query = ''): TocSection[] {
+export function buildToc(entries: Entry[], query = ''): TocSection[] {
     const searching = query.trim().length > 0;
     const components = new Map<string, TocComponent>();
 
@@ -87,8 +87,8 @@ export function buildToc(entries: IndexEntry[], query = ''): TocSection[] {
 }
 
 /** The entries in the order of the sidebar, for the `[` and `]` shortcuts. */
-export const sidebarEntries = (entries: IndexEntry[]): IndexEntry[] =>
+export const sidebarEntries = (entries: Entry[]): Entry[] =>
     buildToc(entries).flatMap((section) => section.components.flatMap((component) => component.stories));
 
 /** The home page: the first entry of the sidebar. */
-export const home = (entries: IndexEntry[]): IndexEntry | undefined => sidebarEntries(entries)[0];
+export const home = (entries: Entry[]): Entry | undefined => sidebarEntries(entries)[0];

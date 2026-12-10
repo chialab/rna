@@ -1,4 +1,4 @@
-import type { IndexEntry } from '@chialab/vite-plugin-csf';
+import type { Entry } from './entry.ts';
 
 /**
  * The title of the page of an entry, from the most to the least specific part, never with the path of its title:
@@ -6,7 +6,10 @@ import type { IndexEntry } from '@chialab/vite-plugin-csf';
  * component (a page with stories), `<page> | <category> | <project>` for another docs page. The category is left out
  * when the title has none; nested categories are separated in the same way, the innermost first.
  */
-export function pageTitle(entry: Pick<IndexEntry, 'type' | 'title' | 'name' | 'related'>, project: string): string {
+export function pageTitle(
+    entry: Pick<Entry, 'type' | 'title' | 'name'> & { related?: string[] },
+    project: string
+): string {
     const parts = entry.title
         .split('/')
         .map((part) => part.trim())

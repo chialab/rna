@@ -1,7 +1,8 @@
 import { brand, commit, globalTypes, links, tags as tagStyles, title, version } from 'virtual:workbench/config';
 import { entries } from 'virtual:workbench/index';
 import type { Template } from '@chialab/dna';
-import type { Args, IndexEntry } from '@chialab/vite-plugin-csf';
+import type { Args } from '@chialab/vite-plugin-csf';
+import type { Entry } from '../core/entry.ts';
 import { highlightParts } from '../core/fuzzy.ts';
 import { routeUrl } from '../core/routes.ts';
 import type { TagColor } from '../options.ts';
@@ -25,7 +26,7 @@ const TAG_COLORS: Record<TagColor, string> = {
 export const BASE_URL: string = import.meta.env.BASE_URL;
 
 /** `/interaction/button/with-icon/?args=…`, the URL of an entry in the shell. */
-export const entryPath = (entry: IndexEntry, args: Args = {}): string => routeUrl(BASE_URL, entry, args);
+export const entryPath = (entry: Entry, args: Args = {}): string => routeUrl(BASE_URL, entry, args);
 
 /** A label with the characters matched by the search highlighted. */
 const Label = ({ text, search }: { text: string; search: string }): Template => {
@@ -116,11 +117,11 @@ export const HeaderLinks = ({
 
 export interface TocActions {
     /** The title of the component of the selected entry, and what the search is looking for. */
-    selected?: IndexEntry;
+    selected?: Entry;
     search: string;
     expanded: Set<string>;
     /** URL of the preview of an entry alone. */
-    previewUrl: (entry: IndexEntry) => string;
+    previewUrl: (entry: Entry) => string;
 }
 
 /** A link to an entry; the stories also get a button that opens them alone in a new tab. */
@@ -129,7 +130,7 @@ export const Link = ({
     label = entry.name,
     toc,
 }: {
-    entry: IndexEntry;
+    entry: Entry;
     label?: string;
     toc: Pick<TocActions, 'selected' | 'search' | 'previewUrl'>;
 }): Template => {
@@ -223,7 +224,7 @@ export const Toc = ({
     searchField: HTMLInputElement;
     onSearch: (value: string) => void;
     /** Open an entry: the best match of the search, on Enter. */
-    onOpen: (entry: IndexEntry) => void;
+    onOpen: (entry: Entry) => void;
     /** Click on the header of a component. */
     onToggle: (component: TocComponent) => void;
 }): Template => {

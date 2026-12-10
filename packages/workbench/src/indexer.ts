@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { type IndexEntry, toId } from '@chialab/vite-plugin-csf';
+import { toId } from '@chialab/vite-plugin-csf';
 import { parseCsf, toImportPath } from '@chialab/vite-plugin-csf/vite';
 import { globSync } from 'tinyglobby';
 import type { Plugin } from 'vite';
+import type { DocsEntry } from './core/entry.ts';
 import { literal } from './utils.ts';
 
 export interface ParsedMdx {
@@ -62,8 +63,8 @@ function resolveModule(from: string, specifier: string): string | undefined {
  * the ones of its `<Meta>`; the modules it imports as namespaces are its `related` stories
  * (`<Canvas of={Stories.Primary} />`). A page without a title is left out, with a warning.
  */
-export function buildDocsIndex(root: string, docs: string[]): IndexEntry[] {
-    const entries: IndexEntry[] = [];
+export function buildDocsIndex(root: string, docs: string[]): DocsEntry[] {
+    const entries: DocsEntry[] = [];
     for (const file of globSync(docs, { cwd: root, absolute: true }).sort()) {
         const importPath = toImportPath(root, file);
         const parsed = parseMdx(readFileSync(file, 'utf8'));
@@ -109,7 +110,7 @@ export const INDEXER_PLUGIN = 'workbench-indexer';
 /** The api of the indexer, for the plugins that build on the docs pages (found by `INDEXER_PLUGIN`). */
 export interface IndexerApi {
     /** The entries of the MDX pages, as `virtual:workbench/index` has them. */
-    docsIndex(): IndexEntry[];
+    docsIndex(): DocsEntry[];
 }
 
 const INDEX_ID = 'virtual:workbench/index';
@@ -123,7 +124,7 @@ export default function indexerPlugin(docs: string[]): Plugin<IndexerApi> {
     /** The entries the module was made with, to know whether a change of a file changes them. */
     let loaded: string | undefined;
     /** The entries of the MDX pages, until a page or a stories module changes. */
-    let entries: IndexEntry[] | undefined;
+    let entries: DocsEntry[] | undefined;
     const docsIndex = () => {
         entries ??= buildDocsIndex(root, docs);
         return entries;

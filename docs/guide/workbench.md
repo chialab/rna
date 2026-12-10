@@ -97,20 +97,6 @@ Type: `string`
 
 A module whose default export is the element of the docs pages: a subclass of `DocsPage` that adds the parts of the project around the page. See [The page of the docs](#the-page-of-the-docs).
 
-#### `mdx`
-
-Type: `{ jsxImportSource?: string; render?: string }`
-
-The JSX runtime of the MDX pages (`@chialab/dna` by default), and a module whose default export renders a page: `(Content, props, root) => void | Promise<void>`. It is required with a runtime other than DNA, for example with React:
-
-```ts
-import { createElement } from 'react';
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
-
-export default (Content, props, root) => flushSync(() => createRoot(root).render(createElement(Content, props)));
-```
-
 #### `markdown`
 
 Type: `MarkdownOptions`
@@ -196,7 +182,7 @@ import * as ButtonStories from './button.stories';
 <ArgTypes of="my-button" />
 ```
 
-The pages import their blocks from `@chialab/workbench/blocks`, which also exports the types of the stories (`Meta`, `StoryObj`, `Args`, …): a project imports its blocks and the types of its stories from the workbench alone. The blocks are custom elements (`wb-*`), so that they work with any JSX runtime of the pages:
+The pages import their blocks from `@chialab/workbench/blocks`, which also exports the types of the stories (`Meta`, `StoryObj`, `Args`, …): a project imports its blocks and the types of its stories from the workbench alone. The pages are compiled with the JSX runtime of DNA, and their blocks are custom elements (`wb-*`):
 
 | Block                                         | Description                                                                                                                                                                     |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,10 +1,6 @@
-import {
-    changedGlobals,
-    type GlobalType,
-    type GlobalValues,
-    type IndexEntry,
-    sanitize,
-} from '@chialab/vite-plugin-csf';
+import { sanitize } from '@chialab/vite-plugin-csf';
+import type { Entry } from './entry.ts';
+import { changedGlobals, type GlobalType, type GlobalValues } from './globals.ts';
 
 /**
  * The URLs of the workbench: every entry has its own path from the base URL, made of its title, one segment per level
@@ -53,7 +49,7 @@ export function withQuery(base: string, params: Record<string, string | object |
 }
 
 /** `interaction/button/with-icon/`: the path of an entry from the base URL, the title and, for a story, its name. */
-export function routePath(entry: Pick<IndexEntry, 'type' | 'title' | 'name'>): string {
+export function routePath(entry: Pick<Entry, 'type' | 'title' | 'name'>): string {
     const segments = entry.title.split('/').map(sanitize);
     if (entry.type === 'story') {
         segments.push(sanitize(entry.name));
@@ -67,7 +63,7 @@ export function routePath(entry: Pick<IndexEntry, 'type' | 'title' | 'name'>): s
 /** The URL of an entry: its path from the base URL, with the args that are set. */
 export const routeUrl = (
     base: string,
-    entry: Pick<IndexEntry, 'type' | 'title' | 'name'>,
+    entry: Pick<Entry, 'type' | 'title' | 'name'>,
     args: Record<string, unknown> = {}
 ): string => withQuery(`${base}${routePath(entry)}`, { args });
 
@@ -75,7 +71,7 @@ export const routeUrl = (
  * The URL of the entry with the given id: its path when the entry is known, otherwise the Storybook URL, which the
  * shell turns into the path once it has the index.
  */
-export function idUrl(base: string, entries: IndexEntry[], viewMode: ViewMode, id: string): string {
+export function idUrl(base: string, entries: Entry[], viewMode: ViewMode, id: string): string {
     const entry = entries.find((item) => item.id === id);
     return entry ? routeUrl(base, entry) : withQuery(base, { path: `/${viewMode}/${id}` });
 }
@@ -94,7 +90,7 @@ export function parseLocation(pathname: string, search: string, base: string): L
 }
 
 /** The entry a location points to; `undefined` for the home page and for unknown paths and ids. */
-export function findEntry<T extends IndexEntry>(entries: T[], location: Location): T | undefined {
+export function findEntry<T extends Entry>(entries: T[], location: Location): T | undefined {
     const { route, id } = location;
     return route !== undefined
         ? entries.find((entry) => routePath(entry) === route)
@@ -131,7 +127,7 @@ export interface PreviewOptions {
  */
 export function previewUrl(
     base: string,
-    entry: Pick<IndexEntry, 'id' | 'type'>,
+    entry: Pick<Entry, 'id' | 'type'>,
     { args = {}, globals, globalTypes, globalParams, embed = false, viewMode }: PreviewOptions
 ): string {
     // Globals the stories read from the URL (`globalParams`), like the language of an i18n library.

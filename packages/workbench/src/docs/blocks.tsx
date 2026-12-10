@@ -9,8 +9,6 @@ import {
     type ArgTypes as CsfArgTypes,
     type Meta as CsfMeta,
     composeStories,
-    type GlobalValues,
-    normalizeGlobals,
     storyNameFromExport,
     toId,
 } from '@chialab/vite-plugin-csf';
@@ -22,6 +20,7 @@ import {
 } from '@chialab/vite-plugin-csf/reference';
 import { docsAutoplay, docsHeight, docsInline } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
+import { type GlobalValues, normalizeGlobals } from '../core/globals.ts';
 import { idUrl, previewUrl } from '../core/routes.ts';
 import { codeElement } from '../shell/highlight.ts';
 import { isMessage } from '../shell/protocol.ts';

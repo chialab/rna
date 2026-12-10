@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { changedGlobals, defaultGlobals, normalizeGlobals } from '../lib/globals.js';
+import { changedGlobals, type GlobalType, normalizeGlobals } from '../src/core/globals.ts';
 
-const types = [
+const types: GlobalType[] = [
     {
         id: 'theme',
         label: 'Theme',
@@ -23,10 +23,6 @@ const types = [
 ];
 
 describe('globals', () => {
-    test('defaults', () => {
-        expect(defaultGlobals(types)).toEqual({ theme: 'light', direction: 'ltr' });
-    });
-
     test('normalize drops unknown globals and values', () => {
         expect(normalizeGlobals(types, { theme: 'dark', direction: 'up', other: 'x' })).toEqual({
             theme: 'dark',

@@ -13,7 +13,6 @@ import type { Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
 import exportPlugin, { type ExportOptions } from './export.ts';
 import indexerPlugin from './indexer.ts';
-import type { MdxOptions } from './options.ts';
 import pagesPlugin, { APP_DIR } from './pages.ts';
 import testsPlugin, { type TestsOptions } from './tests.ts';
 
@@ -21,8 +20,6 @@ export type { ExportOptions } from './export.ts';
 export type {
     BrandLink,
     GlobalType,
-    MdxOptions,
-    MdxRenderer,
     TagColor,
     TagOptions,
     ViewportPreset,
@@ -34,8 +31,6 @@ export type { TestsOptions } from './tests.ts';
 export { MARKDOWN_ENVIRONMENT };
 
 const DNA = '@chialab/dna';
-/** The renderer of the MDX pages. */
-const MDX_RENDER_ID = 'virtual:workbench/mdx-render';
 /** The element of the docs pages. */
 const DOCS_PAGE_ID = 'virtual:workbench/docs-page';
 /** A module of the workbench, which its dependencies are resolved from. */
@@ -56,8 +51,6 @@ export interface WorkbenchOptions extends ConfigPluginOptions, CsfOptions {
      * `DocsContainer` of Storybook.
      */
     docsPage?: string;
-    /** The JSX runtime of the MDX pages and their renderer (default: DNA). */
-    mdx?: MdxOptions;
     /**
      * The markdown of the MDX pages (`@chialab/vite-plugin-csf-markdown`), for the export of the docs: the pages are the
      * ones of `docs`, and they import their blocks from `@chialab/workbench/blocks`.
@@ -80,33 +73,11 @@ export function browserOnly(plugins: Plugin | Plugin[]): Plugin[] {
     }));
 }
 
-/** A virtual module that is a module of the project, or one of the workbench. */
-function modulePlugin(name: string, id: string, file: string | undefined, fallback: string): Plugin {
-    return {
-        name,
-        resolveId: {
-            filter: { id: new RegExp(`^${id}$`) },
-            async handler() {
-                const resolved = await this.resolve(file ?? fallback);
-                if (!resolved) {
-                    throw new Error(`Cannot resolve ${file}.`);
-                }
-                return resolved;
-            },
-        },
-    };
-}
-
 /**
- * The MDX pages in the browser: compiled with their JSX runtime and the syntax of the docs (`remark-docs`: code groups,
- * alerts), and rendered by their renderer in the page of the docs (`docsPage`).
+ * The MDX pages in the browser: compiled with the JSX of DNA and the syntax of the docs (`remark-docs`: code groups,
+ * alerts), and rendered in the page of the docs (`docsPage`, a module of the project, or the one of the workbench).
  */
 function mdxPlugins(options: WorkbenchOptions): Plugin[] {
-    const jsxImportSource = options.mdx?.jsxImportSource ?? DNA;
-    const dna = jsxImportSource === DNA;
-    if (!dna && !options.mdx?.render) {
-        throw new Error(`The MDX pages use ${jsxImportSource}: \`mdx.render\` is required to render them.`);
-    }
     return browserOnly([
         {
             name: 'workbench-mdx-dna',
@@ -115,7 +86,7 @@ function mdxPlugins(options: WorkbenchOptions): Plugin[] {
             resolveId: {
                 filter: { id: new RegExp(`^${DNA}/jsx-(dev-)?runtime$`) },
                 handler(id, importer) {
-                    return dna && importer?.endsWith('.mdx') ? this.resolve(id, WORKBENCH_MODULE) : null;
+                    return importer?.endsWith('.mdx') ? this.resolve(id, WORKBENCH_MODULE) : null;
                 },
             },
         },
@@ -123,13 +94,25 @@ function mdxPlugins(options: WorkbenchOptions): Plugin[] {
             enforce: 'pre',
             ...(mdx({
                 include: /\.mdx$/,
-                jsxImportSource,
-                ...(dna ? { elementAttributeNameCase: 'html' } : {}),
+                jsxImportSource: DNA,
+                elementAttributeNameCase: 'html',
                 remarkPlugins: [remarkDocs],
             }) as Plugin),
         },
-        modulePlugin('workbench-mdx-render', MDX_RENDER_ID, options.mdx?.render, `${APP_DIR}/docs/render`),
-        modulePlugin('workbench-docs-page', DOCS_PAGE_ID, options.docsPage, `${APP_DIR}/docs/page`),
+        {
+            name: 'workbench-docs-page',
+            resolveId: {
+                filter: { id: new RegExp(`^${DOCS_PAGE_ID}$`) },
+                async handler() {
+                    const file = options.docsPage ?? `${APP_DIR}/docs/page`;
+                    const resolved = await this.resolve(file);
+                    if (!resolved) {
+                        throw new Error(`Cannot resolve ${file}.`);
+                    }
+                    return resolved;
+                },
+            },
+        },
     ]);
 }
 

@@ -1,5 +1,6 @@
-import type { Args, ArgTypes, GlobalValues } from '@chialab/vite-plugin-csf';
+import type { Args, ArgTypes } from '@chialab/vite-plugin-csf';
 import type { AxeViolation } from '../core/axe.ts';
+import type { GlobalValues } from '../core/globals.ts';
 
 /** Messages exchanged between the shell and the preview iframe (`postMessage`). */
 export type RenderedMessage = {

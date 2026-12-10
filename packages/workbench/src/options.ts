@@ -1,30 +1,6 @@
-import type { GlobalType } from '@chialab/vite-plugin-csf';
+import type { GlobalType } from './core/globals.ts';
 
 export type { GlobalType };
-
-/**
- * Renders a compiled MDX page in the docs page: `Content` is the default export of the page (a component of the JSX
- * runtime it was compiled with), `props` are its props (`components`). When it resolves, the content is in `root`.
- */
-export type MdxRenderer = (
-    Content: unknown,
-    props: { components: Record<string, unknown> },
-    root: HTMLElement
-) => void | Promise<void>;
-
-/** How the MDX pages are compiled and rendered. */
-export interface MdxOptions {
-    /**
-     * The JSX runtime of the pages (default `@chialab/dna`), for the components of the project that a page uses. The
-     * blocks of `@chialab/workbench/blocks` are custom elements and work with any runtime.
-     */
-    jsxImportSource?: string;
-    /**
-     * Module whose default export is the {@link MdxRenderer} of the pages. Required with a `jsxImportSource` other than
-     * DNA, e.g. with React: `(Content, props, root) => flushSync(() => createRoot(root).render(createElement(Content, props)))`.
-     */
-    render?: string;
-}
 
 /**
  * Configuration of the workbench: what the shell, the preview and the docs show. It is plain data, passed to the Vite plugin and

@@ -87,23 +87,12 @@ export interface ProjectAnnotations<TRendered = unknown> extends Annotations<TRe
 /** Entry in the static index produced by the Vite plugin. */
 export interface IndexEntry {
     id: string;
-    type: 'story' | 'docs';
+    type: 'story';
     title: string;
     name: string;
     importPath: string;
     exportName?: string;
     tags: string[];
-    /** Docs entries: import paths of the stories modules the page refers to (`import * as Stories from ...`). */
-    related?: string[];
-}
-
-/** A global: a toolbar-like setting applied to every story and passed to it in `context.globals`. */
-export interface GlobalType {
-    id: string;
-    label: string;
-    options: { value: string; label: string }[];
-    /** Value of the first load, and of the stories rendered by tests and visual regression. */
-    default: string;
 }
 
 /**

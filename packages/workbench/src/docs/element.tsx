@@ -1,9 +1,18 @@
 import { globalTypes, title } from 'virtual:workbench/config';
 import DocsPage from 'virtual:workbench/docs-page';
 import { entries, importers } from 'virtual:workbench/index';
-import renderMdx from 'virtual:workbench/mdx-render';
-import { Component, customElement, listen, observe, property, state, type Template } from '@chialab/dna';
-import { type GlobalValues, normalizeGlobals } from '@chialab/vite-plugin-csf';
+import {
+    Component,
+    customElement,
+    listen,
+    observe,
+    property,
+    render as renderDna,
+    state,
+    type Template,
+} from '@chialab/dna';
+import type { DocsEntry } from '../core/entry.ts';
+import { type GlobalValues, normalizeGlobals } from '../core/globals.ts';
 import { parseJsonObject } from '../core/routes.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyGlobals } from '../preview/globals.ts';
@@ -175,7 +184,7 @@ export class Docs extends Component {
         this.error = undefined;
         this.ready = false;
         const id = this.page;
-        const entry = entries.find((item) => item.id === id && item.type === 'docs');
+        const entry = entries.find((item): item is DocsEntry => item.id === id && item.type === 'docs');
         if (!entry) {
             throw new Error(`Docs page "${id}" not found.`);
         }
@@ -185,7 +194,7 @@ export class Docs extends Component {
         }
         // The stories of the page, for its canvases, before the page renders them.
         await loadStories(entry.related ?? []);
-        const { default: Content } = (await importer()) as { default: unknown };
+        const { default: Content } = (await importer()) as { default: (props: object) => Template };
         if (id !== this.page) {
             return;
         }
@@ -193,8 +202,9 @@ export class Docs extends Component {
 
         const { content, toc } = this.view;
         content.replaceChildren();
-        // The blocks that the syntax of the docs adds (`remark-docs`): code groups and alerts.
-        await renderMdx(Content, { components: { Alert, CodeGroup } }, content);
+        // The page is compiled with the JSX of DNA: its content is a function that returns a template. The blocks that
+        // the syntax of the docs adds (`remark-docs`): code groups and alerts.
+        renderDna(Content({ components: { Alert, CodeGroup } }), content);
         // The API tables are part of the page as it is shown.
         await Promise.all([...content.querySelectorAll<ArgTypesElement>('wb-argtypes')].map((item) => item.loaded));
         highlightAll(content);

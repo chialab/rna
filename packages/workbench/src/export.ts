@@ -1,8 +1,8 @@
 import { resolve } from 'node:path';
-import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { MARKDOWN_PLUGIN, type MarkdownApi } from '@chialab/vite-plugin-csf-markdown';
 import { marked } from 'marked';
 import type { Plugin } from 'vite';
+import type { Entry } from './core/entry.ts';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
 import { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
@@ -29,7 +29,7 @@ interface PagesExportOptions extends ExportOptions {
 }
 
 interface Page {
-    entry: IndexEntry;
+    entry: Entry;
     section: string;
     label: string;
     description: string;
@@ -67,7 +67,7 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
     let indexer: IndexerApi | undefined;
 
     /** The pages of the given docs entries, in order; the ones that cannot be rendered are left out. */
-    const render = async (entries: IndexEntry[]): Promise<Page[]> => {
+    const render = async (entries: Entry[]): Promise<Page[]> => {
         if (!markdown) {
             throw new Error('The markdown of the pages needs `@chialab/vite-plugin-csf-markdown`.');
         }

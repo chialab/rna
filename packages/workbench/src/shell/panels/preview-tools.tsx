@@ -1,6 +1,6 @@
 import { globalTypes, viewports, visions } from 'virtual:workbench/config';
 import type { Template } from '@chialab/dna';
-import type { GlobalValues } from '@chialab/vite-plugin-csf';
+import type { GlobalValues } from '../../core/globals.ts';
 import { button, select } from '../ui.ts';
 
 const Row = ({

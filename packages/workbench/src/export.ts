@@ -69,7 +69,9 @@ export default function exportPlugin(options: PagesExportOptions): Plugin {
 
     /** The pages of the given docs entries, in order; the ones that cannot be rendered are left out. */
     const render = async (entries: IndexEntry[]): Promise<Page[]> => {
-        const rendered = await options.markdown.render(entries.map((entry) => resolve(root, entry.importPath.slice(1))));
+        const rendered = await options.markdown.render(
+            entries.map((entry) => resolve(root, entry.importPath.slice(1)))
+        );
         return entries.flatMap((entry, index) => {
             const page = rendered[index];
             if (page === undefined) {

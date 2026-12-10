@@ -475,7 +475,10 @@ export default function cemPlugin({
         transform: {
             // Never the declarations (`.d.ts`).
             filter: {
-                id: { include, exclude: [/\.d\.[cm]?ts$/, ...[exclude ?? []].flat()] },
+                id: {
+                    ...(include ? { include: [include].flat() } : {}),
+                    exclude: [/\.d\.[cm]?ts$/, ...[exclude ?? []].flat()],
+                },
             },
             async handler(code, id) {
                 // With `sources`, the manifest is made of them, not of the files of the build.

@@ -85,7 +85,11 @@ export default function csfVisualRegressionPlugin({
                 ...(project ? ['@chialab/vite-plugin-csf'] : ['react/jsx-dev-runtime', framework])
             );
             if (project || previewFile) {
-                config.optimizeDeps.entries = [config.optimizeDeps.entries ?? [], project ?? [], previewFile ?? []].flat();
+                config.optimizeDeps.entries = [
+                    config.optimizeDeps.entries ?? [],
+                    project ?? [],
+                    previewFile ?? [],
+                ].flat();
             }
 
             config.test ??= {};

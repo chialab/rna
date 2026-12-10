@@ -186,7 +186,10 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
         ...(markdown
-            ? [...markdown.plugins, exportPlugin({ ...options.export, title: config.title, markdown: markdown.api, docsIndex })]
+            ? [
+                  ...markdown.plugins,
+                  exportPlugin({ ...options.export, title: config.title, markdown: markdown.api, docsIndex }),
+              ]
             : []),
         ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
         {

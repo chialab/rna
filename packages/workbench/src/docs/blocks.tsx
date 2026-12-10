@@ -20,11 +20,12 @@ import {
     type ReferenceItem,
     type ReferenceSection,
 } from '@chialab/vite-plugin-csf/reference';
-import { docsAutoplay, docsHeight, docsInline } from '../core/docs-story.ts';
+import { type DocsStoryOptions, docsStory } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
+import { codeElement } from '../core/highlight.ts';
+import { isMessage } from '../core/protocol.ts';
 import { idUrl, previewUrl } from '../core/routes.ts';
-import { codeElement } from '../shell/highlight.ts';
-import { isMessage } from '../shell/protocol.ts';
+import { readStored, writeStored } from '../core/storage.ts';
 import { codeBox } from './chrome.ts';
 import * as styles from './styles.ts';
 
@@ -53,15 +54,9 @@ export type Meta<TArgs extends object = Args> = CsfMeta<TArgs>;
 /** The controls of the args of a story. */
 export type ArgTypes = CsfArgTypes;
 
-/** A story of the page, for `<Canvas of={...} />`. */
-interface DocsStory {
+/** A story of the page, for `<Canvas of={...} />`, and how the docs show it (`parameters.docs.story`). */
+interface DocsStory extends DocsStoryOptions {
     composed: ComposedStory;
-    /** `parameters.docs.story.iframeHeight` (or `height`): a CSS length. */
-    height?: string;
-    /** `false` for the stories that declare `parameters.docs.story.inline: false`: they are framed. */
-    inline: boolean;
-    /** `true` for the stories that declare `parameters.docs.story.autoplay: true`: their `play` function runs. */
-    autoplay: boolean;
 }
 
 const project = withElementArgTypes(baseProject);
@@ -81,12 +76,7 @@ export async function loadStories(paths: string[]): Promise<void> {
             for (const [exportName, composed] of Object.entries(composeStories(module, project))) {
                 const story = module[exportName];
                 if (story && typeof story === 'object') {
-                    stories.set(story, {
-                        composed,
-                        height: docsHeight(composed.parameters),
-                        inline: docsInline(composed.parameters),
-                        autoplay: docsAutoplay(composed.parameters),
-                    });
+                    stories.set(story, { composed, ...docsStory(composed.parameters) });
                 }
             }
         })
@@ -99,7 +89,8 @@ const FULLSCREEN_HEIGHT = '480px';
 /** The link of a canvas to its story in the workbench. */
 const OpenLink = ({ id }: { id: string }): Template => (
     <a
-        class={styles.canvasOpen}
+        // The canvas does not clip its content: the link follows its rounded corners.
+        class='wb:flex wb:items-center wb:gap-1 wb:rounded-b-[calc(var(--wb-radius-lg)-1px)] wb:border-t wb:border-zinc-200 wb:bg-zinc-50 wb:px-4 wb:py-3 wb:text-xs wb:font-medium wb:text-zinc-600 wb:no-underline wb:after:content-["→"] wb:hover:text-zinc-900'
         href={idUrl(import.meta.env.BASE_URL, entries, 'story', id)}
         target="_top">
         Open in the workbench
@@ -128,7 +119,11 @@ export class CanvasElement extends Component {
 
     connectedCallback(): void {
         super.connectedCallback();
-        styles.addClasses(this, styles.canvas);
+        // Its floating content (menus, tooltips) is not clipped, unless it is framed.
+        styles.addClasses(
+            this,
+            'wb:my-4 wb:block wb:rounded-lg wb:border wb:border-zinc-200 wb:[&[framed]]:overflow-hidden'
+        );
         window.addEventListener('message', this.onMessage);
     }
 
@@ -155,7 +150,7 @@ export class CanvasElement extends Component {
     render(): Template {
         const story = this.story;
         if (!story) {
-            return this.of ? <p class={styles.error}>The story of this canvas is not loaded by the page.</p> : null;
+            return this.of ? <p class="wb:text-rose-700">The story of this canvas is not loaded by the page.</p> : null;
         }
         const { id } = story.composed;
         if (story.inline) {
@@ -163,7 +158,7 @@ export class CanvasElement extends Component {
                 <>
                     <div
                         ref={this.canvas}
-                        class={styles.canvasStory}
+                        class="wb-canvas-story wb:p-4"
                     />
                     <OpenLink id={id} />
                 </>
@@ -173,7 +168,8 @@ export class CanvasElement extends Component {
             <>
                 <iframe
                     ref={this.frame}
-                    class={styles.canvasFrame}
+                    // As tall as this until the preview tells the height of the story.
+                    class="wb:block wb:h-30 wb:w-full wb:border-0"
                     title={story.composed.name}
                     src={previewUrl(
                         import.meta.env.BASE_URL,
@@ -254,7 +250,7 @@ export class ArgTypesElement extends Component {
 
     connectedCallback(): void {
         super.connectedCallback();
-        styles.addClasses(this, styles.block);
+        styles.addClasses(this, 'wb:block');
     }
 
     @observe('of')
@@ -278,7 +274,7 @@ export class ArgTypesElement extends Component {
             return null;
         }
         if (!this.reference?.sections.length) {
-            return <p class={styles.empty}>This component has no documented API.</p>;
+            return <p class="wb:text-zinc-500 wb:italic">This component has no documented API.</p>;
         }
         return this.reference.sections.map((section: ReferenceSection) => {
             const typed = section.items.some((item: ReferenceItem) => item.type);
@@ -287,18 +283,19 @@ export class ArgTypesElement extends Component {
                 <section>
                     <h4
                         id={`api-${section.id}`}
-                        class={styles.apiTitle}>
+                        class="wb:mt-6 wb:mb-2 wb:text-base">
                         {section.title}
                     </h4>
-                    <table class={styles.apiTable}>
+                    {/* The same widths of the columns in every table, so that they line up one under the other. */}
+                    <table class="wb:mt-0 wb:mb-2 wb:table-fixed wb:[&_td]:[overflow-wrap:anywhere]">
                         <thead>
                             <tr>
-                                <th class={styles.apiColName}>Name</th>
+                                <th class="wb:w-44">Name</th>
                                 <th>Description</th>
                                 {typed ? (
-                                    <th class={styles.apiColType}>{section.id === 'methods' ? 'Signature' : 'Type'}</th>
+                                    <th class="wb:w-48">{section.id === 'methods' ? 'Signature' : 'Type'}</th>
                                 ) : null}
-                                {defaults ? <th class={styles.apiColDefault}>Default</th> : null}
+                                {defaults ? <th class="wb:w-24">Default</th> : null}
                             </tr>
                         </thead>
                         <tbody>
@@ -306,7 +303,11 @@ export class ArgTypesElement extends Component {
                                 <tr>
                                     <td>
                                         <code>{item.name}</code>
-                                        {item.deprecated ? <span class={styles.deprecated}>deprecated</span> : null}
+                                        {item.deprecated ? (
+                                            <span class="wb:ml-2 wb:rounded-full wb:bg-amber-100 wb:px-1.5 wb:py-px wb:text-[0.6875rem] wb:font-medium wb:text-amber-800">
+                                                deprecated
+                                            </span>
+                                        ) : null}
                                     </td>
                                     <td>
                                         {item.description ?? ''}
@@ -335,14 +336,6 @@ interface CodeGroupItem {
     code: string;
 }
 
-function storedTab(): string | null {
-    try {
-        return localStorage.getItem(GROUP_KEY);
-    } catch {
-        return null;
-    }
-}
-
 /** The code groups of the page, which show the same tab. */
 const groups = new Set<CodeGroupElement>();
 
@@ -363,7 +356,11 @@ export class CodeGroupElement extends Component {
 
     connectedCallback(): void {
         super.connectedCallback();
-        styles.addClasses(this, `${styles.group} ${styles.groupCode}`);
+        // The code of a tab fills the group: the group draws the frame.
+        styles.addClasses(
+            this,
+            'wb:my-4 wb:block wb:overflow-hidden wb:rounded-lg wb:border wb:border-(--wb-code-border) wb:bg-(--wb-code-bg) wb:[&_pre]:m-0 wb:[&_pre]:rounded-none wb:[&_pre]:border-0'
+        );
         groups.add(this);
     }
 
@@ -383,26 +380,26 @@ export class CodeGroupElement extends Component {
         this.tabs = this.list.map(() => document.createElement('button'));
         this.codes = this.list.map((item) => {
             const pre = document.createElement('pre');
-            pre.append(codeElement(item.code, item.lang === 'sh' || item.lang === 'shell' ? 'bash' : item.lang));
+            pre.append(codeElement(item.code, item.lang));
             return codeBox(pre);
         });
     }
 
     render(): Template {
         const list = this.list;
-        const stored = this.selected ?? storedTab();
+        const stored = this.selected ?? readStored<string | null>(GROUP_KEY, null);
         const current = list.some((item) => item.label === stored) ? stored : list[0]?.label;
         return (
             <>
                 <div
-                    class={styles.groupTabs}
+                    class="wb:flex wb:gap-4 wb:border-b wb:border-(--wb-code-border) wb:px-4"
                     role="tablist">
                     {list.map((item, index) => (
                         <button
                             ref={this.tabs[index]}
                             type="button"
                             role="tab"
-                            class={styles.groupTab}
+                            class="wb:cursor-pointer wb:border-0 wb:border-b-2 wb:border-transparent wb:bg-transparent wb:py-2.5 wb:font-[inherit] wb:text-[0.8125rem] wb:font-medium wb:text-(--wb-code-muted) wb:hover:text-(--wb-code-fg) wb:focus-visible:-outline-offset-2 wb:aria-selected:border-orange-500 wb:aria-selected:text-(--wb-code-fg)"
                             aria-selected={item.label === current ? 'true' : 'false'}
                             tabIndex={item.label === current ? 0 : -1}
                             onclick={() => this.choose(item.label)}
@@ -424,11 +421,7 @@ export class CodeGroupElement extends Component {
 
     /** Show a tab in every group of the page that has it, and remember it. */
     private choose(label: string): void {
-        try {
-            localStorage.setItem(GROUP_KEY, label);
-        } catch {
-            // Not remembered.
-        }
+        writeStored(GROUP_KEY, label);
         for (const group of groups) {
             if (group.list.some((item) => item.label === label)) {
                 group.selected = label;
@@ -450,12 +443,13 @@ export class CodeGroupElement extends Component {
     }
 }
 
-const ALERT_TITLES: Record<string, string> = {
-    note: 'Note',
-    tip: 'Tip',
-    important: 'Important',
-    warning: 'Warning',
-    caution: 'Caution',
+/** The title of an alert and its color, by type. */
+const ALERT_TITLES: Record<string, { text: string; color: string }> = {
+    note: { text: 'Note', color: 'wb:text-blue-600' },
+    tip: { text: 'Tip', color: 'wb:text-green-600' },
+    important: { text: 'Important', color: 'wb:text-purple-600' },
+    warning: { text: 'Warning', color: 'wb:text-amber-600' },
+    caution: { text: 'Caution', color: 'wb:text-red-600' },
 };
 
 /** `> [!NOTE]` of the markdown (`remark-docs`): an alert of GitHub. */
@@ -464,28 +458,27 @@ export class AlertElement extends Component {
     /** `note`, `tip`, `important`, `warning` or `caution`. */
     @property({ type: String }) type = 'note';
 
-    /** The colors of the alert, by its type. */
-    private alertStyle = styles.alertFallback;
-
     connectedCallback(): void {
         super.connectedCallback();
-        styles.addClasses(this, styles.alert);
+        // The border and the background by the `type` attribute, which the default type does not set.
+        if (!this.hasAttribute('type')) {
+            this.setAttribute('type', this.type);
+        }
+        styles.addClasses(
+            this,
+            'wb:my-4 wb:block wb:rounded-r-lg wb:border-l-4 wb:border-zinc-500 wb:bg-zinc-500/8 wb:px-4 wb:py-3 wb:[&>:last-child]:mb-0 wb:[&>:nth-child(2)]:mt-0 wb:[&[type=note]]:border-blue-600 wb:[&[type=note]]:bg-blue-600/8 wb:[&[type=tip]]:border-green-600 wb:[&[type=tip]]:bg-green-600/8 wb:[&[type=important]]:border-purple-600 wb:[&[type=important]]:bg-purple-600/8 wb:[&[type=warning]]:border-amber-600 wb:[&[type=warning]]:bg-amber-600/8 wb:[&[type=caution]]:border-red-600 wb:[&[type=caution]]:bg-red-600/8'
+        );
         // Static content of the page, of every type: `alert` would have the screen readers announce it on load.
         this.setAttribute('role', 'note');
-        this.typeChanged();
-    }
-
-    @observe('type')
-    protected typeChanged(): void {
-        styles.removeClasses(this, this.alertStyle.box);
-        this.alertStyle = styles.alertTypes[this.type] ?? styles.alertFallback;
-        styles.addClasses(this, this.alertStyle.box);
     }
 
     render(): Template {
+        const title = ALERT_TITLES[this.type];
         return (
             <>
-                <p class={`${styles.alertTitle} ${this.alertStyle.title}`}>{ALERT_TITLES[this.type] ?? this.type}</p>
+                <p class={`wb:mt-0 wb:mb-1 wb:font-semibold ${title?.color ?? 'wb:text-zinc-600'}`}>
+                    {title?.text ?? this.type}
+                </p>
                 <slot />
             </>
         );

@@ -1,23 +1,19 @@
-import { globalTypes, title } from 'virtual:workbench/config';
+import { title } from 'virtual:workbench/config';
 import DocsPage from 'virtual:workbench/docs-page';
 import { entries, importers } from 'virtual:workbench/index';
 import renderMdx from 'virtual:workbench/mdx-render';
 import { Component, customElement, listen, observe, property, state, type Template } from '@chialab/dna';
-import { type GlobalValues, normalizeGlobals } from '@chialab/vite-plugin-csf';
-import { parseJsonObject } from '../core/routes.ts';
+import type { GlobalValues } from '@chialab/vite-plugin-csf';
+import { applyFonts } from '../core/brand.ts';
+import { errorText, params, paramsGlobals, updatedGlobals } from '../core/frame.ts';
+import { highlightAll } from '../core/highlight.ts';
+import { applyScheme, darkQuery } from '../core/scheme.ts';
 import { pageTitle } from '../core/title.ts';
 import { applyGlobals } from '../preview/globals.ts';
-import { applyFonts } from '../shell/brand.ts';
-import { highlightAll } from '../shell/highlight.ts';
-import { isMessage, sameGlobals } from '../shell/protocol.ts';
-import { applyScheme } from '../shell/scheme.ts';
 import { Alert, type ArgTypesElement, CodeGroup, loadStories } from './blocks.tsx';
 import { buildToc, decorateCode, decorateLinks, followAnchor, markdownButton } from './chrome.ts';
 import type { DocsPage as BaseDocsPage } from './page.tsx';
 import * as styles from './styles.ts';
-
-/** The query string of the page: the initial values of the properties of the docs. */
-const params = new URLSearchParams(location.search);
 
 /** The ghost of the page shows up after this delay (the animation of `docs.css`)… */
 const GHOST_DELAY = 200;
@@ -82,10 +78,7 @@ export class Docs extends Component {
     /** The id of the docs page (`interaction-button--docs`). */
     @property({ type: String }) page?: string;
     /** The globals of the stories of the page. */
-    @property({ type: Object }) globals: GlobalValues = normalizeGlobals(
-        globalTypes,
-        parseJsonObject(params.get('globals'))
-    );
+    @property({ type: Object }) globals: GlobalValues = paramsGlobals();
     /** The page is rendered. */
     @property({ type: Boolean }) ready = false;
 
@@ -107,7 +100,7 @@ export class Docs extends Component {
         // The globals chosen in the shell, without loading the page again.
         window.addEventListener('message', this.onMessage);
         // With the automatic theme the page follows the system.
-        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', this.applyGlobals);
+        darkQuery().addEventListener('change', this.applyGlobals);
         this.started = true;
         this.load().catch((error: unknown) => this.showError(error));
     }
@@ -116,7 +109,7 @@ export class Docs extends Component {
         super.disconnectedCallback();
         this.started = false;
         window.removeEventListener('message', this.onMessage);
-        matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
+        darkQuery().removeEventListener('change', this.applyGlobals);
     }
 
     /** The anchors of the page scroll to their heading without a new entry in the history (`followAnchor`). */
@@ -139,7 +132,11 @@ export class Docs extends Component {
             <>
                 {this.view}
                 {this.ready || this.error ? null : ghost(this.ghost)}
-                {this.error ? <pre class={styles.errorBox}>{this.error}</pre> : null}
+                {this.error ? (
+                    <pre class="wb:fixed wb:inset-0 wb:z-20 wb:m-0 wb:overflow-auto wb:bg-rose-50 wb:p-8 wb:font-mono wb:text-sm wb:whitespace-pre-wrap wb:text-rose-900">
+                        {this.error}
+                    </pre>
+                ) : null}
             </>
         );
     }
@@ -158,17 +155,15 @@ export class Docs extends Component {
         if (event.source !== window.parent || event.origin !== location.origin) {
             return;
         }
-        if (isMessage(event.data, 'workbench:update-globals')) {
-            const globals = normalizeGlobals(globalTypes, event.data.globals);
-            if (!sameGlobals(globals, this.globals)) {
-                this.globals = globals;
-            }
+        const globals = updatedGlobals(event.data, this.globals);
+        if (globals) {
+            this.globals = globals;
         }
     };
 
     private showError(error: unknown): void {
         console.error(error);
-        this.error = error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : String(error);
+        this.error = errorText(error);
     }
 
     private async load(): Promise<void> {

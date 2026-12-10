@@ -44,13 +44,9 @@ const Badge = ({ files }: { files: TestFileReport[] }): Template => {
  */
 export const TestsPanel = ({
     entry,
-    onRun,
-    onCancel,
 }: {
     /** The selected story. */
     entry?: TestsEntry;
-    onRun: (files: string[]) => void;
-    onCancel: () => void;
 }): Template => {
     if (!tests.available) {
         return null;
@@ -72,14 +68,14 @@ export const TestsPanel = ({
                     {busy ? (
                         <SectionAction
                             label="Cancel"
-                            run={onCancel}
+                            run={tests.cancel}
                             reveal={false}
                         />
                     ) : null}
                     {files.length ? (
                         <SectionAction
                             label="Run"
-                            run={() => onRun(files.map((file) => file.file))}
+                            run={() => tests.run(files.map((file) => file.file))}
                             disabled={busy}
                         />
                     ) : null}

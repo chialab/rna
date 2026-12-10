@@ -1,10 +1,10 @@
 /**
- * Dark color scheme of the shell. The shell is styled with the Tailwind palette, with the `wb` prefix: flipping the
- * scale of its variables (`--wb-color-zinc-50` <-> 900, white <-> 950...) darkens every utility at once, with no `dark:`
- * variants.
- * `data-theme` on the app is set by `shell/scheme.ts` from the Theme global (`auto` follows the system).
+ * Dark color scheme of the shell and of the docs page. They are styled with the Tailwind palette, with the `wb` prefix:
+ * flipping the scale of its variables (`--wb-color-zinc-50` <-> 900, white <-> 950...) on their element darkens every
+ * utility at once, with no `dark:` variants.
+ * `data-theme` on the elements is set by `core/scheme.ts`, from the Theme global (`auto` follows the system).
  */
-wb-app[data-theme='dark'] {
+:is(wb-app, wb-docs)[data-theme='dark'] {
     color-scheme: dark;
     --wb-color-white: #09090b;
     --wb-color-zinc-50: #18181b;
@@ -19,10 +19,12 @@ wb-app[data-theme='dark'] {
     --wb-color-zinc-900: #fafafa;
     --wb-color-zinc-950: #fff;
     --wb-color-amber-50: #2b1d05;
+    --wb-color-amber-100: #451a03;
     /* The highlight of the search: dark enough for the light text. */
     --wb-color-amber-200: #78350f;
     --wb-color-amber-600: #fbbf24;
     --wb-color-amber-700: #fcd34d;
+    --wb-color-amber-800: #fcd34d;
     --wb-color-violet-50: #1e1033;
     --wb-color-violet-600: #a78bfa;
     --wb-color-violet-700: #c4b5fd;
@@ -39,4 +41,10 @@ wb-app[data-theme='dark'] {
     --wb-color-orange-50: #2e1708;
     --wb-color-orange-600: #fb923c;
     --wb-color-orange-700: #fdba74;
+    --wb-color-green-600: #4ade80;
+    --wb-color-green-700: #86efac;
+    --wb-color-red-600: #f87171;
+    --wb-color-red-700: #fca5a5;
+    --wb-color-blue-600: #60a5fa;
+    --wb-color-purple-600: #c084fc;
 }

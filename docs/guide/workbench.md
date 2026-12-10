@@ -158,7 +158,7 @@ What the shell, the preview and the docs show. It is plain data: `defineConfig` 
 | `tags`         | How the sidebar shows the stories with a tag: a badge (`label`, `color`), or not at all (`hidden`): `{ beta: { label: 'Beta', color: 'amber' }, internal: { hidden: true } }`. |
 | `viewports`    | Sizes of the preview (`id`, `label`, `width`, `height`).                                                                                                |
 | `visions`      | Simulations of color vision deficiencies, as a color `matrix` or a CSS filter (`css`).                                                                  |
-| `layout`       | Sizes in pixels of the resizable panels (`toc`, `panel`) and the minimum width of the preview.                                                          |
+| `layout`       | Sizes in pixels of the resizable panels (`toc`, `panel`).                                                                                               |
 | `globalTypes`  | The globals of the toolbar, passed to the stories in `context.globals`. The preview applies `theme`, `locale`, `direction` and `motion` to its document. |
 | `globalParams` | Globals also passed to the preview as URL parameters, by global id: `{ locale: 'lng' }`.                                                                |
 

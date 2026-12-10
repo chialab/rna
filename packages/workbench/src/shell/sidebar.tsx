@@ -1,7 +1,7 @@
-import { brand, commit, globalTypes, links, tags as tagStyles, title, version } from 'virtual:workbench/config';
+import { brand, commit, globalTypes, links, tags, title, version } from 'virtual:workbench/config';
 import { entries } from 'virtual:workbench/index';
 import type { Template } from '@chialab/dna';
-import type { Args, IndexEntry } from '@chialab/vite-plugin-csf';
+import type { IndexEntry } from '@chialab/vite-plugin-csf';
 import { highlightParts } from '../core/fuzzy.ts';
 import { routeUrl } from '../core/routes.ts';
 import type { TagColor } from '../options.ts';
@@ -21,11 +21,11 @@ const TAG_COLORS: Record<TagColor, string> = {
 
 /** The stories sidebar: logo, links, theme switch, search and the tree of components. */
 
-/** The base URL of the site: the home page, and the root of the paths of the entries. */
+/**
+ * The base URL of the site: the home page, which shows the first page of the sidebar, and the root of the paths of the
+ * entries.
+ */
 export const BASE_URL: string = import.meta.env.BASE_URL;
-
-/** `/interaction/button/with-icon/?args=…`, the URL of an entry in the shell. */
-export const entryPath = (entry: IndexEntry, args: Args = {}): string => routeUrl(BASE_URL, entry, args);
 
 /** A label with the characters matched by the search highlighted. */
 const Label = ({ text, search }: { text: string; search: string }): Template => {
@@ -37,20 +37,17 @@ const Label = ({ text, search }: { text: string; search: string }): Template => 
     );
 };
 
-/** The URL of the home page: the base URL, which shows the first page of the sidebar. */
-export const homeHref: string = BASE_URL;
-
 /** The logo links to the home page. */
 export const Logo = (): Template => (
     <a
-        href={homeHref}
+        href={BASE_URL}
         data-route=""
         aria-label={title}
         class="wb:flex wb:min-w-0 wb:items-center">
         {brand.logo ? (
             <>
                 <img
-                    src={`${import.meta.env.BASE_URL}${brand.logo.src}`}
+                    src={`${BASE_URL}${brand.logo.src}`}
                     alt={brand.logo.withTitle ? '' : brand.logo.alt}
                     style={{ height: `${brand.logo.height}px` }}
                     class="wb:w-auto"
@@ -139,7 +136,7 @@ export const Link = ({
     return (
         <div class="wb:group/item wb:relative">
             <a
-                href={entryPath(entry)}
+                href={routeUrl(BASE_URL, entry)}
                 data-route=""
                 aria-current={current ? 'page' : undefined}
                 class={`wb:block wb:truncate wb:rounded-md wb:px-2.5 wb:py-1.5 wb:text-[13px] wb:transition-colors ${isolate ? 'wb:group-focus-within/item:pr-8 wb:group-hover/item:pr-8' : ''} ${current ? 'wb:bg-zinc-200/70 wb:font-medium wb:text-zinc-900' : 'wb:text-zinc-600 wb:hover:bg-zinc-200/60 wb:hover:text-zinc-900'}`}>
@@ -153,7 +150,6 @@ export const Link = ({
                     href={toc.previewUrl(entry)}
                     target="_blank"
                     rel="noreferrer"
-                    data-isolate=""
                     title="Isolate: open alone in a new tab"
                     aria-label={`Isolate ${label}`}
                     class="wb:absolute wb:top-1/2 wb:right-1.5 wb:inline-flex wb:size-6 wb:-translate-y-1/2 wb:items-center wb:justify-center wb:rounded wb:text-zinc-500 wb:opacity-0 wb:transition-opacity wb:group-focus-within/item:opacity-100 wb:group-hover/item:opacity-100 wb:hover:bg-zinc-300/60 wb:hover:text-zinc-900 wb:focus-visible:opacity-100">
@@ -188,7 +184,7 @@ const Component = ({
                 />
             </span>
             {component.tags
-                .map((tag) => tagStyles[tag])
+                .map((tag) => tags[tag])
                 .filter((style) => style?.label)
                 .map((style) => (
                     <span

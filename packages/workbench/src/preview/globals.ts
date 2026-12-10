@@ -1,6 +1,5 @@
 import type { GlobalValues } from '@chialab/vite-plugin-csf';
-import { resolveScheme } from '../core/scheme.ts';
-import { currentTheme } from '../shell/scheme.ts';
+import { currentTheme, darkQuery, resolveScheme } from '../core/scheme.ts';
 
 const MOTION_STYLE = `
 *, *::before, *::after {
@@ -20,10 +19,7 @@ export function applyGlobals(globals: GlobalValues, doc: Document = document): v
     const html = doc.documentElement;
     if (globals.theme) {
         // `auto` is the theme of the shell, which follows the system unless the user chose one.
-        const theme = resolveScheme(
-            globals.theme === 'auto' ? currentTheme() : globals.theme,
-            matchMedia('(prefers-color-scheme: dark)').matches
-        );
+        const theme = resolveScheme(globals.theme === 'auto' ? currentTheme() : globals.theme, darkQuery().matches);
         html.dataset.theme = theme;
         html.style.colorScheme = theme;
     }

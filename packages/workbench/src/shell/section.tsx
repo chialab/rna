@@ -1,6 +1,5 @@
 import type { Template } from '@chialab/dna';
-import { readStored, writeStored } from './storage.ts';
-import { summaryButton } from './ui.ts';
+import { readStored, writeStored } from '../core/storage.ts';
 
 /**
  * The accordion sections of the side panel. Which ones are closed is remembered, so the state lives here and the
@@ -57,7 +56,7 @@ export const SectionAction = ({
 }): Template => (
     <button
         type="button"
-        class={summaryButton}
+        class="wb:inline-flex wb:cursor-pointer wb:items-center wb:justify-center wb:rounded-md wb:border wb:border-zinc-300 wb:bg-white wb:px-2 wb:py-0.5 wb:text-[11px] wb:font-medium wb:tracking-normal wb:text-zinc-700 wb:normal-case wb:shadow-xs wb:transition-colors wb:hover:bg-zinc-50 wb:hover:text-zinc-900 wb:disabled:cursor-default wb:disabled:opacity-50"
         disabled={disabled}
         onclick={(event: MouseEvent) => {
             event.preventDefault();

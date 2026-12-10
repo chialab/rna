@@ -1,5 +1,4 @@
 import { Component, customElement, property, type Template } from '@chialab/dna';
-import * as styles from './styles.ts';
 
 /**
  * The page of the docs: the content of the MDX page and its "On this page" list. A project extends it to add its own
@@ -34,14 +33,14 @@ export class DocsPage extends Component {
 
     render(): Template {
         return (
-            <div class={styles.layout}>
+            <div class="wb:flex wb:items-start wb:justify-center">
                 <article
                     ref={this.content}
-                    class={styles.content}
+                    class="wb-docs-content wb:min-w-0 wb:max-w-[52rem] wb:flex-[0_1_52rem] wb:p-8"
                 />
                 <nav
                     ref={this.toc}
-                    class={styles.toc}
+                    class="wb:sticky wb:top-0 wb:hidden wb:max-h-screen wb:w-60 wb:flex-none wb:overflow-y-auto wb:py-8 wb:pr-6 wb:text-[0.8125rem] wb:min-[1100px]:[&:not([hidden])]:block"
                     aria-label="On this page"
                     hidden={!this.outline}
                 />

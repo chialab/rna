@@ -40,27 +40,30 @@ export const PreviewTools = ({
     rotated,
     vision,
     globals,
-    onChange,
+    onTool,
+    onGlobal,
 }: {
     viewport: string;
     rotated: boolean;
     vision: string;
     globals: GlobalValues;
-    /** `key` is `viewport`, `rotated`, `vision` or the id of a global. */
-    onChange: (key: string, value: string | boolean) => void;
+    /** A tool of the shell changed: the viewport, its rotation or the vision. */
+    onTool: (changes: { viewport?: string; rotated?: boolean; vision?: string }) => void;
+    /** A global changed. */
+    onGlobal: (id: string, value: string) => void;
 }): Template => (
     <div class="wb:flex wb:flex-col wb:gap-3 wb:p-3 wb:pt-0">
         <Row
             label="Viewport"
             value={viewport}
             options={viewports.map((item) => ({ value: item.id, label: item.label }))}
-            onChange={(value) => onChange('viewport', value)}>
+            onChange={(value) => onTool({ viewport: value })}>
             {viewport === 'responsive' ? null : (
                 <button
                     type="button"
                     class={button}
                     aria-pressed={rotated ? 'true' : 'false'}
-                    onclick={() => onChange('rotated', !rotated)}>
+                    onclick={() => onTool({ rotated: !rotated })}>
                     Rotate
                 </button>
             )}
@@ -69,14 +72,14 @@ export const PreviewTools = ({
             label="Vision"
             value={vision}
             options={visions.map((item) => ({ value: item.id, label: item.label }))}
-            onChange={(value) => onChange('vision', value)}
+            onChange={(value) => onTool({ vision: value })}
         />
         {globalTypes.map((type) => (
             <Row
                 label={type.label}
                 value={globals[type.id]}
                 options={type.options}
-                onChange={(value) => onChange(type.id, value)}
+                onChange={(value) => onGlobal(type.id, value)}
             />
         ))}
     </div>

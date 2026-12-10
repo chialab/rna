@@ -10,22 +10,23 @@ import {
     normalizeGlobals,
     resolveControls,
 } from '@chialab/vite-plugin-csf';
+import { applyFonts } from '../core/brand.ts';
+import { codeElement } from '../core/highlight.ts';
+import { isPlainClick } from '../core/links.ts';
+import { isMessage, type Message, type ShellToPreview } from '../core/protocol.ts';
 import { findEntry, parseLocation, previewUrl, routeUrl } from '../core/routes.ts';
+import { applyScheme, followScheme, GLOBALS_KEY } from '../core/scheme.ts';
+import { readStored, writeStored } from '../core/storage.ts';
 import { pageTitle } from '../core/title.ts';
-import { applyFonts } from './brand.ts';
-import { codeElement } from './highlight.ts';
 import { iconElement } from './icons.ts';
 import { AccessibilityPanel } from './panels/accessibility.tsx';
 import { renderControls } from './panels/controls.tsx';
 import { PreviewTools } from './panels/preview-tools.tsx';
 import { TestsPanel } from './panels/tests.tsx';
-import { type AxeResultMessage, isMessage, type RenderedMessage, type ShellToPreview } from './protocol.ts';
-import { applyScheme, followScheme } from './scheme.ts';
 import { Section, SectionAction } from './section.tsx';
 import { BASE_URL, HeaderLinks, Logo, Toc, type TocActions } from './sidebar.tsx';
 import { Stage } from './stage.tsx';
 import './splitter.ts';
-import { readStored, writeStored } from './storage.ts';
 import { tests } from './tests.ts';
 import { home, sidebarEntries, type TocComponent } from './toc.ts';
 
@@ -43,15 +44,15 @@ const routeOf = (entry: IndexEntry, args: Args = {}): string => routeUrl('', ent
 @customElement('wb-app')
 export class App extends RoutedApp {
     @state() private selected?: IndexEntry;
-    @state() private info?: RenderedMessage;
+    @state() private info?: Message<'workbench:rendered'>;
     @state() private source?: string;
     @state() private frameSrc = '';
     @state() private search = '';
     @state() private viewport = 'responsive';
     @state() private rotated = false;
-    @state() private globals: GlobalValues = normalizeGlobals(globalTypes, readStored('wb:globals', {}));
+    @state() private globals: GlobalValues = normalizeGlobals(globalTypes, readStored(GLOBALS_KEY, {}));
     @state() private notFound?: string;
-    @state() private axe?: AxeResultMessage | 'running';
+    @state() private axe?: Message<'workbench:axe-result'> | 'running';
     @state() private vision = 'none';
     @state() private menuOpen = false;
     @state() private tocWidth = readStored('wb:toc', layout.toc.default);
@@ -61,8 +62,8 @@ export class App extends RoutedApp {
      * what the user typed (the preview renders the story again asynchronously).
      */
     @state() private overrides: Args = {};
-    /** Mutated in place: the changes call `forceUpdate`. */
-    private expanded = new Set<string>();
+    /** The titles of the components open in the sidebar. */
+    @state() private expanded = new Set<string>();
     private unfollowScheme?: () => void;
     private unsubscribeTests?: () => void;
     private navigation = keyboardNavigationBehavior(this, {
@@ -143,9 +144,8 @@ export class App extends RoutedApp {
         const target = event.target as HTMLElement | null;
         const typing = target?.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
         const command = event.metaKey || event.ctrlKey;
-        if (event.key === 'Escape' && this.menuOpen) {
-            this.menuOpen = false;
-        } else if ((event.key === '[' || event.key === ']') && !typing && !command && !event.altKey) {
+        // Escape closes the drawer: its focus trap handles it (`drawerFocus`).
+        if ((event.key === '[' || event.key === ']') && !typing && !command && !event.altKey) {
             // `[` and `]` go to the previous and next entry of the sidebar.
             const list = sidebarEntries(entries);
             const index = list.findIndex((item) => item.id === this.selected?.id);
@@ -179,8 +179,7 @@ export class App extends RoutedApp {
      * keep the native behavior (new tab, ...).
      */
     async handleLink(event: Event, link: HTMLAnchorElement): Promise<void> {
-        const { metaKey, ctrlKey, shiftKey, altKey, button } = event as MouseEvent;
-        if (link.hasAttribute('data-route') && !metaKey && !ctrlKey && !shiftKey && !altKey && !button) {
+        if (link.hasAttribute('data-route') && isPlainClick(event as MouseEvent)) {
             await super.handleLink(event, link);
         }
     }
@@ -210,7 +209,7 @@ export class App extends RoutedApp {
         if (hasGlobals) {
             // An older URL with the globals in the query: they are stored, as if chosen in the toolbar.
             this.globals = normalizeGlobals(globalTypes, { ...this.globals, ...globals });
-            writeStored('wb:globals', this.globals);
+            writeStored(GLOBALS_KEY, this.globals);
             applyScheme(this.globals.theme ?? 'auto', this);
         }
         const entry = findEntry(entries, url);
@@ -236,7 +235,7 @@ export class App extends RoutedApp {
 
     private setGlobal(id: string, value: string): void {
         this.globals = { ...this.globals, [id]: value };
-        writeStored('wb:globals', this.globals);
+        writeStored(GLOBALS_KEY, this.globals);
         if (id === 'theme') {
             applyScheme(value, this);
         }
@@ -252,7 +251,11 @@ export class App extends RoutedApp {
 
     /** Send the globals to the preview or the docs page: they apply them without being loaded again. */
     private syncGlobals(frame: HTMLIFrameElement | undefined): void {
-        const message: ShellToPreview = { type: 'workbench:update-globals', globals: this.globals };
+        this.post({ type: 'workbench:update-globals', globals: this.globals }, frame);
+    }
+
+    /** Send a message to the page of the frame on show, or of the given one. */
+    private post(message: ShellToPreview, frame = this.frame): void {
         frame?.contentWindow?.postMessage(message, location.origin);
     }
 
@@ -274,7 +277,9 @@ export class App extends RoutedApp {
         this.loadSource(entry);
         if (entry) {
             this.notFound = undefined;
-            this.expanded.add(entry.title);
+            if (!this.expanded.has(entry.title)) {
+                this.expanded = new Set(this.expanded).add(entry.title);
+            }
             document.title = pageTitle(entry, title);
         }
         this.collectUpdatesEnd();
@@ -317,8 +322,7 @@ export class App extends RoutedApp {
     }
 
     private syncArgs() {
-        const message: ShellToPreview = { type: 'workbench:update-args', args: this.overrides };
-        this.frame?.contentWindow?.postMessage(message, location.origin);
+        this.post({ type: 'workbench:update-args', args: this.overrides });
         this.updateUrl();
     }
 
@@ -351,16 +355,18 @@ export class App extends RoutedApp {
         const first = component.stories[0];
         if (first && this.selected?.title !== component.title) {
             this.open(first);
-        } else if (!this.expanded.delete(component.title)) {
-            this.expanded.add(component.title);
+            return;
         }
-        this.forceUpdate();
+        const expanded = new Set(this.expanded);
+        if (!expanded.delete(component.title)) {
+            expanded.add(component.title);
+        }
+        this.expanded = expanded;
     }
 
     private runAxe(): void {
         this.axe = 'running';
-        const message: ShellToPreview = { type: 'workbench:run-axe' };
-        this.frame?.contentWindow?.postMessage(message, location.origin);
+        this.post({ type: 'workbench:run-axe' });
     }
 
     render(): Template {
@@ -478,11 +484,8 @@ export class App extends RoutedApp {
                                         rotated={this.rotated}
                                         vision={this.vision}
                                         globals={this.globals}
-                                        onChange={(key, value) =>
-                                            key in this.globals
-                                                ? this.setGlobal(key, String(value))
-                                                : this.assign({ [key]: value })
-                                        }
+                                        onTool={(changes) => this.assign(changes)}
+                                        onGlobal={(id, value) => this.setGlobal(id, value)}
                                     />
                                 </Section>
                                 <Section
@@ -512,11 +515,7 @@ export class App extends RoutedApp {
                                     result={this.axe}
                                     onRun={() => this.runAxe()}
                                 />
-                                <TestsPanel
-                                    entry={this.selected}
-                                    onRun={tests.run}
-                                    onCancel={tests.cancel}
-                                />
+                                <TestsPanel entry={this.selected} />
                             </div>
                         </>
                     )}

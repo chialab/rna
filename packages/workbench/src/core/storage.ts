@@ -1,4 +1,7 @@
-/** The preferences of the shell (panel sizes, closed sections, globals) live in `localStorage`. */
+/**
+ * The preferences of the workbench (panel sizes, closed sections, globals, the tab of the code groups) live in
+ * `localStorage`, as JSON.
+ */
 
 export function readStored<T>(key: string, fallback: T): T {
     try {
@@ -13,6 +16,6 @@ export function writeStored(key: string, value: unknown): void {
     try {
         localStorage.setItem(key, JSON.stringify(value));
     } catch {
-        // storage unavailable: sizes are just not persisted.
+        // Storage unavailable: the preferences are just not persisted.
     }
 }

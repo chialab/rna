@@ -1,6 +1,6 @@
 import type { Template } from '@chialab/dna';
 import type { AxeViolation } from '../../core/axe.ts';
-import type { AxeResultMessage } from '../protocol.ts';
+import type { Message } from '../../core/protocol.ts';
 import { Section, SectionAction } from '../section.tsx';
 
 const IMPACT: Record<string, string> = {
@@ -11,16 +11,10 @@ const IMPACT: Record<string, string> = {
 };
 
 /** The violations found by axe on the story. */
-export const AxeViolations = ({
-    violations,
-    indent = true,
-}: {
-    violations: AxeViolation[];
-    indent?: boolean;
-}): Template => (
+const AxeViolations = ({ violations }: { violations: AxeViolation[] }): Template => (
     <ul
         aria-label="Accessibility violations"
-        class={`wb:mt-1 wb:flex wb:flex-col wb:gap-1.5 ${indent ? 'wb:ml-5' : ''}`}>
+        class="wb:mt-1 wb:flex wb:flex-col wb:gap-1.5">
         {violations.map((violation) => (
             <li class="wb:rounded-lg wb:border wb:border-zinc-200 wb:bg-zinc-50 wb:p-2">
                 <div class="wb:flex wb:items-center wb:gap-2">
@@ -63,7 +57,7 @@ export const AccessibilityPanel = ({
     result,
     onRun,
 }: {
-    result?: AxeResultMessage | 'running';
+    result?: Message<'workbench:axe-result'> | 'running';
     onRun: () => void;
 }): Template => {
     const done = typeof result === 'object' ? result : undefined;
@@ -99,12 +93,7 @@ export const AccessibilityPanel = ({
                 {done && !done.error && !count ? (
                     <p class="wb:text-xs wb:text-emerald-700">No violations found.</p>
                 ) : null}
-                {count ? (
-                    <AxeViolations
-                        violations={done?.violations ?? []}
-                        indent={false}
-                    />
-                ) : null}
+                {count ? <AxeViolations violations={done?.violations ?? []} /> : null}
             </div>
         </Section>
     );

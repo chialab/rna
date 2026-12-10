@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { toCloneable } from '../src/shell/protocol.ts';
+import { toCloneable } from '../src/core/protocol.ts';
 
 describe('toCloneable', () => {
     test('keeps the objects referenced more than once', () => {

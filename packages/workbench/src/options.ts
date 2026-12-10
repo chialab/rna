@@ -60,11 +60,10 @@ export interface WorkbenchConfig {
      * They help to spot problems, they are not a substitute for a real accessibility review.
      */
     visions?: { id: string; label: string; matrix?: string; css?: string }[];
-    /** Size in pixels of the resizable panels. The preview takes what is left, but never less than `preview.min`. */
+    /** Size in pixels of the resizable panels. The preview takes what is left. */
     layout?: {
         toc: { min: number; default: number; max: number };
         panel: { min: number; default: number; max: number };
-        preview: { min: number };
     };
     /**
      * Globals: toolbar-like settings applied to every story (`preview/globals.ts`) and passed to them in
@@ -143,7 +142,6 @@ const defaults: ResolvedConfig = {
     layout: {
         toc: { min: 200, default: 288, max: 480 },
         panel: { min: 280, default: 384, max: 720 },
-        preview: { min: 240 },
     },
     globalTypes: [
         {

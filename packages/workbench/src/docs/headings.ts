@@ -46,7 +46,7 @@ function textOf(html: string): string {
 
 /** The link of a heading to itself. */
 export const anchorHtml = (id: string): string =>
-    `<a class="wb-docs-anchor ${styles.anchor}" href="#${escapeHtml(id)}" aria-label="Link to this section">#</a>`;
+    `<a class="${styles.anchor}" href="#${escapeHtml(id)}" aria-label="Link to this section">#</a>`;
 
 /** Give an id and an anchor to the `h2` and `h3` of some rendered markdown, and list them. */
 export function prepareHeadings(html: string): { html: string; headings: Heading[] } {

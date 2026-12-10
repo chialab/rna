@@ -2,7 +2,7 @@ import { viewports, visions } from 'virtual:workbench/config';
 import { entries } from 'virtual:workbench/index';
 import type { Template } from '@chialab/dna';
 import type { IndexEntry } from '@chialab/vite-plugin-csf';
-import { homeHref, Link, type TocActions } from './sidebar.tsx';
+import { BASE_URL, Link, type TocActions } from './sidebar.tsx';
 import { buildToc } from './toc.ts';
 import { button } from './ui.ts';
 
@@ -33,7 +33,7 @@ const NotFound = ({ id, toc }: { id: string; toc: TocActions }): Template => {
                 </ul>
             ) : null}
             <a
-                href={homeHref}
+                href={BASE_URL}
                 data-route=""
                 class={`${button} wb:mt-6`}>
                 Go to the home page

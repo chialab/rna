@@ -1,5 +1,5 @@
-import { anchorId, linkTarget } from '../core/links.ts';
-import type { HashMessage } from '../shell/protocol.ts';
+import { anchorId, isPlainClick, linkTarget } from '../core/links.ts';
+import type { Message } from '../core/protocol.ts';
 import { anchorHtml, type Heading, tocHtml, uniqueId } from './headings.ts';
 import * as styles from './styles.ts';
 
@@ -22,7 +22,7 @@ let announcer: HTMLElement | undefined;
 function announce(message: string): void {
     if (!announcer?.isConnected) {
         announcer = document.createElement('div');
-        announcer.className = styles.announcer;
+        announcer.className = 'wb:sr-only';
         announcer.setAttribute('role', 'status');
         document.body.append(announcer);
     }
@@ -61,10 +61,14 @@ async function copy(text: string, button: HTMLButtonElement, label: string): Pro
     }
 }
 
+/** The base of the copy buttons, with the outcome of a copy (`data-state`). */
+const BUTTON =
+    'wb:inline-flex wb:cursor-pointer wb:items-center wb:gap-1.5 wb:rounded-lg wb:border wb:font-[inherit] wb:text-xs wb:font-medium wb:transition-colors wb:data-[state=copied]:border-green-600 wb:data-[state=copied]:text-green-700 wb:data-[state=failed]:border-red-600 wb:data-[state=failed]:text-red-700';
+
 function button(className: string, label: string, title: string): HTMLButtonElement {
     const element = document.createElement('button');
     element.type = 'button';
-    element.className = className;
+    element.className = `${BUTTON} ${className}`;
     element.textContent = label;
     element.title = title;
     return element;
@@ -73,8 +77,12 @@ function button(className: string, label: string, title: string): HTMLButtonElem
 /** A box for a `<pre>`, with a button that copies its code. */
 export function codeBox(pre: HTMLPreElement): HTMLElement {
     const box = document.createElement('div');
-    box.className = `wb-docs-code ${styles.codeBox}`;
-    const action = button(styles.copyButton, 'Copy', 'Copy the code');
+    box.className = 'wb-docs-code wb:group/code wb:relative wb:my-4 wb:[&>pre]:m-0';
+    const action = button(
+        'wb:absolute wb:top-2 wb:right-2 wb:border-(--wb-code-border) wb:bg-(--wb-code-bg) wb:px-2 wb:py-1 wb:text-(--wb-code-muted) wb:opacity-0 wb:hover:text-(--wb-code-fg) wb:focus-visible:opacity-100 wb:group-hover/code:opacity-100 wb:data-[state]:opacity-100',
+        'Copy',
+        'Copy the code'
+    );
     action.addEventListener('click', () => copy(pre.textContent ?? '', action, 'Copy'));
     pre.replaceWith(box);
     box.append(pre, action);
@@ -116,14 +124,9 @@ export function decorateLinks(root: HTMLElement): void {
  * its own. The links of the stories, and the clicks with a modifier key or another button, are left as they are.
  */
 export function followAnchor(event: MouseEvent, link: HTMLAnchorElement): void {
-    const { metaKey, ctrlKey, shiftKey, altKey, button } = event;
     if (
         event.defaultPrevented ||
-        metaKey ||
-        ctrlKey ||
-        shiftKey ||
-        altKey ||
-        button ||
+        !isPlainClick(event) ||
         (link.target && link.target !== '_self') ||
         link.closest('wb-canvas')
     ) {
@@ -139,7 +142,7 @@ export function followAnchor(event: MouseEvent, link: HTMLAnchorElement): void {
     history.replaceState(history.state, '', hash);
     target.scrollIntoView();
     if (window.parent !== window) {
-        const message: HashMessage = { type: 'workbench:hash', hash };
+        const message: Message<'workbench:hash'> = { type: 'workbench:hash', hash };
         window.parent.postMessage(message, location.origin);
     }
 }
@@ -147,9 +150,13 @@ export function followAnchor(event: MouseEvent, link: HTMLAnchorElement): void {
 /** A "Copy as Markdown" button, that copies the markdown of the page (`docs/<id>.md`, see `export.ts`). */
 export function markdownButton(id: string): HTMLElement {
     const bar = document.createElement('div');
-    bar.className = styles.actionsBar;
+    bar.className = 'wb:float-right wb:mt-1 wb:mb-2 wb:ml-4';
     const label = 'Copy as Markdown';
-    const action = button(styles.actionButton, label, 'Copy the markdown of this page');
+    const action = button(
+        'wb:border-zinc-200 wb:bg-white wb:px-3 wb:py-1.5 wb:text-zinc-600 wb:hover:bg-zinc-100 wb:hover:text-zinc-900',
+        label,
+        'Copy the markdown of this page'
+    );
     action.addEventListener('click', async () => {
         try {
             const response = await fetch(`${import.meta.env.BASE_URL}docs/${encodeURIComponent(id)}.md`);
@@ -176,13 +183,10 @@ export function buildToc(root: HTMLElement, nav: HTMLElement): boolean {
         (heading) => heading.textContent?.trim() && !heading.closest('wb-canvas, details')
     );
     const items: Heading[] = headings.map((heading) => {
-        const anchored = heading.querySelector('.wb-docs-anchor');
-        const text = (anchored ? heading.firstChild?.textContent : heading.textContent)?.trim() ?? '';
+        const text = heading.textContent?.trim() ?? '';
         heading.id = uniqueId(text, used, heading.id);
-        if (!anchored) {
-            heading.classList.add(...styles.heading.split(' '));
-            heading.insertAdjacentHTML('beforeend', anchorHtml(heading.id));
-        }
+        styles.addClasses(heading, styles.heading);
+        heading.insertAdjacentHTML('beforeend', anchorHtml(heading.id));
         return { id: heading.id, level: heading.tagName === 'H3' ? 3 : 2, text };
     });
 

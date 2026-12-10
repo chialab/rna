@@ -1,26 +1,24 @@
 import { entries, importers } from 'virtual:csf/index';
 import { project as baseProject } from 'virtual:csf/project';
-import { globalTypes, title } from 'virtual:workbench/config';
+import { title } from 'virtual:workbench/config';
 import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
 import {
     type Args,
     type ComposedStory,
     findStory,
     type GlobalValues,
-    normalizeGlobals,
     type ProjectAnnotations,
     type StoryRun,
 } from '@chialab/vite-plugin-csf';
-import { docsAutoplay } from '../core/docs-story.ts';
+import { applyFonts } from '../core/brand.ts';
+import { docsStory } from '../core/docs-story.ts';
 import { loadArgTypes, withElementArgTypes } from '../core/elements.ts';
+import { errorText, params, paramsGlobals, updatedGlobals } from '../core/frame.ts';
+import { isMessage, type Message, type PreviewToShell, toCloneable } from '../core/protocol.ts';
 import { parseJsonObject } from '../core/routes.ts';
+import { darkQuery } from '../core/scheme.ts';
 import { pageTitle } from '../core/title.ts';
-import { applyFonts } from '../shell/brand.ts';
-import { isMessage, type PreviewToShell, type ResizeMessage, sameGlobals, toCloneable } from '../shell/protocol.ts';
 import { applyGlobals } from './globals.ts';
-
-/** The query string of the page: the initial values of the properties of the preview. */
-const params = new URLSearchParams(location.search);
 
 /**
  * The preview of a story, `<wb-preview>`: the element of the page loaded in the shell iframe, in a new window, by
@@ -39,10 +37,7 @@ export class Preview extends Component {
     /** The args that override the ones of the story. */
     @property({ type: Object }) args: Args = parseJsonObject(params.get('args'));
     /** The globals of the story. */
-    @property({ type: Object }) globals: GlobalValues = normalizeGlobals(
-        globalTypes,
-        parseJsonObject(params.get('globals'))
-    );
+    @property({ type: Object }) globals: GlobalValues = paramsGlobals();
     /** The page is embedded in another site, which can host it from another origin. */
     @property({ type: Boolean }) embed = false;
     /**
@@ -80,11 +75,11 @@ export class Preview extends Component {
         this.applyGlobals();
         window.addEventListener('message', this.onMessage);
         // With the automatic theme the story follows the system; the shell sends the globals chosen in it.
-        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', this.applyGlobals);
+        darkQuery().addEventListener('change', this.applyGlobals);
         if (this.embed && window.parent !== window) {
             // Embedded in a page of another origin: tell the host how tall the story is.
             this.resizeObserver = new ResizeObserver(() => {
-                const message: ResizeMessage = {
+                const message: Message<'workbench:resize'> = {
                     type: 'workbench:resize',
                     height: this.getBoundingClientRect().height,
                     layout: this.layout,
@@ -103,7 +98,7 @@ export class Preview extends Component {
         super.disconnectedCallback();
         this.started = false;
         window.removeEventListener('message', this.onMessage);
-        matchMedia('(prefers-color-scheme: dark)').removeEventListener('change', this.applyGlobals);
+        darkQuery().removeEventListener('change', this.applyGlobals);
         this.resizeObserver?.disconnect();
         import.meta.hot?.off('vite:afterUpdate', this.schedule);
         this.queue = this.queue.then(() => this.unmount()).catch((error: unknown) => this.showError(error));
@@ -153,7 +148,7 @@ export class Preview extends Component {
 
     private showError(error: unknown): void {
         console.error(error);
-        this.error = error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : String(error);
+        this.error = errorText(error);
     }
 
     private postToShell(message: PreviewToShell): void {
@@ -187,7 +182,7 @@ export class Preview extends Component {
             args: this.args,
             globals: this.globals,
             viewMode: this.viewMode,
-            play: this.viewMode !== 'docs' || docsAutoplay(composed.parameters),
+            play: this.viewMode !== 'docs' || docsStory(composed.parameters).autoplay,
             onRendered: (info) => this.rendered(composed, info),
         });
         this.mounted = { id: composed.id, run };
@@ -270,9 +265,9 @@ export class Preview extends Component {
             this.args = event.data.args;
         } else if (isMessage(event.data, 'workbench:run-axe')) {
             this.runAxe();
-        } else if (isMessage(event.data, 'workbench:update-globals')) {
-            const globals = normalizeGlobals(globalTypes, event.data.globals);
-            if (!sameGlobals(globals, this.globals)) {
+        } else {
+            const globals = updatedGlobals(event.data, this.globals);
+            if (globals) {
                 this.globals = globals;
             }
         }

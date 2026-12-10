@@ -3,7 +3,7 @@ import { prepareHeadings, slugify, tocHtml, uniqueId } from '../src/docs/heading
 import * as styles from '../src/docs/styles.ts';
 
 const anchor = (id: string): string =>
-    `<a class="wb-docs-anchor ${styles.anchor}" href="#${id}" aria-label="Link to this section">#</a>`;
+    `<a class="${styles.anchor}" href="#${id}" aria-label="Link to this section">#</a>`;
 
 describe('slugify', () => {
     test('makes an id of a text, without accents and symbols', () => {

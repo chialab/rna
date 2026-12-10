@@ -1,4 +1,4 @@
-import { Component, customElement, observe, property, type Template } from '@chialab/dna';
+import { Component, customElement, property, type Template } from '@chialab/dna';
 import * as styles from './styles.ts';
 
 /**
@@ -31,7 +31,7 @@ const Copyable = ({ text }: { text: string }): Template => (
     <button
         type="button"
         title="Copy"
-        class={styles.tokenCopy}
+        class="wb:m-0 wb:block wb:w-full wb:max-w-full wb:cursor-copy wb:truncate wb:rounded wb:border-0 wb:bg-transparent wb:p-0 wb:text-left wb:font-mono wb:text-xs wb:text-inherit wb:hover:bg-current/10"
         onclick={() => navigator.clipboard.writeText(text)}>
         {text}
     </button>
@@ -47,19 +47,14 @@ export class DesignTokenElement extends Component {
     /** The value to show, in place of the computed one. */
     @property({ type: String }) value?: string;
 
-    /** The classes of the card, by its type. */
-    private card = '';
-
     connectedCallback(): void {
         super.connectedCallback();
-        this.typeChanged();
-    }
-
-    @observe('type')
-    protected typeChanged(): void {
-        styles.removeClasses(this, this.card);
-        this.card = `${styles.tokenCard} ${this.type ? styles.tokenTypes[this.type] : styles.tokenFallback}`;
-        styles.addClasses(this, this.card);
+        // The card by the `type` attribute: a box without a type, for a spacing and for the swatches (background,
+        // shadow, radius), a line for the typography, nothing around a color.
+        styles.addClasses(
+            this,
+            'wb:flex wb:flex-col wb:gap-1 wb:text-sm wb:[&:is(:not([type]),[type=spacing],[type=background],[type=shadow])]:rounded-lg wb:[&:is(:not([type]),[type=spacing],[type=background],[type=shadow],[type=radius])]:border wb:[&:is(:not([type]),[type=spacing],[type=background],[type=shadow],[type=radius])]:p-2 wb:[&:is(:not([type]),[type=spacing],[type=background],[type=shadow])]:border-zinc-200 wb:[&[type=radius]]:border-zinc-300 wb:[&[type=radius]]:bg-zinc-100 wb:[&:is([type=background],[type=shadow],[type=radius])]:min-h-24 wb:[&:is([type=background],[type=shadow],[type=radius])]:justify-end wb:[&:is([type=size],[type=family],[type=weight])]:py-2'
+        );
     }
 
     render(): Template {
@@ -70,9 +65,17 @@ export class DesignTokenElement extends Component {
         }
         return (
             <>
-                {this.type === 'spacing' ? <div class={styles.tokenBar} /> : null}
-                {this.type && TYPOGRAPHY.has(this.type) ? <p class={styles.tokenSample}>{SAMPLE}</p> : null}
-                <div class={this.type === 'background' ? styles.tokenPlate : styles.tokenCaption}>
+                {this.type === 'spacing' ? <div class="wb:my-1 wb:h-(--wb-token) wb:bg-red-400" /> : null}
+                {this.type && TYPOGRAPHY.has(this.type) ? (
+                    <p class="wb:m-0 wb:text-[length:inherit] wb:leading-snug">{SAMPLE}</p>
+                ) : null}
+                {/* Over a swatch, a plate that is readable whatever its color. */}
+                <div
+                    class={
+                        this.type === 'background'
+                            ? 'wb:flex wb:w-full wb:min-w-0 wb:flex-col wb:rounded wb:bg-white/85 wb:p-1 wb:text-zinc-900'
+                            : 'wb:flex wb:w-full wb:min-w-0 wb:flex-col wb:opacity-70'
+                    }>
                     <Copyable text={this.name} />
                     {value ? <Copyable text={value} /> : null}
                 </div>
@@ -90,13 +93,11 @@ export class TokenGridElement extends Component {
 
     connectedCallback(): void {
         super.connectedCallback();
-        this.listChanged();
-    }
-
-    @observe('list')
-    protected listChanged(): void {
-        styles.removeClasses(this, `${styles.tokenGrid} ${styles.tokenList}`);
-        styles.addClasses(this, this.list ? styles.tokenList : styles.tokenGrid);
+        // A grid, or a list with the `list` attribute.
+        styles.addClasses(
+            this,
+            'wb:my-4 wb:[&:not([list])]:grid wb:[&:not([list])]:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] wb:[&:not([list])]:gap-4 wb:[&[list]]:flex wb:[&[list]]:flex-col wb:[&[list]]:divide-y wb:[&[list]]:divide-zinc-200'
+        );
     }
 
     render(): Template {

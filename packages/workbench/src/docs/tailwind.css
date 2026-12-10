@@ -1,44 +1,14 @@
 /*
  * The styles of the docs pages, compiled with the package (`vite.config.js`). The stories of a page share its document:
  * Tailwind has the `wb` prefix, so its utilities (`wb:flex`) and the variables of its theme (`--wb-color-zinc-200`)
- * do not meet the ones of the project, and there is no preflight. The utilities are in `styles.ts`, the prose of the
- * MDX pages is below: it stops at the stories and at the design tokens.
+ * do not meet the ones of the project, and there is no preflight. The utilities are in the sources of the docs, the
+ * prose of the MDX pages is below: it stops at the stories and at the design tokens.
  */
 @layer theme, base, utilities;
 @import 'tailwindcss/theme.css' layer(theme) prefix(wb);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import '../scheme.css';
 @source './';
-
-/*
- * Dark scheme: the scale of the palette is flipped on the element of the docs (zinc 50 <-> 900, white <-> 950…), like
- * in the shell, with the `data-theme` of the document, which the element of the docs follows (`element.tsx`).
- */
-wb-docs[data-theme='dark'] {
-    color-scheme: dark;
-    --wb-color-white: #09090b;
-    --wb-color-zinc-50: #18181b;
-    --wb-color-zinc-100: #27272a;
-    --wb-color-zinc-200: #3f3f46;
-    --wb-color-zinc-300: #52525b;
-    --wb-color-zinc-400: #71717a;
-    --wb-color-zinc-500: #a1a1aa;
-    --wb-color-zinc-600: #d4d4d8;
-    --wb-color-zinc-700: #e4e4e7;
-    --wb-color-zinc-800: #f4f4f5;
-    --wb-color-zinc-900: #fafafa;
-    --wb-color-amber-100: #451a03;
-    --wb-color-amber-800: #fcd34d;
-    --wb-color-rose-50: #2b0a12;
-    --wb-color-rose-700: #fda4af;
-    --wb-color-rose-900: #fecdd3;
-    --wb-color-green-700: #86efac;
-    --wb-color-red-700: #fca5a5;
-    --wb-color-blue-600: #60a5fa;
-    --wb-color-green-600: #4ade80;
-    --wb-color-purple-600: #c084fc;
-    --wb-color-amber-600: #fbbf24;
-    --wb-color-red-600: #f87171;
-}
 
 @layer base {
     body {

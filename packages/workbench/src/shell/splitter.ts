@@ -1,4 +1,4 @@
-import { Component, customElement, property } from '@chialab/dna';
+import { Component, customElement, listen, property } from '@chialab/dna';
 
 /**
  * A vertical separator that resizes the panel next to it, with the pointer or the keyboard.
@@ -17,7 +17,8 @@ export class Splitter extends Component {
     /** Pointer and size at the start of a drag. */
     private dragStart?: { pointerId: number; x: number; value: number };
 
-    private onPointerDown = (event: PointerEvent): void => {
+    @listen('pointerdown')
+    protected onPointerDown(event: PointerEvent): void {
         if (event.button !== 0 || this.dragStart) {
             return;
         }
@@ -25,19 +26,37 @@ export class Splitter extends Component {
         this.setPointerCapture(event.pointerId);
         this.dragStart = { pointerId: event.pointerId, x: event.clientX, value: this.value };
         this.closest('wb-app')?.setAttribute('data-resizing', '');
-    };
+    }
 
-    private onPointerMove = (event: PointerEvent): void => {
+    @listen('pointermove')
+    protected onPointerMove(event: PointerEvent): void {
         if (event.pointerId === this.dragStart?.pointerId) {
             this.resize(this.dragStart.value + (event.clientX - this.dragStart.x) * this.direction);
         }
-    };
+    }
 
-    private onPointerEnd = (event: PointerEvent): void => {
+    @listen('pointerup')
+    @listen('pointercancel')
+    @listen('lostpointercapture')
+    protected onPointerEnd(event: PointerEvent): void {
         if (event.pointerId === this.dragStart?.pointerId) {
             this.end();
         }
-    };
+    }
+
+    @listen('keydown')
+    protected onKeyDown(event: KeyboardEvent): void {
+        const step = event.shiftKey ? 64 : 16;
+        const move = { ArrowLeft: -step, ArrowRight: step }[event.key];
+        if (move !== undefined) {
+            this.resize(this.value + move * this.direction);
+        } else if (event.key === 'Home' || event.key === 'End') {
+            this.resize(event.key === 'Home' ? this.min : this.max);
+        } else {
+            return;
+        }
+        event.preventDefault();
+    }
 
     private end(): void {
         this.dragStart = undefined;
@@ -51,40 +70,15 @@ export class Splitter extends Component {
         }
     }
 
-    private onKeyDown = (event: KeyboardEvent): void => {
-        const step = event.shiftKey ? 64 : 16;
-        const move = { ArrowLeft: -step, ArrowRight: step }[event.key];
-        if (move !== undefined) {
-            this.resize(this.value + move * this.direction);
-        } else if (event.key === 'Home' || event.key === 'End') {
-            this.resize(event.key === 'Home' ? this.min : this.max);
-        } else {
-            return;
-        }
-        event.preventDefault();
-    };
-
     connectedCallback(): void {
         super.connectedCallback();
         this.setAttribute('role', 'separator');
         this.setAttribute('aria-orientation', 'vertical');
         this.setAttribute('tabindex', '0');
-        this.addEventListener('keydown', this.onKeyDown);
-        this.addEventListener('pointerdown', this.onPointerDown);
-        this.addEventListener('pointermove', this.onPointerMove);
-        this.addEventListener('pointerup', this.onPointerEnd);
-        this.addEventListener('pointercancel', this.onPointerEnd);
-        this.addEventListener('lostpointercapture', this.onPointerEnd);
     }
 
     disconnectedCallback(): void {
         this.end();
-        this.removeEventListener('keydown', this.onKeyDown);
-        this.removeEventListener('pointerdown', this.onPointerDown);
-        this.removeEventListener('pointermove', this.onPointerMove);
-        this.removeEventListener('pointerup', this.onPointerEnd);
-        this.removeEventListener('pointercancel', this.onPointerEnd);
-        this.removeEventListener('lostpointercapture', this.onPointerEnd);
         super.disconnectedCallback();
     }
 

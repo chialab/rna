@@ -95,6 +95,8 @@ export default function (options) {
     const config = resolveConfig(options.config);
     /** @type {string | undefined} */
     let preview;
+    /** @type {Promise<Map<string, string>> | undefined} */
+    let markdown;
 
     return [
         ...markdownPlugins(options),
@@ -143,7 +145,11 @@ export default function (options) {
                 filter: { id: [new RegExp(`^\0${CONFIG_ID}$`), new RegExp(`^\0${INDEX_ID}$`)] },
                 handler(id) {
                     if (id === `\0${INDEX_ID}`) {
-                        return indexModule(options);
+                        // The pages are rendered in Node with the entries only: the stories are imported in the
+                        // browser, and their modules (and the libraries of the components) stay out of the server.
+                        return this.environment.config.consumer === 'server'
+                            ? `export const entries = ${literal(indexOf(options).entries)};\nexport const importers = {};\n`
+                            : indexModule(options);
                     }
                     return Object.entries({ ...config, route: options.route, tests: !!options.tests })
                         .map(
@@ -195,6 +201,9 @@ export default function (options) {
                 // VitePress builds the client and the server one at a time: only the client has the page of the frame.
                 if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
                     preview = this.emitFile({ type: 'chunk', id: PREVIEW_MAIN, name: 'csf-preview' });
+                    // The markdown of the docs pages is rendered by a build of its own: alongside the client.
+                    markdown = docsMarkdown(options);
+                    markdown.catch(() => {});
                 }
             },
 
@@ -208,7 +217,9 @@ export default function (options) {
                     source: previewHtml(`${this.environment.config.base}${this.getFileName(preview)}`),
                 });
                 preview = undefined;
-                for (const [id, source] of await docsMarkdown(options)) {
+                const pages = markdown;
+                markdown = undefined;
+                for (const [id, source] of await (pages ?? docsMarkdown(options))) {
                     this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
                 }
             },

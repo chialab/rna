@@ -38,3 +38,21 @@ describe('the plugins of the site', () => {
         expect(config.ssr?.noExternal).toEqual(['@chialab/vitepress-plugin-csf', '@chialab/vite-plugin-csf']);
     });
 });
+
+describe('the index of the entries', () => {
+    it('has no modules of the stories in the render of the pages', async () => {
+        const { default: plugins } = await import('../lib/plugin.js');
+        const plugin = /** @type {import('vite').Plugin} */ (
+            plugins(resolveOptions({ root: '/project', stories: [] })).find(
+                (item) => item.name === 'vitepress-plugin-csf'
+            )
+        );
+        const load = /** @type {{ handler: (this: unknown, id: string) => string }} */ (plugin.load).handler;
+        const server = load.call(
+            { environment: { config: { consumer: 'server' } } },
+            '\0virtual:vitepress-plugin-csf/index'
+        );
+        expect(server).toContain('export const importers = {};');
+        expect(server).not.toContain('?csf');
+    });
+});

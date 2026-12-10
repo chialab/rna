@@ -90,22 +90,30 @@ function componentText(component) {
 }
 
 /**
- * The sidebar of VitePress of the entries: a section for the first segment of the titles, a collapsed group for every
- * component, with its docs page and its stories. A docs page alone in its title is a link of its own.
- * @param {IndexEntry[]} entries
+ * The prefix of the ids of the entries of a component: the ids are `<title>--<name>`.
+ * @param {SidebarComponent} component
+ */
+const prefixOf = (component) => `${component.entries[0]?.id.split('--')[0]}--`;
+
+/**
+ * The sidebar of VitePress of the entries, with the given component open: a section for the first segment of the
+ * titles, and a link for every component, to its first entry. The open component is a group with its docs page and its
+ * stories. A docs page alone in its title is a link of its own.
+ * @param {{ label: string; components: SidebarComponent[] }[]} toc
+ * @param {SidebarComponent} [open]
  * @returns {DefaultTheme.SidebarItem[]}
  */
-export function buildSidebar(entries) {
-    return buildToc(entries).map((section) => ({
+const sidebarOf = (toc, open) =>
+    toc.map((section) => ({
         text: escapeHtml(section.label),
         items: section.components.map((component) => {
             const [first] = component.entries;
-            if (component.entries.length === 1 && first?.type === 'docs') {
-                return { text: componentText(component), link: `${route}${first.id}` };
+            if (component !== open || (component.entries.length === 1 && first?.type === 'docs')) {
+                return { text: componentText(component), link: `${route}${first?.id}` };
             }
             return {
                 text: componentText(component),
-                collapsed: true,
+                collapsed: false,
                 items: component.entries.map((entry) => ({
                     text: escapeHtml(entry.type === 'docs' ? 'Docs' : entry.name),
                     link: `${route}${entry.id}`,
@@ -113,6 +121,52 @@ export function buildSidebar(entries) {
             };
         }),
     }));
+
+/**
+ * The sidebars of VitePress of the entries, by path: the pages of a component (`<route><title>--`) have the sidebar with
+ * the component open, the other pages the one with every component closed. Every page renders its sidebar, also in
+ * the build: the stories of the other components are not in it, or every page would carry all the stories of the site.
+ * @param {IndexEntry[]} entries
+ * @returns {DefaultTheme.SidebarMulti}
+ */
+export function buildSidebar(entries) {
+    const toc = buildToc(entries);
+    const closed = sidebarOf(toc);
+    /** @type {DefaultTheme.SidebarMulti} */
+    const sidebar = {};
+    for (const component of toc.flatMap((section) => section.components)) {
+        sidebar[`${route}${prefixOf(component)}`] = sidebarOf(toc, component);
+    }
+    // VitePress takes the first path that matches among the ones with the most segments, in this order.
+    sidebar[route] = closed;
+    sidebar['/'] = closed;
+    return sidebar;
+}
+
+/**
+ * The sidebars that the pages are rendered with, in the build and before the site starts in the browser: only the
+ * section of the component of the page, with the component open, or the sections alone in the other pages. The site
+ * then shows the whole sidebar (`buildSidebar`): the pages do not carry the links of the whole site in their HTML.
+ * @param {IndexEntry[]} entries
+ * @returns {DefaultTheme.SidebarMulti}
+ */
+export function buildInitialSidebar(entries) {
+    const toc = buildToc(entries);
+    /** @type {DefaultTheme.SidebarMulti} */
+    const sidebar = {};
+    for (const section of toc) {
+        for (const component of section.components) {
+            const [current] = sidebarOf([{ ...section, components: [component] }], component);
+            sidebar[`${route}${prefixOf(component)}`] = current ? [current] : [];
+        }
+    }
+    const sections = toc.map((section) => ({
+        text: escapeHtml(section.label),
+        link: `${route}${section.components[0]?.entries[0]?.id}`,
+    }));
+    sidebar[route] = sections;
+    sidebar['/'] = sections;
+    return sidebar;
 }
 
 /**

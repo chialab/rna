@@ -4,7 +4,7 @@ The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web
 
 - A page for every story: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the address of the page), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
 - A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin).
-- The sidebar: sections, components and their entries, with the badges of the tags and the configured order. `[` and `]` move to the previous and the next entry.
+- The sidebar: sections, components and their entries, with the badges of the tags and the configured order. `[` and `]` move to the previous and the next entry. The pages are built with the section of their component only, and the browser then shows the whole sidebar: the HTML of a page does not carry the links of the whole site.
 
 ## Install
 

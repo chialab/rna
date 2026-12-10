@@ -45,11 +45,12 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(story).not.toContain('class="VPDoc');
     });
 
-    it('lists the entries in the sidebar, with the badges of their tags', async () => {
+    it('writes the sidebar of the section of the page only, with the badges of its tags', async () => {
         const html = await output('components/fixture-button--docs.html');
         const sidebar = html.slice(html.indexOf('class="VPSidebar'));
-        expect(sidebar.indexOf('Foundations')).toBeLessThan(sidebar.indexOf('Fixture'));
+        expect(sidebar).toContain('href="/components/fixture-button--primary-action.html"');
         expect(sidebar).toContain('<span class="VPBadge warning">Beta</span>');
+        expect(sidebar).not.toContain('Foundations');
         expect(sidebar).not.toContain('fixture-button--hidden');
     });
 
@@ -145,6 +146,16 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await section.locator('summary').click();
             await section.getByRole('button', { name: 'Run' }).click();
             await tab.getByText('No violations found.').waitFor({ timeout: 20_000 });
+            expect(errors).toEqual([]);
+        });
+
+        it('shows the whole sidebar in the browser, in the configured order', async () => {
+            const { tab, errors } = await page('/components/fixture-button--docs.html');
+            const sidebar = tab.locator('.VPSidebar');
+            await sidebar.getByText('Foundations').waitFor({ timeout: 10_000 });
+            const text = await sidebar.innerText();
+            expect(text.indexOf('Foundations')).toBeLessThan(text.indexOf('Fixture'));
+            await expect(sidebar.getByRole('link', { name: 'Primary Action' }).count()).resolves.toBe(1);
             expect(errors).toEqual([]);
         });
 

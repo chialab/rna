@@ -6,12 +6,24 @@ import ArgTypes from './arg-types.js';
 import CopyMarkdown from './copy-markdown.js';
 import LinkTo from './link-to.js';
 import { loadClosedSections } from './section.js';
-import { buildSidebar, sidebarEntries } from './sidebar.js';
+import { buildInitialSidebar, buildSidebar, sidebarEntries } from './sidebar.js';
 import { loadGlobals, onStorage, usePageUrl } from './state.js';
 import Story from './story.js';
 import StoryPage from './story-page.js';
 import { connectTests } from './tests.js';
 import { DesignToken, TokenGrid } from './tokens.js';
+
+/**
+ * @import { Ref } from 'vue'
+ * @import { SiteData } from 'vitepress'
+ */
+
+/** The data of the site, from `enhanceApp`: the layout gives it the whole sidebar once the page is in the browser. */
+let site = /** @type {Ref<SiteData> | undefined} */ (undefined);
+
+/** Whether the site has the sidebar of the theme, and not one of its own. */
+let themeSidebar = false;
+
 import 'virtual:vitepress-plugin-csf/theme.css';
 import './style.css';
 
@@ -57,6 +69,12 @@ const Layout = defineComponent({
         };
 
         onMounted(() => {
+            if (site && themeSidebar) {
+                site.value = {
+                    ...site.value,
+                    themeConfig: { ...site.value.themeConfig, sidebar: buildSidebar(entries) },
+                };
+            }
             loadGlobals();
             loadClosedSections();
             connectTests();
@@ -84,11 +102,14 @@ export default {
     extends: DefaultTheme,
     Layout,
     enhanceApp({ app, siteData }) {
-        // The data of the site is read-only: a copy with the sidebar replaces it. A sidebar of the site wins.
+        // The data of the site is read-only: a copy with the sidebar replaces it. A sidebar of the site wins. The pages
+        // are rendered, and then hydrated, with the sidebar of their section; the layout then shows the whole one.
         const { themeConfig } = siteData.value;
+        site = siteData;
+        themeSidebar = !themeConfig.sidebar;
         siteData.value = {
             ...siteData.value,
-            themeConfig: { ...themeConfig, sidebar: themeConfig.sidebar ?? buildSidebar(entries) },
+            themeConfig: { ...themeConfig, sidebar: themeConfig.sidebar ?? buildInitialSidebar(entries) },
         };
         app.component('Story', Story);
         app.component('StoryPage', StoryPage);

@@ -7,8 +7,17 @@ export default {
             element.textContent = label;
             element.style.font = '16px monospace';
             canvasElement.append(element);
-            return () => element.remove();
+            // The stories that are mounted: the tests unmount them.
+            globalThis.mounted ??= new Set();
+            globalThis.mounted.add(element);
+            return () => {
+                globalThis.mounted.delete(element);
+                element.remove();
+            };
         },
     },
-    decorators: [(story) => `(${story()})`],
+    // The decorator of the project reads its args; the preview adds its own args and parameters.
+    args: { open: '(', close: ')' },
+    parameters: { brackets: { close: ']' } },
+    decorators: [(story, { args }) => `${args.open}${story()}${args.close}`],
 };

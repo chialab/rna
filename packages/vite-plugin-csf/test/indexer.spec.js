@@ -144,6 +144,15 @@ describe('parseCsf', () => {
         expect(Object.keys(extractSources('meta.stories.ts', code))).toEqual(['Story']);
     });
 
+    test('does not read the meta exported with another name as a story', () => {
+        const code = `
+            const meta = { title: 'A/B' };
+            export { meta as default, meta as Meta };
+            export const Story = {};
+            `;
+        expect(parseCsf('meta.stories.ts', code)?.stories.map((story) => story.exportName)).toEqual(['Story']);
+    });
+
     test('skips the exports of other modules', () => {
         const parsed = parseCsf(
             'reexport.stories.ts',

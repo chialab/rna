@@ -16,9 +16,15 @@ async function render(source, components = {}) {
 }
 
 describe('renderToString', () => {
-    it('writes the headings, downleveled after a bold h2', async () => {
-        expect(await render('# Title\n\n## Lead\n\n### Section\n\nText.')).toBe(
-            '# Title\n\n**Lead**\n\n## Section\n\nText.\n'
+    it('writes the subtitle of a page as bold text, and the other headings a level up', async () => {
+        expect(await render('# Title\n\n## Lead\n\n### Section\n\n#### Part\n\n## More\n\nText.')).toBe(
+            '# Title\n\n**Lead**\n\n## Section\n\n### Part\n\n**More**\n\nText.\n'
+        );
+    });
+
+    it('keeps the headings of a page without a subtitle', async () => {
+        expect(await render('# Title\n\nIntro.\n\n## Section\n\n### Part\n\nText.')).toBe(
+            '# Title\n\nIntro.\n\n## Section\n\n### Part\n\nText.\n'
         );
     });
 
@@ -72,7 +78,7 @@ describe('renderToString', () => {
             '<details className="notes" title={\'say "hi"\'}>\n<summary><strong>Notes</strong> a < b</summary>\n\n<div>\n\n#### Objective\n\nSome `code`:\n\n```ts\nconst a = 1;\n```\n\n</div>\n</details>'
         );
         expect(markdown).toBe(
-            '<details class="notes" title="say &quot;hi&quot;">\n<summary><strong>Notes</strong> a &lt; b</summary>\n\n### Objective\n\nSome `code`:\n\n```ts\nconst a = 1;\n```\n\n</details>\n'
+            '<details class="notes" title="say &quot;hi&quot;">\n<summary><strong>Notes</strong> a &lt; b</summary>\n\n#### Objective\n\nSome `code`:\n\n```ts\nconst a = 1;\n```\n\n</details>\n'
         );
     });
 

@@ -328,20 +328,16 @@ function toMdast(vnode, markdown = false) {
     const children = () => toMdast(props.children);
     const phrasing = () => toPhrasing(children());
     switch (vnode.type) {
+        // The headings keep their level here: `subtitled` changes them in a page with a subtitle.
         case 'h1':
-            return [{ type: 'heading', depth: 1, children: phrasing() }];
-        // Use a bold paragraph instead of a heading for a better Markdown preview in GitHub and VS Code.
-        // Then, downlevel the rest of the headings to avoid skipping heading levels.
         case 'h2':
-            return [{ type: 'paragraph', children: [{ type: 'strong', children: phrasing() }] }];
         case 'h3':
-            return [{ type: 'heading', depth: 2, children: phrasing() }];
         case 'h4':
-            return [{ type: 'heading', depth: 3, children: phrasing() }];
         case 'h5':
-            return [{ type: 'heading', depth: 4, children: phrasing() }];
         case 'h6':
-            return [{ type: 'heading', depth: 5, children: phrasing() }];
+            return [
+                { type: 'heading', depth: /** @type {1|2|3|4|5|6} */ (Number(vnode.type[1])), children: phrasing() },
+            ];
         case 'p':
             return [{ type: 'paragraph', children: phrasing() }];
         case 'strong':
@@ -450,6 +446,37 @@ const text = (node, parent, state, info) =>
         .replace(/(^|[^\\])((?:\\\\)*)\\&(?!#|[A-Za-z][A-Za-z0-9]*;)/g, '$1$2&');
 
 /**
+ * The headings of a page with a subtitle (a level 2 heading right after the title): the subtitle, and every level 2
+ * heading, is a bold paragraph, for a better preview in GitHub and VS Code, and the rest of the headings go up a level,
+ * not to skip one. A page without a subtitle keeps its headings, sections of level 2 included.
+ * @param {Root} tree
+ */
+function subtitled(tree) {
+    const title = tree.children.findIndex((node) => node.type === 'heading' && node.depth === 1);
+    const next = tree.children[title + 1];
+    if (title === -1 || next?.type !== 'heading' || next.depth !== 2) {
+        return;
+    }
+    /** @param {Nodes} node */
+    const visit = (node) => {
+        if (!('children' in node)) {
+            return;
+        }
+        node.children = node.children.map((child) => {
+            if (child.type !== 'heading' || child.depth === 1) {
+                visit(child);
+                return child;
+            }
+            if (child.depth === 2) {
+                return { type: 'paragraph', children: [{ type: 'strong', children: child.children }] };
+            }
+            return { ...child, depth: /** @type {1|2|3|4|5} */ (child.depth - 1) };
+        });
+    };
+    visit(tree);
+}
+
+/**
  * Convert a React virtual node to a Markdown string.
  * @param {ReactNode} vnode The React virtual node to convert.
  * @returns {string} The Markdown string representation of the virtual node.
@@ -457,6 +484,7 @@ const text = (node, parent, state, info) =>
 export function renderToString(vnode) {
     /** @type {Root} */
     const tree = { type: 'root', children: toFlow(toMdast(vnode)) };
+    subtitled(tree);
     trimBreaks(tree);
     return toMarkdown(tree, {
         bullet: '-',

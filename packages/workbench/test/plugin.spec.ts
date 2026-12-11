@@ -149,7 +149,7 @@ describe('build', () => {
             '<link rel="alternate" type="text/markdown" href="https://example.com/docs/docs/fixture-button--docs.md">'
         );
         expect(html).toMatch(
-            /<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><article><h1>Button<\/h1>[\s\S]*<\/article><\/div>\s*<wb-app>/
+            /<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><article><h1>Button<\/h1>[\s\S]*<\/article><nav aria-label="On this page">[\s\S]*href="#usage">Usage<\/a>[\s\S]*<\/nav><\/div>\s*<wb-app>/
         );
         // The stories are not docs pages.
         expect(await read('fixture/button/primary/index.html')).not.toContain('wb-prerender');

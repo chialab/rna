@@ -115,9 +115,16 @@ select.vp-csf-field {
     border-bottom: 1px solid var(--vp-c-divider);
 }
 
-.vp-csf-tools-toggle {
+.vp-csf-story-actions {
+    display: flex;
     flex: none;
     gap: 0.5rem;
+}
+
+/* A button of VitePress with an icon only: square. */
+.vp-csf-icon-button {
+    width: 40px;
+    padding: 0;
 }
 
 .vp-csf-story-title {

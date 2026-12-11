@@ -207,6 +207,17 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('true');
             // The button of VitePress, `brand` while the tools are shown.
             await expect(toggle.getAttribute('class')).resolves.toMatch(/\bVPButton\b.*\bbrand\b/);
+            // Before the toggle, the link to the preview in a new tab: icons only, named for assistive technologies.
+            const header = tab.locator('.vp-csf-story-header');
+            await expect(header.getByRole('link', { name: 'Open in a new tab' }).getAttribute('target')).resolves.toBe(
+                '_blank'
+            );
+            await expect(
+                header
+                    .locator('.vp-csf-story-actions > *')
+                    .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
+            ).resolves.toEqual(['Open in a new tab', 'Tools']);
+            await expect(toggle.textContent()).resolves.toBe('');
             await toggle.click();
             await expect(toggle.getAttribute('class')).resolves.toMatch(/\balt\b/);
             await expect(panel.isVisible()).resolves.toBe(false);

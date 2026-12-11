@@ -53,7 +53,7 @@ export const groupTabs = 'wb:flex wb:gap-4 wb:border-b wb:border-(--wb-code-bord
 export const groupTab =
     'wb:cursor-pointer wb:border-0 wb:border-b-2 wb:border-transparent wb:bg-transparent wb:py-2.5 wb:font-[inherit] wb:text-[0.8125rem] wb:font-medium wb:text-(--wb-code-muted) wb:hover:text-(--wb-code-fg) wb:focus-visible:-outline-offset-2 wb:aria-selected:border-orange-500 wb:aria-selected:text-(--wb-code-fg)';
 /** The code of a tab fills the group: the group draws the frame. */
-export const groupCode = 'wb:[&_pre]:m-0 wb:[&_pre]:rounded-none wb:[&_pre]:border-0';
+export const groupCode = 'wb:[&_.wb-docs-code]:m-0 wb:[&_pre]:m-0 wb:[&_pre]:rounded-none wb:[&_pre]:border-0';
 
 export const alert =
     'wb:my-4 wb:block wb:rounded-r-lg wb:border-l-4 wb:px-4 wb:py-3 wb:[&>:last-child]:mb-0 wb:[&>:nth-child(2)]:mt-0';

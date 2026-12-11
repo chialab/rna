@@ -61,9 +61,6 @@ Read the [documentation](https://chialab.github.io/rna/) for the full list of pa
 
 | Package                                                                                         | Description                                                                          |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [`@chialab/rna`](packages/rna)                                                                  | A bundler, a server and a test runner for modern modules and applications.           |
-| [`@chialab/rna-bundler`](packages/rna-bundler)                                                  | A JavaScript, CSS and HTML bundler based on esbuild.                                 |
-| [`@chialab/rna-dev-server`](packages/rna-dev-server)                                            | A webapp server based on Web Dev Server.                                             |
 | [`@chialab/cem-analyzer`](packages/cem-analyzer)                                                | Custom Elements Manifest analyzer and generator.                                     |
 | [`@chialab/vite-plugin-cem`](packages/vite-plugin-cem)                                          | Generate a Custom Elements Manifest with Vite, in builds and in dev.                 |
 | [`@chialab/vite-plugin-commonjs`](packages/vite-plugin-commonjs)                                | Support for dynamic commonjs transformation in Vite dev server.                      |

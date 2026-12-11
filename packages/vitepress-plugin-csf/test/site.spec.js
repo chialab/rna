@@ -205,7 +205,10 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await expect(panel.getByLabel('Motion').count()).resolves.toBe(0);
             const toggle = tab.getByRole('button', { name: 'Tools' });
             await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('true');
+            // The button of VitePress, `brand` while the tools are shown.
+            await expect(toggle.getAttribute('class')).resolves.toMatch(/\bVPButton\b.*\bbrand\b/);
             await toggle.click();
+            await expect(toggle.getAttribute('class')).resolves.toMatch(/\balt\b/);
             await expect(panel.isVisible()).resolves.toBe(false);
             // For every page.
             await tab.reload();

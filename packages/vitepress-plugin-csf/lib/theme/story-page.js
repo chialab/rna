@@ -227,17 +227,19 @@ export default defineComponent({
                         h('span', { class: 'vp-csf-muted' }, `${current.title.split('/').join(' / ')} / `),
                         current.name,
                     ]),
+                    // The button of VitePress: `brand` while the tools are shown.
                     h(
-                        'button',
+                        VPButton,
                         {
                             type: 'button',
+                            theme: collapsed ? 'alt' : 'brand',
                             class: 'vp-csf-tools-toggle',
                             'aria-pressed': collapsed ? 'false' : 'true',
                             'aria-controls': 'vp-csf-panel',
                             title: collapsed ? 'Show the tools' : 'Hide the tools',
                             onClick: togglePanel,
                         },
-                        [ToolsIcon(), 'Tools']
+                        () => [ToolsIcon(), 'Tools']
                     ),
                 ]),
                 h('div', { class: ['vp-csf-stage', fixed && 'vp-csf-stage-viewport'] }, [

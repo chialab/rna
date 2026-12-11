@@ -10,7 +10,7 @@ import { button } from './ui.ts';
 const NotFound = ({ id, toc }: { id: string; toc: TocActions }): Template => {
     const suggestions = buildToc(entries, id.replace(/--.*/, '').replace(/[-/]+/g, ' ').trim())
         .flatMap((section) => section.components)
-        .flatMap((component) => component.stories)
+        .flatMap((component) => component.entries)
         .slice(0, 5);
     return (
         <div class="wb:m-auto wb:max-w-md wb:p-8 wb:text-center">

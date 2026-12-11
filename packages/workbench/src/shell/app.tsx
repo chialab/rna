@@ -348,7 +348,7 @@ export class App extends RoutedApp {
      * the click only toggles.
      */
     private toggleComponent(component: TocComponent): void {
-        const first = component.stories[0];
+        const first = component.entries[0];
         if (first && this.selected?.title !== component.title) {
             this.open(first);
         } else if (!this.expanded.delete(component.title)) {

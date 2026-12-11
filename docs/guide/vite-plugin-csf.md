@@ -429,6 +429,7 @@ The modules that a viewer of the stories (the pages that show them: [vitepress-p
 | Module | What |
 | --- | --- |
 | `@chialab/vite-plugin-csf/config` | The configuration of what a viewer shows (`PreviewConfig`: order and tags of the navigation, viewports, color vision simulations, globals), `PREVIEW_DEFAULTS`, `resolveConfig` and `defineConfig`. A viewer adds its own options, and how its tags look. |
+| `@chialab/vite-plugin-csf/toc` | The navigation of the entries (`buildToc`): sections, components and their entries, the docs page first, in the configured `order`, without the entries with a hidden tag, or the ones that a search scores, the best first; and `compareTitles`, the order of two titles. |
 | `@chialab/vite-plugin-csf/protocol` | The messages between the page of a viewer and the frame of a story (`csf:rendered`, `csf:axe-result`, `csf:resize`, `csf:update-args`, `csf:update-globals`, `csf:run-axe`), `isMessage`, `toCloneable`, and the URL of the frame (`previewUrl`, `withQuery`, `parseJsonObject`). |
 | `@chialab/vite-plugin-csf/preview` | In the frame: `applyGlobals` (theme, language, direction, reduced motion), and how the docs show a story (`docsHeight`, `docsInline`, `docsAutoplay`). |
 | `@chialab/vite-plugin-csf/elements` | The controls of the elements of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages) for the composition of the stories (`loadArgTypes`, `withElementArgTypes`): it needs its `virtual:custom-elements`. |

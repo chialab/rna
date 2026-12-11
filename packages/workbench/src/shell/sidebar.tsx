@@ -198,7 +198,7 @@ const Component = ({
                 ))}
         </summary>
         <ul class="wb:mt-0.5 wb:mb-1 wb:ml-3.5 wb:flex wb:flex-col wb:gap-px wb:border-l wb:border-zinc-300/70 wb:pl-2">
-            {component.stories.map((story) => (
+            {component.entries.map((story) => (
                 <li>
                     <Link
                         entry={story}
@@ -253,7 +253,7 @@ export const Toc = ({
                     } else if (event.key === 'Enter') {
                         // Open the best match.
                         event.preventDefault();
-                        const best = sections[0]?.components[0]?.stories[0];
+                        const best = sections[0]?.components[0]?.entries[0];
                         if (best) {
                             onOpen(best);
                         }
@@ -264,7 +264,7 @@ export const Toc = ({
             {sections.map((section) => {
                 // Pages with only a docs entry (Home, Theming, ...) are plain links, without a section of their own.
                 const pages = section.components.every(
-                    (component) => component.stories.length === 1 && component.stories[0]?.type === 'docs'
+                    (component) => component.entries.length === 1 && component.entries[0]?.type === 'docs'
                 );
                 return (
                     <section>
@@ -276,9 +276,9 @@ export const Toc = ({
                         <ul class="wb:flex wb:flex-col wb:gap-px">
                             {section.components.map((component) => (
                                 <li>
-                                    {pages && component.stories[0] ? (
+                                    {pages && component.entries[0] ? (
                                         <Link
-                                            entry={component.stories[0]}
+                                            entry={component.entries[0]}
                                             label={component.label}
                                             toc={toc}
                                         />

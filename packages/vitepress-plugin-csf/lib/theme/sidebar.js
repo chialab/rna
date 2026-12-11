@@ -1,18 +1,18 @@
 import { order, route, tags } from 'virtual:vitepress-plugin-csf/config';
-import { buildToc as buildTocOf } from '../toc.js';
+import { buildToc as buildTocOf } from '@chialab/vite-plugin-csf/toc';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
  * @import { DefaultTheme } from 'vitepress'
  */
 
-/** @typedef {import('../toc.js').SidebarComponent} SidebarComponent */
+/** @typedef {import('@chialab/vite-plugin-csf/toc').TocComponent} SidebarComponent */
 
 /** @param {string} text */
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /**
- * The entries of the sidebar, with the order and the tags of the configuration (`buildToc` of `../toc.js`).
+ * The entries of the sidebar, with the order and the tags of the configuration (`buildToc` of `@chialab/vite-plugin-csf/toc`).
  * @param {IndexEntry[]} entries
  */
 const buildToc = (entries) => buildTocOf(entries, { order, tags });

@@ -1,7 +1,7 @@
+import { compareTitles } from '@chialab/vite-plugin-csf/toc';
 import { LLMS_PLUGIN, type LlmsApi, type LlmsPage } from '@chialab/vite-plugin-csf-llms';
 import { marked } from 'marked';
 import type { Plugin } from 'vite';
-import { compareTitles } from './core/order.ts';
 import { routePath } from './core/routes.ts';
 import { prepareHeadings, tocHtml } from './docs/headings.ts';
 import { escapeHtml } from './utils.ts';

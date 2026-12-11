@@ -1,5 +1,5 @@
+import { buildToc } from '@chialab/vite-plugin-csf/toc';
 import { resolveConfig } from './options.js';
-import { buildToc } from './toc.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'

@@ -65,21 +65,21 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('<button>Save</button>');
     });
 
-    it('labels the source of a story with its name, or the name of its export', () => {
-        expect(markdown).toContain('```tsx [Primary Action]\n<button>Save</button>\n```');
-        expect(markdown).toContain('```tsx [Second button]\n<button>Cancel</button>\n```');
+    it('writes the name of a story, or the name of its export, as a heading before its source', () => {
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n<button>Save</button>\n```');
+        expect(markdown).toContain('#### Second button\n\n```tsx\n<button>Cancel</button>\n```');
     });
 
     it('renders a story without a render with the one of its meta', () => {
-        expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
+        expect(markdown).toContain('#### Danger\n\n```tsx\n<button>Delete</button>\n```');
     });
 
     it('composes the story: its render reads the parameters, its decorators apply', () => {
-        expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
+        expect(markdown).toContain('#### With Parameters\n\n```tsx\n<div><button>Parameter</button></div>\n```');
     });
 
     it('writes a source with a code fence in a longer fence', () => {
-        expect(markdown).toContain('````tsx [Markdown]\n```js\nconsole.log(1);\n```\n````');
+        expect(markdown).toContain('#### Markdown\n\n````tsx\n```js\nconsole.log(1);\n```\n````');
     });
 
     it('writes a code group as a heading for every tab', () => {
@@ -201,7 +201,7 @@ describe('the build of the app', () => {
 
     it('builds the markdown with the other environments', async () => {
         const [markdown] = await buildApp((builder) => builder.buildApp());
-        expect(markdown).toContain('```tsx [Primary Action]');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx');
     });
 
     it('builds the markdown when a buildApp of the project does not', async () => {
@@ -214,7 +214,7 @@ describe('the build of the app', () => {
         });
         // The buildApp of the project is kept.
         expect(called).toBe(true);
-        expect(markdown).toContain('```tsx [Primary Action]');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx');
     });
 
     it('fails when the markdown environment is never built', async () => {
@@ -291,13 +291,13 @@ describe('front matter', () => {
 describe('without the project annotations', () => {
     it('writes the stories without their source', async () => {
         const markdown = await build({}, []);
-        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
 
     it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
         const markdown = await build({}, [csfPlugin()]);
-        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
 });
@@ -361,7 +361,7 @@ describe('dev', () => {
                 join(fixture, 'button.mdx'),
                 join(fixture, 'missing.mdx'),
             ]);
-            expect(markdown).toContain('```tsx [Primary Action]\n<button>Save</button>\n```');
+            expect(markdown).toContain('#### Primary Action\n\n```tsx\n<button>Save</button>\n```');
             expect(markdown).toContain('### Element: `<fixture-button>`');
             expect(missing).toBeUndefined();
         } finally {

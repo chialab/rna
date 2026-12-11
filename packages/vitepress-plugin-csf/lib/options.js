@@ -34,7 +34,13 @@ import { normalizePath } from 'vite';
  * @property {string[]} stories Globs of the stories modules, relative to `root`.
  * @property {string[]} [docs] Globs of the MDX pages, relative to `root`.
  * @property {string} [root] The folder of the globs and of the modules of the options. Default: the working directory.
- * @property {string} [project] Module whose default export are the project annotations of the stories.
+ * @property {string} [project] Module whose default export are the project annotations of the stories of CSF 3.
+ * Default: `preview`.
+ * @property {string} [preview] Module whose default export is the preview of the stories (`definePreview`): the stories
+ * of CSF 4 create their meta from it, the visual tests render the stories with it, and it is the project annotations
+ * when `project` is not set.
+ * @property {string} [previewId] The specifier the stories import the preview with (`#stories/preview`), resolved to
+ * `preview` in the site, in the markdown of the pages and in the tests.
  * @property {string} [theme] Stylesheet of the stories (the design tokens of the project): the frame of the stories and
  * the pages of the docs load it.
  * @property {SiteConfig} [config] What the site shows of the stories.
@@ -137,6 +143,8 @@ export function csfPlugins(options, index = false) {
     return [
         csfPlugin({
             project: options.project && resolve(options.root, options.project),
+            preview: options.preview && resolve(options.root, options.preview),
+            previewId: options.previewId,
             ...(index ? { stories: absolute(options.stories), docs: absolute(options.docs) } : {}),
         }),
         cemPluginOf(options, absolute(options.cem?.sources ?? [])),

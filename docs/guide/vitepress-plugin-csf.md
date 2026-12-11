@@ -26,18 +26,18 @@ pnpm add -D @chialab/vitepress-plugin-csf vitepress vue
 
 ## Usage
 
-The options are shared by the config of the site and by the pages of its dynamic route: keep them in a module of their own.
+The stories are configured once, with `defineStories`, in a module of their own: the config of the site, the pages of its dynamic route, the scripts that render other pages (the READMEs) and the config of Vitest import it, and take from it what they need, without repeating the options nor creating the plugins themselves.
 
 ::: code-group
 
 ```ts[docs/.vitepress/stories.ts]
-import { defineConfig } from '@chialab/vitepress-plugin-csf';
+import { defineStories } from '@chialab/vitepress-plugin-csf';
 
-export default defineConfig({
+export default defineStories({
     root: new URL('../..', import.meta.url).pathname,
     stories: ['src/**/*.stories.ts'],
     docs: ['src/**/*.mdx'],
-    project: './.storybook/preview.ts',
+    preview: './src/preview.ts',
     theme: './src/theme.css',
     cem: { sources: ['src/**/*.ts'] },
     config: {
@@ -47,13 +47,12 @@ export default defineConfig({
 ```
 
 ```ts[docs/.vitepress/config.ts]
-import csf, { storyFiles } from '@chialab/vitepress-plugin-csf';
 import { defineConfig } from 'vitepress';
 import stories from './stories';
 
 export default defineConfig({
     title: 'Components',
-    vite: { plugins: [csf(stories)] },
+    vite: { plugins: [stories.plugins()] },
 });
 ```
 
@@ -66,17 +65,27 @@ export { default } from '@chialab/vitepress-plugin-csf/theme';
 ```
 
 ```ts[docs/components/[id].paths.ts]
-import { paths } from '@chialab/vitepress-plugin-csf';
 import stories from '../.vitepress/stories';
 
-export default paths(stories);
+export default stories.paths();
 ```
 
 :::
 
+The object of `defineStories` has:
+
+- `options`: the options, with their defaults;
+- `plugins()`: the plugins of the site, for `vite.plugins`;
+- `paths()`: the dynamic route of the pages;
+- `links()`, `storyFiles()` and `searchRender()`: the links of the pages by the id of their entry, the files of the pages of the stories and the render of the local search (see [Search](#search));
+- `markdown(input)` and `writeMarkdown(options)`: the markdown of other pages with the configuration of the site (see [Pages outside the site](#pages-outside-the-site));
+- `visualTests(options)`: a project of Vitest for the visual regression tests of the stories (see [Visual tests](#visual-tests)).
+
+The functions of the package (`vitepressCsf`, the default export, `paths`, `entryLinks`, `storyFiles`, `searchRender`, `markdownOptions`) take the options too, for a site that keeps them as a plain object (`defineConfig`).
+
 The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), and the docs pages of the dynamic route. The title, the logo, the navigation and the search are the ones of the config of VitePress.
 
-`paths` is the dynamic route of the site: the pages of a component are in a folder of its own, with its docs page at `/components/<title>/` and a page for every story at `/components/<title>/<name>` (`/components/forms-button/` and `/components/forms-button/primary` for the ids `forms-button--docs` and `forms-button--primary`). The links of the sidebar, of the footer and of `<LinkTo>` go there; `entryLink(route, entry)` gives the link of an entry, and `entryLinks(options)` the links of all the entries by their id, to rewrite other links to the pages. The args of the controls are in the query of the address of a story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
+`paths` is the dynamic route of the site: the pages of a component are in a folder of its own, with its docs page at `/components/<title>/` and a page for every story at `/components/<title>/<name>` (`/components/forms-button/` and `/components/forms-button/primary` for the ids `forms-button--docs` and `forms-button--primary`). The links of the sidebar, of the footer and of `<LinkTo>` go there; `entryLink(route, entry)` gives the link of an entry, and `stories.links()` the links of all the entries by their id, to rewrite other links to the pages. The args of the controls are in the query of the address of a story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
 
 The theme extends the default theme. To extend it further:
 
@@ -116,9 +125,17 @@ The globs of the stories modules and of the MDX pages, relative to `root`.
 
 The folder of the globs and of the modules of the options. Default: the working directory.
 
+#### `preview`
+
+The module of the preview of the stories, created with `definePreview` of [`vite-plugin-csf`](./vite-plugin-csf.md#factories-csf-4): the stories of CSF 4 create their meta from it, the [visual tests](#visual-tests) render the stories with it, and it is the project annotations of the stories of CSF 3 when `project` is not set.
+
+#### `previewId`
+
+The specifier the stories import the preview with, when they cannot import it by a path of their package (a preview at the root of a monorepo): `'#stories/preview'`. It resolves to `preview` in the site, in the markdown of the pages and in the visual tests. Map it in the `paths` of the `tsconfig.json` for its types.
+
 #### `project`
 
-The module of the project annotations of the stories, as in [`vite-plugin-csf`](./vite-plugin-csf.md).
+The module of the project annotations of the stories of CSF 3, as in [`vite-plugin-csf`](./vite-plugin-csf.md). Default: `preview`.
 
 #### `theme`
 
@@ -162,14 +179,35 @@ defineConfig({
 
 ### Pages outside the site
 
-`markdownOptions(options, input)` gives the options of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown) for the options of the site: its root, `blocks`, `noExternal` and plugins, with the ones of the stories and of the analysis of the elements (`cem`). Use it to render other pages with the same configuration, the READMEs of the packages for example, so that the site, the READMEs and the tests share one configuration:
+`writeMarkdown` writes the markdown of other MDX pages with the configuration of the site, the READMEs of the packages for example, in one build: the blocks, the plugins of the stories, of the preview and of the analysis of the elements, and the ones of the `markdown` option. The names of the pages are the paths of their markdown files in `outDir` (relative to `root`, the default), without the extension:
 
-```ts
-import markdownPlugin from '@chialab/vite-plugin-csf/markdown';
-import { markdownOptions } from '@chialab/vitepress-plugin-csf';
-import options from '../docs/.vitepress/stories.ts';
+```ts[scripts/readme.ts]
+import stories from '../docs/.vitepress/stories.ts';
 
-const plugin = markdownPlugin({ ...markdownOptions(options, input), outDir: root });
+await stories.writeMarkdown({
+    input: { 'packages/button/README': 'packages/button/src/button.mdx' },
+});
+```
+
+`markdown(input)` (or `markdownOptions(options, input)`) gives the same options to [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown), for another use of the markdown of the pages.
+
+### Visual tests
+
+`visualTests` is a project of [Vitest](https://vitest.dev/guide/projects) for the visual regression tests of the stories, with [`vitest-csf-visual-regression`](./vitest-csf-visual-regression.md) (install it): the stories of the `stories` globs, rendered with the `preview` (with `previewId`) and with the controls of the analysis of the elements, as in the site. Its options are the ones of the plugin, without `project` and `include`, and the `name` of the project (default: `visual`). The project extends the config of the root, with the browser and the options of the screenshots; Vitest concatenates the lists of the root with the ones of a project, so the `include` of the other tests goes in a project of their own:
+
+```ts[vitest.config.ts]
+import { defineConfig, mergeConfig } from 'vitest/config';
+import stories from './docs/.vitepress/stories.ts';
+
+export default defineConfig({
+    test: {
+        browser: { enabled: true /* … */ },
+        projects: [
+            { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
+            mergeConfig(stories.visualTests({ networkIdleTimeout: 30_000 }), { test: { testTimeout: 30_000 } }),
+        ],
+    },
+});
 ```
 
 ## Docs
@@ -185,17 +223,16 @@ The HTML of a page, for the clients without JavaScript and the crawlers, also ha
 
 ## Markdown for the machines
 
-The plugin publishes no markdown of its own: [`vitepress-plugin-llms`](https://github.com/okineadev/vitepress-plugin-llms) writes `llms.txt`, `llms-full.txt` and the markdown of every page, and gives the pages a "Copy page" button. Add it after the plugins of the stories, which fill the docs pages before it reads them, and leave the pages of the stories out (`storyFiles` gives their files):
+The plugin publishes no markdown of its own: [`vitepress-plugin-llms`](https://github.com/okineadev/vitepress-plugin-llms) writes `llms.txt`, `llms-full.txt` and the markdown of every page, and gives the pages a "Copy page" button. Add it after the plugins of the stories, which fill the docs pages before it reads them, and leave the pages of the stories out (`stories.storyFiles()` gives their files):
 
 ```ts[docs/.vitepress/config.ts]
-import csf, { storyFiles } from '@chialab/vitepress-plugin-csf';
 import { defineConfig } from 'vitepress';
 import llmstxt, { copyOrDownloadAsMarkdownButtons } from 'vitepress-plugin-llms';
 import stories from './stories';
 
 export default defineConfig({
     markdown: { config: (md) => md.use(copyOrDownloadAsMarkdownButtons) },
-    vite: { plugins: [csf(stories), llmstxt({ ignoreFiles: storyFiles(stories) })] },
+    vite: { plugins: [stories.plugins(), llmstxt({ ignoreFiles: stories.storyFiles() })] },
 });
 ```
 
@@ -207,14 +244,13 @@ The [local search](https://vitepress.dev/reference/default-theme-search#local-se
 
 ```ts
 // .vitepress/config.ts
-import csf, { searchRender } from '@chialab/vitepress-plugin-csf';
 import stories from './stories';
 
 export default defineConfig({
     themeConfig: {
-        search: { provider: 'local', options: { _render: searchRender(stories) } },
+        search: { provider: 'local', options: { _render: stories.searchRender() } },
     },
-    vite: { plugins: [csf(stories)] },
+    vite: { plugins: [stories.plugins()] },
 });
 ```
 

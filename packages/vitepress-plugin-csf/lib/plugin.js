@@ -256,7 +256,9 @@ export default function (options) {
                     optimizeDeps: {
                         // The project annotations are imported through a virtual module, which the dev server does not
                         // scan: their dependencies (decorators, loaders) would be found late, and the page reloaded.
-                        entries: options.project ? [normalizePath(resolve(options.root, options.project))] : [],
+                        entries: [options.project, options.preview]
+                            .filter((file) => file !== undefined)
+                            .map((file) => normalizePath(resolve(options.root, file))),
                         // The theme and the frame import the modules of the plugins.
                         exclude: ['@chialab/vitepress-plugin-csf'],
                         // Dependencies of the theme and of the frame, not of the project; axe and Shiki are loaded on

@@ -19,14 +19,6 @@
       "types": "./types/markdown.d.ts",
       "default": "./lib/markdown.js"
     },
-    "./tests": {
-      "types": "./types/tests.d.ts",
-      "default": "./lib/tests.js"
-    },
-    "./tests/protocol": {
-      "types": "./types/core/tests.d.ts",
-      "default": "./lib/core/tests.js"
-    },
     "./theme": {
       "types": "./types/theme/index.d.ts",
       "default": "./lib/theme/index.js"

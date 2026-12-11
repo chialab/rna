@@ -90,19 +90,21 @@ export const absoluteGlob = (root, glob) =>
     glob.startsWith('!') ? `!${normalizePath(resolve(root, glob.slice(1)))}` : normalizePath(resolve(root, glob));
 
 /**
- * The plugins of the markdown of the pages: the stories, and the analysis of the elements for `<ArgTypes>`.
+ * The plugins of the stories (with the index of the site, with `index`) and of the analysis of the elements: of the
+ * site, and of the markdown of the pages (`<Canvas>`, `<ArgTypes>`).
  * @param {ResolvedOptions} options
+ * @param {boolean} [index]
  * @returns {Plugin[]}
  */
-export function markdownPlugins(options) {
+export function csfPlugins(options, index = false) {
+    // Vite resolves the globs from its root: the source folder of the site.
+    const absolute = (/** @type {string[]} */ globs) => globs.map((glob) => absoluteGlob(options.root, glob));
     return [
-        csfPlugin({ project: options.project && resolve(options.root, options.project) }),
-        cemPlugin({
-            fileName: false,
-            ...options.cem,
-            // Vite resolves them from its root: the source folder of the site.
-            sources: (options.cem?.sources ?? []).map((glob) => absoluteGlob(options.root, glob)),
+        csfPlugin({
+            project: options.project && resolve(options.root, options.project),
+            ...(index ? { stories: absolute(options.stories), docs: absolute(options.docs) } : {}),
         }),
+        cemPlugin({ fileName: false, ...options.cem, sources: absolute(options.cem?.sources ?? []) }),
     ];
 }
 
@@ -118,7 +120,7 @@ export const renderOptions = (options, input) => ({
     input,
     blocks: options.blocks,
     noExternal: options.markdown?.noExternal,
-    plugins: [...(options.markdown?.plugins ?? []), ...markdownPlugins(options)],
+    plugins: [...(options.markdown?.plugins ?? []), ...csfPlugins(options)],
 });
 
 /**

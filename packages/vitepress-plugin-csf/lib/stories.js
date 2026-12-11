@@ -1,5 +1,5 @@
+import { entries, importers } from 'virtual:csf/index';
 import { project as baseProject } from 'virtual:csf/project';
-import { entries, importers } from 'virtual:vitepress-plugin-csf/index';
 import { findStory } from '@chialab/vite-plugin-csf';
 import { loadArgTypes, withElementArgTypes } from '@chialab/vite-plugin-csf/elements';
 

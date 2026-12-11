@@ -12,12 +12,5 @@ declare module 'virtual:vitepress-plugin-csf/config' {
     export const tests: boolean;
 }
 
-/** The entries of the stories and of the docs of the site. */
-declare module 'virtual:vitepress-plugin-csf/index' {
-    type IndexEntry = import('@chialab/vite-plugin-csf').IndexEntry;
-    export const entries: IndexEntry[];
-    export const importers: Record<string, () => Promise<unknown>>;
-}
-
 /** The stylesheet of the stories (`theme` option of `@chialab/vitepress-plugin-csf`). */
 declare module 'virtual:vitepress-plugin-csf/theme.css';

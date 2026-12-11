@@ -1,5 +1,5 @@
+import { entries } from 'virtual:csf/index';
 import { globalParams, globalTypes, viewports, visions } from 'virtual:vitepress-plugin-csf/config';
-import { entries } from 'virtual:vitepress-plugin-csf/index';
 import { resolveControls } from '@chialab/vite-plugin-csf';
 import { isMessage, parseJsonObject, previewUrl, withQuery } from '@chialab/vite-plugin-csf/protocol';
 import { withBase } from 'vitepress';

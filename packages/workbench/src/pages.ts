@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type CsfApi, csfApiOf } from '@chialab/vite-plugin-csf/vite';
 import { type Connect, normalizePath, type Plugin, searchForWorkspaceRoot } from 'vite';
 import { iframeTarget, routePath, WORKBENCH_PATH } from './core/routes.ts';
 import { pageTitle } from './core/title.ts';
-import { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import { escapeHtml } from './utils.ts';
 
 export { WORKBENCH_PATH };
@@ -55,7 +55,7 @@ export function pageSource(page: string): string {
 export default function pagesPlugin(options: PagesOptions): Plugin[] {
     let root = process.cwd();
     let base = '/';
-    let indexer: IndexerApi | undefined;
+    let csf: CsfApi | undefined;
     /** The id of a page for Vite: its path from the root, as if it were a file of the project. */
     const pageId = (page: string) => normalizePath(resolve(root, WORKBENCH_PATH, page));
     const pageOf = (id: string) => PAGES.find((page) => pageId(page) === id);
@@ -86,9 +86,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
             configResolved(config) {
                 root = config.root;
                 base = config.base;
-                indexer = config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as
-                    | IndexerApi
-                    | undefined;
+                csf = csfApiOf(config);
                 if (config.command === 'build' && !base.startsWith('/')) {
                     // The shell is emitted at many depths: its assets must not be relative to it.
                     throw new Error(`The workbench needs an absolute base URL, not "${base}".`);
@@ -194,7 +192,7 @@ export default function pagesPlugin(options: PagesOptions): Plugin[] {
                     delete bundle[shellFile];
                     this.emitFile({ type: 'asset', fileName: 'index.html', source: html });
                     const routes = new Map<string, string>();
-                    for (const entry of [...(indexer?.storiesIndex().entries ?? []), ...(indexer?.docsIndex() ?? [])]) {
+                    for (const entry of csf?.index().entries ?? []) {
                         const route = routePath(entry);
                         const other = routes.get(route);
                         if (other !== undefined || route.startsWith(WORKBENCH_PATH) || route.startsWith('assets/')) {

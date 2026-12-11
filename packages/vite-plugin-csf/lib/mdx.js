@@ -5,7 +5,7 @@ import { mdxFromMarkdown } from 'mdast-util-mdx';
 import { mdxjs } from 'micromark-extension-mdxjs';
 import { globSync } from 'tinyglobby';
 import { toId } from './ids.js';
-import { parseCsf, readStoriesModule, storyEntries, toImportPath } from './indexer.js';
+import { parseCsf, readStoriesModule, staticValue, storyEntries, toImportPath } from './indexer.js';
 
 const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
 
@@ -27,27 +27,6 @@ const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
  * ESTree nodes of the imports and of the expressions of the attributes of an MDX page, untyped here.
  * @typedef {any} EstreeNode
  */
-
-/**
- * The value of an ESTree expression made of literals: a string, a template literal without expressions, an array of
- * them. `undefined` for anything else.
- * @param {EstreeNode} node
- * @returns {unknown}
- */
-function literal(node) {
-    switch (node?.type) {
-        case 'Literal':
-            return node.value;
-        case 'TemplateLiteral':
-            return node.expressions.length
-                ? undefined
-                : node.quasis.map((/** @type {EstreeNode} */ quasi) => quasi.value.cooked).join('');
-        case 'ArrayExpression':
-            return node.elements.map(literal);
-        default:
-            return undefined;
-    }
-}
 
 /**
  * The first `<Meta>` element of the page.
@@ -108,7 +87,7 @@ export function parseMdx(code) {
             typeof value === 'object'
                 ? /** @type {EstreeNode} */ (value?.data?.estree)?.body[0]?.expression
                 : undefined;
-        const resolved = typeof value === 'string' ? value : literal(expression);
+        const resolved = typeof value === 'string' ? value : staticValue(expression);
         if (name === 'title' && typeof resolved === 'string') {
             parsed.title = resolved;
         } else if (name === 'tags' && Array.isArray(resolved)) {
@@ -220,18 +199,6 @@ function parseMdxFile(file) {
 }
 
 /**
- * The entries of the MDX pages found by the globs, in the order of their paths (see `readDocsPage`).
- * @param {string} root
- * @param {string[]} docs
- * @returns {IndexEntry[]}
- */
-export function buildDocsIndex(root, docs) {
-    return globSync(docs, { cwd: root, absolute: true })
-        .sort()
-        .flatMap((file) => readDocsPage(root, file)?.entry ?? []);
-}
-
-/**
  * The index of the files found by the globs, in the order of their paths: an MDX page is a docs entry followed by the
  * stories of its `<Meta of={...} />`, a stories module its stories. A story is indexed once, also when more pages show
  * it. The import paths are the ones of the stories modules of the entries.
@@ -266,43 +233,4 @@ export function buildIndex(root, globs) {
         }
     }
     return { entries: [...entries.values()], importPaths: [...importPaths] };
-}
-
-/**
- * A node of the tree of the index, in the shape of the items of the sidebar of VitePress.
- * @typedef {Object} IndexTreeItem
- * @property {string} text
- * @property {string} [link]
- * @property {IndexTreeItem[]} [items]
- * @property {boolean} [collapsed]
- */
-
-/**
- * The tree of the entries, by the segments of their titles (`Components/Button`: `Components` › `Button`): the node of a
- * title has an item for every entry with that title (`Docs`, then the stories), linked to `<route><id>`.
- * @param {IndexEntry[]} entries
- * @param {string} [route] The path of the pages of the entries: `/components/`.
- * @returns {IndexTreeItem[]}
- */
-export function buildIndexTree(entries, route = '/') {
-    /** @type {IndexTreeItem[]} */
-    const tree = [];
-    for (const entry of entries) {
-        let level = tree;
-        /** @type {IndexTreeItem | undefined} */
-        let node;
-        for (const segment of entry.title.split('/').map((part) => part.trim())) {
-            node = level.find((child) => child.text === segment && child.items);
-            if (!node) {
-                node = { text: segment, items: [] };
-                level.push(node);
-            }
-            level = /** @type {IndexTreeItem[]} */ (node.items);
-        }
-        if (node) {
-            node.collapsed = true;
-        }
-        level.push({ text: entry.name, link: `${route}${entry.id}` });
-    }
-    return tree;
 }

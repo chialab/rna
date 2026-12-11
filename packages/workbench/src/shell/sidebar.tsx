@@ -1,5 +1,5 @@
+import { entries } from 'virtual:csf/index';
 import { brand, commit, globalTypes, links, tags as tagStyles, title, version } from 'virtual:workbench/config';
-import { entries } from 'virtual:workbench/index';
 import type { Template } from '@chialab/dna';
 import type { Args, IndexEntry } from '@chialab/vite-plugin-csf';
 import { highlightParts } from '../core/fuzzy.ts';

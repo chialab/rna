@@ -4,7 +4,7 @@ import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
 import { docsMarkdown, forgetDocs, takeDocsMarkdown } from './docs.js';
-import { indexOf, markdownPlugins, resolveConfig } from './options.js';
+import { csfPlugins, resolveConfig } from './options.js';
 
 /**
  * @import { Plugin } from 'vite'
@@ -15,7 +15,6 @@ import { indexOf, markdownPlugins, resolveConfig } from './options.js';
 export const PREVIEW_PAGE = '__csf/preview.html';
 
 const CONFIG_ID = 'virtual:vitepress-plugin-csf/config';
-const INDEX_ID = 'virtual:vitepress-plugin-csf/index';
 const THEME_ID = 'virtual:vitepress-plugin-csf/theme.css';
 const EMPTY_THEME = normalizePath(fileURLToPath(new URL('./preview/empty.css', import.meta.url)));
 const PREVIEW_MAIN = normalizePath(fileURLToPath(new URL('./preview/main.js', import.meta.url)));
@@ -93,29 +92,12 @@ function moduleStyles(moduleInfo, entry, styles) {
 const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
 
 /**
- * The source of `virtual:vitepress-plugin-csf/index`: the entries of the globs of the stories and of the docs (the
- * `?csf` imports of `@chialab/vite-plugin-csf`), every entry once.
- * @param {ResolvedOptions} options
- */
-function indexModule(options) {
-    const globs = [...options.docs, ...options.stories].map(
-        (glob) => `${normalizePath(resolve(options.root, glob))}?csf`
-    );
-    return `${globs.map((glob, i) => `import * as index${i} from ${literal(glob)};`).join('\n')}
-
-const indexes = [${globs.map((_, i) => `index${i}`).join(', ')}];
-export const entries = [...new Map(indexes.flatMap((index) => index.entries).map((entry) => [entry.id, entry])).values()];
-export const importers = Object.assign({}, ...indexes.map((index) => index.importers));
-`;
-}
-
-/**
  * CSF and MDX in a VitePress site, as plugins of its Vite:
  * - `virtual:vitepress-plugin-csf/config`: the CSF configuration, with its defaults, and the route of the pages;
- * - `virtual:vitepress-plugin-csf/index`: the entries of the stories and of the docs;
  * - `virtual:vitepress-plugin-csf/theme.css`: the stylesheet of the stories;
  * - the page of the frame of the stories (`__csf/preview.html`) and the markdown of the docs pages (`docs/<id>.md`);
- * - the stories (`@chialab/vite-plugin-csf`), the analysis of the elements (`@chialab/vite-plugin-cem`) and the tests.
+ * - the stories and their index, `virtual:csf/index` (`@chialab/vite-plugin-csf`), the analysis of the elements
+ *   (`@chialab/vite-plugin-cem`) and the tests.
  * @param {ResolvedOptions} options
  * @returns {Plugin[]}
  */
@@ -129,7 +111,7 @@ export default function (options) {
     let markdown;
 
     return [
-        ...markdownPlugins(options),
+        ...csfPlugins(options, true),
         {
             name: 'vitepress-plugin-csf',
 
@@ -170,20 +152,13 @@ export default function (options) {
             },
 
             resolveId: {
-                filter: { id: [new RegExp(`^${CONFIG_ID}$`), new RegExp(`^${INDEX_ID}$`)] },
+                filter: { id: new RegExp(`^${CONFIG_ID}$`) },
                 handler: (id) => `\0${id}`,
             },
 
             load: {
-                filter: { id: [new RegExp(`^\0${CONFIG_ID}$`), new RegExp(`^\0${INDEX_ID}$`)] },
-                handler(id) {
-                    if (id === `\0${INDEX_ID}`) {
-                        // The pages are rendered in Node with the entries only: the stories are imported in the
-                        // browser, and their modules (and the libraries of the components) stay out of the server.
-                        return this.environment.config.consumer === 'server'
-                            ? `export const entries = ${literal(indexOf(options).entries)};\nexport const importers = {};\n`
-                            : indexModule(options);
-                    }
+                filter: { id: new RegExp(`^\0${CONFIG_ID}$`) },
+                handler() {
                     return Object.entries({ ...config, route: options.route, tests: !!options.tests })
                         .map(
                             ([key, value]) =>
@@ -290,8 +265,6 @@ export default function (options) {
                 },
             },
         },
-        ...(options.tests
-            ? [testsPlugin(options.tests === true ? {} : options.tests, () => indexOf(options).importPaths)]
-            : []),
+        ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
     ];
 }

@@ -1,5 +1,5 @@
+import { entries } from 'virtual:csf/index';
 import { globalParams, globalTypes } from 'virtual:vitepress-plugin-csf/config';
-import { entries } from 'virtual:vitepress-plugin-csf/index';
 import { docsAutoplay, docsHeight, docsInline } from '@chialab/vite-plugin-csf/preview';
 import { isMessage, previewUrl } from '@chialab/vite-plugin-csf/protocol';
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';

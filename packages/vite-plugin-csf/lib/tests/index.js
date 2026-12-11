@@ -3,6 +3,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { globSync } from 'tinyglobby';
 import { normalizePath } from 'vite';
 import { parseCsf } from '../indexer.js';
+import { csfApiOf } from '../plugin.js';
 import { emptySnapshot, REQUEST_EVENT, SNAPSHOT_EVENT } from './protocol.js';
 
 /**
@@ -103,15 +104,14 @@ export const TESTS_PLUGIN = 'vite-plugin-csf:tests';
 
 /**
  * The Vitest runner of the dev server, for the page of a viewer, over the websocket of Vite (`./tests/protocol`). The
- * test files are the ones of the `vitest` field of the stories (and of their meta). The page asks to list or run them
+ * test files are the ones of the `vitest` field of the stories (and of their meta) of the index of
+ * `@chialab/vite-plugin-csf/vite`, which the config must have. The page asks to list or run them
  * and gets the results as they come. Vitest is created on the first run, with its own server (and, in browser mode,
  * its own browser).
  * @param {TestsOptions} options
- * @param {(config: ResolvedConfig) => string[]} importPathsOf The import paths of the stories modules, read again
- * every time the tests are listed.
  * @returns {Plugin}
  */
-export default function testsPlugin(options, importPathsOf) {
+export default function testsPlugin(options = {}) {
     /**
      * The close of the Vitest of each server (a restart configures a new server before the old one closes).
      * @type {WeakMap<ResolvedConfig, () => Promise<void>>}
@@ -169,7 +169,7 @@ export default function testsPlugin(options, importPathsOf) {
              * @returns {boolean}
              */
             const list = () => {
-                const importPaths = importPathsOf(server.config);
+                const importPaths = csfApiOf(server.config)?.index().importPaths ?? [];
                 stories = new Set(importPaths);
                 const modules = collectTests(root, importPaths);
                 const declarations = Object.entries(modules).flatMap(([importPath, module]) => [

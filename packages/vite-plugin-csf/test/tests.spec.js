@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { buildStoriesIndex } from '../lib/indexer.js';
+import csfPlugin from '../lib/plugin.js';
 import testsPlugin, { collectTests, matchTests } from '../lib/tests/index.js';
 import { REQUEST_EVENT, SNAPSHOT_EVENT, summarize, testsOfEntry } from '../lib/tests/protocol.js';
 
@@ -22,7 +22,8 @@ const root = fileURLToPath(new URL('./fixture', import.meta.url));
  * @returns {Plugin[]}
  */
 const plugins = (config) => [
-    testsPlugin({ config: `tests/${config}` }, () => buildStoriesIndex(root, ['tests/**/*.stories.js']).importPaths),
+    csfPlugin({ stories: ['tests/**/*.stories.js'] }),
+    testsPlugin({ config: `tests/${config}` }),
 ];
 
 /**

@@ -1,7 +1,7 @@
+import { entries, importers } from 'virtual:csf/index';
 import { project as baseProject } from 'virtual:csf/project';
 import { load } from 'virtual:custom-elements';
 import { globalParams, globalTypes } from 'virtual:workbench/config';
-import { entries, importers } from 'virtual:workbench/index';
 import { Component, customElement, observe, property, state, type Template } from '@chialab/dna';
 import {
     type Args,

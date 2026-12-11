@@ -1,4 +1,4 @@
-import { entries } from 'virtual:vitepress-plugin-csf/index';
+import { entries } from 'virtual:csf/index';
 import DefaultTheme from 'vitepress/theme';
 import { defineComponent, h, onBeforeUnmount, onMounted } from 'vue';
 import ArgTypes from './arg-types.js';

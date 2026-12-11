@@ -1,5 +1,5 @@
+import { entries, sources } from 'virtual:csf/index';
 import { globalParams, globalTypes, layout, title, visions } from 'virtual:workbench/config';
-import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { focusTrapBehavior, keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';

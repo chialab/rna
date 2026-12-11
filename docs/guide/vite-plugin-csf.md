@@ -103,27 +103,30 @@ export default defineConfig({
     plugins: [
         csfPlugin({
             project: './.stories/project.ts',
+            stories: ['src/**/*.stories.ts'],
+            docs: ['src/**/*.mdx'],
         }),
     ],
 });
 ```
 
-The pages import the index of a glob of MDX pages and stories modules, and the project annotations (add `@chialab/vite-plugin-csf/client` to the `types` of the `tsconfig.json` for their types):
+The pages import the index of the stories and of the MDX pages, and the project annotations (add `@chialab/vite-plugin-csf/client` to the `types` of the `tsconfig.json` for their types):
 
 ```ts
-import { entries, importers, mountStory, sources, tree } from '../src/**/*.{mdx,stories.ts}?csf';
+import { entries, importers, sources } from 'virtual:csf/index';
 ```
 
 - `entries`: the static index, read from the sources without running them. An MDX page is a `docs` entry followed by the stories of its `<Meta of={...} />`, a stories module its stories; a story is indexed once, also when more pages show it. The `title`, `id`, `name` and `tags` must be static: literals, or constants of the module. The stories are the named exports of the module, but the meta: the exports of other modules (`export { Story } from './other.stories'`) are not read.
-- `importers` and `sources`: a lazy `import()` of each stories module and of the source code of its stories.
-- `tree`: the entries in the shape of the [sidebar of VitePress](https://vitepress.dev/reference/default-theme-sidebar): a node for every segment of the titles (`Components/Button`: `Components` › `Button`), with an item for every entry (`Docs`, then the stories), linked to `<route><id>`.
-- `loadStory(id)` finds a story in the index, imports and composes it with the project annotations; `mountStory(id, element)` also renders it with the adapter and returns its source and a cleanup function. They import the composition and the project annotations only when they are called: a page that only reads the index (rendered on the server too) does not run them.
+- `importers`: a lazy `import()` of each stories module, and of each MDX page with `pages`.
+- `sources`: with `sources`, a lazy `import()` of the source code of the stories of each stories module.
+
+In the environments that render the pages on the server (the SSR of VitePress), `importers` and `sources` are empty: the stories are not imported there.
 
 `virtual:csf/project` is the project annotations (`project`).
 
 A new file, or a change of the title or of the stories of a file, updates the index and reloads the pages in dev.
 
-In Node, `buildIndex` (the entries and the import paths of the stories modules of the globs), `buildStoriesIndex`, `buildDocsIndex` and `buildIndexTree` of `@chialab/vite-plugin-csf/vite` give the same: the dynamic routes of a site, for example. The plugins that make their own modules of an index can use `parseCsf` and `toImportPath` to read the stories modules, `literal` to write a value in the code of a module (`JSON.stringify`, safe in a `<script>`), and `createIndexWatcher` to invalidate the module in every environment and reload the pages when a change of a file changes its entries. `findStory` and `mountStoryOf` of the main export load and mount a story with a given index and project annotations; the `onImport` option of `findStory` is called with the stories module before its stories are composed, to load what the composition needs (the argTypes of its component).
+The other plugins read the index with the `api` of the plugin: `csfApiOf(config)?.index()` (from `@chialab/vite-plugin-csf/vite`), built again only after a change of an MDX page or of a stories module. In Node, `buildIndex` gives the same for any globs: the dynamic routes of a site, for example. `literal` writes a value in the code of a module (`JSON.stringify`, safe in a `<script>`). `findStory` of the main export loads a story with a given index and project annotations; its `onImport` option is called with the stories module before its stories are composed, to load what the composition needs (the argTypes of its component).
 
 ### Options
 
@@ -133,11 +136,23 @@ Type: `string`
 
 The module whose default export are the project annotations. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story cannot be rendered without an adapter.
 
-#### `route`
+#### `stories` and `docs`
 
-Type: `string`, default: `/`
+Type: `string[]`
 
-The path of the pages of the `tree` of an index: its items are linked to `<route><id>`.
+The globs of the stories modules and of the MDX pages of `virtual:csf/index`, relative to the Vite root.
+
+#### `pages`
+
+Type: `boolean`
+
+`importers` also imports the MDX pages, for a viewer that compiles them in the browser.
+
+#### `sources`
+
+Type: `boolean`
+
+`sources` imports the source code of the stories. Without it, `sources` is empty and the build emits no chunk for them.
 
 ## Decorators
 
@@ -295,7 +310,7 @@ const markdown = markdownPlugin({
 
 ### VitePress
 
-The pages of a [VitePress](https://vitepress.dev/) site: a page for every MDX page, with the stories mounted live, a page for every story, and the tree of the pages in the sidebar. For the whole workbench in a VitePress site (the page of a story with its controls, the accessibility check and the tests, the sidebar), use [`vitepress-plugin-csf`](./vitepress-plugin-csf.md).
+The pages of a [VitePress](https://vitepress.dev/) site: a page for every MDX page, with the stories mounted live, a page for every story, and a component that mounts them. For the whole workbench in a VitePress site (the page of a story with its controls, the accessibility check and the tests, the sidebar), use [`vitepress-plugin-csf`](./vitepress-plugin-csf.md).
 
 `renderPages` renders the markdown of the pages without writing it: a build of the `markdown` environment alone, with the blocks of the site (see [`components`](#components)), for example a `Canvas` that writes `<Story of="…" />` and a link to the page of the story. Without `@chialab/vite-plugin-cem`, `<ArgTypes>` writes nothing. A dynamic route of the site has a page for every MDX page and for every story of its `<Meta of>` (`buildIndex` of `@chialab/vite-plugin-csf/vite`):
 
@@ -337,7 +352,7 @@ export default {
 };
 ```
 
-The site has the plugin of the stories, with the `route` of the pages:
+The site has the plugin of the stories:
 
 ```ts
 // docs/.vitepress/config.ts
@@ -350,18 +365,20 @@ export default defineConfig({
         plugins: [
             csfPlugin({
                 project: '../.storybook/project.ts',
-                route: '/components/',
+                docs: ['../src/**/*.mdx'],
             }),
         ],
     },
 });
 ```
 
-The config of VitePress is loaded without the plugins of the site: the theme imports the [index of the pages](#vite-plugin) and puts its `tree` in the sidebar. It also has a `Story` component, which mounts a story by its id with `mountStory` of the same index:
+The config of VitePress is loaded without the plugins of the site: the theme imports the [index](#vite-plugin) and the project annotations, and has a `Story` component, which renders a story by its id with `findStory`:
 
 ```ts
 // docs/.vitepress/theme/index.ts
-import { mountStory, tree } from '../../src/**/*.mdx?csf';
+import { project } from 'virtual:csf/project';
+import { entries, importers } from 'virtual:csf/index';
+import { findStory } from '@chialab/vite-plugin-csf';
 import DefaultTheme from 'vitepress/theme';
 import { defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -372,7 +389,8 @@ const Story = defineComponent({
         let unmount: (() => Promise<void>) | undefined;
         onMounted(async () => {
             // Only in the browser.
-            ({ unmount } = await mountStory(props.of, element.value!));
+            const story = await findStory(props.of, { entries, importers }, project);
+            unmount = await story?.run({ canvasElement: element.value!, viewMode: 'docs', play: false });
         });
         onBeforeUnmount(() => unmount?.());
         return () => h('div', { ref: element });
@@ -381,9 +399,7 @@ const Story = defineComponent({
 
 export default {
     extends: DefaultTheme,
-    enhanceApp({ app, siteData }) {
-        // The data of the site is read-only: a copy with the sidebar replaces it.
-        siteData.value = { ...siteData.value, themeConfig: { ...siteData.value.themeConfig, sidebar: tree } };
+    enhanceApp({ app }) {
         app.component('Story', Story);
     },
 };
@@ -416,5 +432,5 @@ The modules that a viewer of the stories (the pages that show them: [vitepress-p
 | `@chialab/vite-plugin-csf/protocol` | The messages between the page of a viewer and the frame of a story (`csf:rendered`, `csf:axe-result`, `csf:resize`, `csf:update-args`, `csf:update-globals`, `csf:run-axe`), `isMessage`, `toCloneable`, and the URL of the frame (`previewUrl`, `withQuery`, `parseJsonObject`). |
 | `@chialab/vite-plugin-csf/preview` | In the frame: `applyGlobals` (theme, language, direction, reduced motion), and how the docs show a story (`docsHeight`, `docsInline`, `docsAutoplay`). |
 | `@chialab/vite-plugin-csf/elements` | The controls of the elements of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages) for the composition of the stories (`loadArgTypes`, `withElementArgTypes`): it needs its `virtual:custom-elements`. |
-| `@chialab/vite-plugin-csf/tests` | The Vitest runner of the dev server (`testsPlugin(options, importPathsOf)`): the test files of the `vitest` field of the stories and of their meta, listed and run for the page over the websocket of Vite. It needs `vitest`, an optional peer dependency. |
+| `@chialab/vite-plugin-csf/tests` | The Vitest runner of the dev server (`testsPlugin(options)`): the test files of the `vitest` field of the stories and of their meta of the index of the plugin, listed and run for the page over the websocket of Vite. It needs `vitest`, an optional peer dependency. |
 | `@chialab/vite-plugin-csf/tests/protocol` | The messages of the tests (`csf:tests:request`, `csf:tests:snapshot`) and their helpers (`summarize`, `testsOfEntry`). |

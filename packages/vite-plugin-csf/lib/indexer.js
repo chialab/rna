@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import { globSync } from 'tinyglobby';
 import { parseSync } from 'vite';
 import { combineTags, isExportStory, sortExports } from './compose.js';
 import { storyId, storyNameFromExport } from './ids.js';
@@ -69,12 +68,12 @@ function resolve(input, declarations) {
 
 /**
  * Statically evaluate string literals, regular expressions, template literals without expressions and arrays of them, also through the
- * identifiers of constants.
+ * identifiers of constants. `UNRESOLVED` for anything else.
  * @param {Node} input
- * @param {Map<string, Node>} declarations
+ * @param {Map<string, Node>} [declarations]
  * @returns {unknown}
  */
-function literal(input, declarations) {
+export function staticValue(input, declarations = new Map()) {
     const node = resolve(input, declarations);
     switch (node?.type) {
         case 'Literal':
@@ -84,7 +83,7 @@ function literal(input, declarations) {
                 ? UNRESOLVED
                 : node.quasis.map((/** @type {Node} */ q) => q.value.cooked).join('');
         case 'ArrayExpression': {
-            const items = node.elements.map((/** @type {Node} */ item) => literal(item, declarations));
+            const items = node.elements.map((/** @type {Node} */ item) => staticValue(item, declarations));
             return items.includes(UNRESOLVED) ? UNRESOLVED : items;
         }
         default:
@@ -109,7 +108,7 @@ function readProps(input, declarations) {
             continue;
         }
         const key = prop.key.name ?? prop.key.value;
-        const value = literal(prop.value, declarations);
+        const value = staticValue(prop.value, declarations);
         if (value !== UNRESOLVED) {
             result[key] = value;
         }
@@ -233,7 +232,7 @@ function parseCsfCode(fileName, code) {
         /** @type {Pick<ComponentAnnotations, 'title' | 'id' | 'tags' | 'includeStories' | 'excludeStories'>} */ (
             readProps(defaultNode, declarations)
         );
-    const order = literal(exportsMap.get('__namedExportsOrder'), declarations);
+    const order = staticValue(exportsMap.get('__namedExportsOrder'), declarations);
 
     /** @type {ParsedCsf['stories']} */
     const stories = [];
@@ -303,28 +302,6 @@ export function extractSources(fileName, code) {
  * @returns {string}
  */
 export const toImportPath = (root, file) => `/${relative(root, file).replaceAll('\\', '/')}`;
-
-/**
- * The static index of the stories found by the globs: one entry per story, without running the modules, and the import
- * paths of the stories modules.
- * @param {string} root
- * @param {string[]} stories
- * @returns {{ entries: IndexEntry[]; importPaths: string[] }}
- */
-export function buildStoriesIndex(root, stories) {
-    /** @type {IndexEntry[]} */
-    const entries = [];
-    /** @type {string[]} */
-    const importPaths = [];
-    for (const file of globSync(stories, { cwd: root, absolute: true }).sort()) {
-        const module = readStoriesModule(root, file);
-        if (module) {
-            importPaths.push(module.importPath);
-            entries.push(...module.entries);
-        }
-    }
-    return { entries, importPaths };
-}
 
 /**
  * The entries of the stories of a module, without running it: `undefined`, with a warning, when it cannot be parsed or

@@ -1,4 +1,4 @@
-import { entries } from 'virtual:vitepress-plugin-csf/index';
+import { entries } from 'virtual:csf/index';
 import { useData, withBase } from 'vitepress';
 import { VPButton } from 'vitepress/theme';
 import { computed, defineComponent, h, ref } from 'vue';

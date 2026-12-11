@@ -3,7 +3,7 @@
  * @import { Attribute, CustomElementDeclaration, CustomElementField } from 'custom-elements-manifest'
  * @import { Plugin } from '../../generate.js'
  */
-import { serializeOption } from '../../serialize.js';
+import { printOption, serializeOption } from '../../serialize.js';
 
 /** @returns {Plugin} */
 export function propertyDecoratorPlugin() {
@@ -67,6 +67,11 @@ export function propertyDecoratorPlugin() {
                 const propertyOptions = /** @type {CallExpression} */ (actualDecorator.expression).arguments?.find(
                     (arg) => arg.type === 'ObjectExpression'
                 )?.properties;
+
+                // Without an initializer, the default of the property is its `defaultValue` option.
+                if (!classMember.default && propertyOptions) {
+                    classMember.default = printOption(propertyOptions, 'defaultValue');
+                }
 
                 /**
                  * If property does _not_ have `attribute: false`, also create an attribute based on the field

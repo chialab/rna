@@ -218,7 +218,7 @@ export const ArgTypes = ({ of }) => {
 
     const tag = component.extend ?? component.tag;
     const isAttr = component.extend ? ` is="${component.tag}"` : '';
-    const lines = ['', `### Element: \`<${tag}${isAttr}>\``, ''];
+    const lines = ['', `### Element: \`<${tag}${isAttr}>\``];
     if (component.description) {
         lines.push('', component.description);
     }

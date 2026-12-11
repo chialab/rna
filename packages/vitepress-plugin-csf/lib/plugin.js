@@ -248,6 +248,14 @@ export default function (options) {
                 // Before the middleware of VitePress, which answers every page with the ones of the site.
                 server.middlewares.use(async (request, response, next) => {
                     const { base } = server.config;
+                    if (request.url?.startsWith(`${base}@localSearchIndex`)) {
+                        // The local search of VitePress loads its index as `@localSearchIndex<locale>?v=<n>`, which Vite
+                        // caches for a year as a versioned dependency, and `n` starts again from 1 with every server:
+                        // the browser would keep the index of the first server it saw.
+                        const setHeader = response.setHeader.bind(response);
+                        response.setHeader = (name, value) =>
+                            setHeader(name, name.toLowerCase() === 'cache-control' ? 'no-cache' : value);
+                    }
                     /** @type {string} */
                     let pathname;
                     try {

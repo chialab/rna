@@ -19,6 +19,12 @@ export { buildIndex, parseMdx } from './mdx.js';
  * stories, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the
  * stories of CSF 3: the ones of CSF 4 are composed with the annotations of the preview they were created from.
  * Without it, `virtual:csf/project` has empty annotations: the stories of CSF 3 have no adapter to render them.
+ * Default: `preview`.
+ * @property {string} [preview] Module whose default export is the preview of the project, created with `definePreview`:
+ * the stories of CSF 4 create their meta from it, and it is the project annotations when `project` is not set.
+ * @property {string} [previewId] The specifier the stories import the preview with (`#stories/preview`), resolved to
+ * `preview`: for a preview that the stories cannot import by a path of their package (it lives in another folder of a
+ * monorepo). The `paths` of the `tsconfig.json` type it.
  * @property {string[]} [stories] Globs of the stories modules of `virtual:csf/index`, relative to the Vite root.
  * @property {string[]} [docs] Globs of the MDX pages of `virtual:csf/index`, relative to the Vite root.
  * @property {boolean} [pages] `importers` also has a lazy `import()` of every MDX page, for the viewers that compile
@@ -73,11 +79,14 @@ const importsOf = (paths, specifier) =>
  *   pages (`entries`, read without running them), a lazy `import()` of each stories module (`importers`, and of each
  *   page with `pages`) and of the source code of its stories (`sources`, with `sources`). The modules are not imported
  *   in the environments that render the pages on the server (VitePress): there `importers` and `sources` are empty;
- * - `virtual:csf/project`: the project annotations (`export { default as project }`).
+ * - `virtual:csf/project`: the project annotations (`export { default as project }`);
+ * - `previewId`, when it is set: the module of the preview.
  * @param {CsfOptions} [options]
  * @returns {Plugin<CsfApi>}
  */
 export default function csfPlugin(options = {}) {
+    const project = options.project ?? options.preview;
+    const previewId = options.preview ? options.previewId : undefined;
     let root = process.cwd();
     const globs = [...(options.docs ?? []), ...(options.stories ?? [])];
     /** @type {ReturnType<typeof buildIndex> | undefined} */
@@ -110,8 +119,17 @@ export default function csfPlugin(options = {}) {
         },
 
         resolveId: {
-            filter: { id: /^virtual:csf\// },
-            handler: (id) => `\0${id}`,
+            filter: {
+                id: previewId
+                    ? new RegExp(`^(?:virtual:csf\\/|${previewId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$)`)
+                    : /^virtual:csf\//,
+            },
+            handler(id) {
+                if (id === previewId && options.preview) {
+                    return this.resolve(options.preview, undefined, { skipSelf: true });
+                }
+                return `\0${id}`;
+            },
         },
 
         load: {
@@ -142,14 +160,14 @@ ${options.sources ? importsOf(importPaths, (path) => `${SOURCE_PREFIX}${path.sli
                     return `export default ${literal(extractSources(file, readFileSync(file, 'utf8')))};`;
                 }
                 if (id === `\0${PROJECT_ID}`) {
-                    if (!options.project) {
+                    if (!project) {
                         // No project annotations: the pages that only read them (the markdown of the docs) still work;
                         // a story cannot be rendered without the adapter.
                         return 'export const project = {};\n';
                     }
-                    const resolved = await this.resolve(options.project);
+                    const resolved = await this.resolve(project);
                     if (!resolved) {
-                        throw new Error(`Cannot resolve the project annotations: ${options.project}`);
+                        throw new Error(`Cannot resolve the project annotations: ${project}`);
                     }
                     // The default export is the project annotations, or a preview (`definePreview`): its annotations.
                     return `import value from ${literal(resolved.id)};

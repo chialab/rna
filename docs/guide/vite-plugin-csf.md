@@ -202,7 +202,30 @@ The other plugins read the index with the `api` of the plugin: `csfApiOf(config)
 
 Type: `string`
 
-The module whose default export are the project annotations, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the stories of CSF 3: the stories of [CSF 4](#factories-csf-4) are composed with the ones of their own preview. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story of CSF 3 cannot be rendered without an adapter.
+The module whose default export are the project annotations, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the stories of CSF 3: the stories of [CSF 4](#factories-csf-4) are composed with the ones of their own preview. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story of CSF 3 cannot be rendered without an adapter. Default: `preview`.
+
+#### `preview`
+
+Type: `string`
+
+The module whose default export is the preview of the project, created with `definePreview`: the stories of [CSF 4](#factories-csf-4) create their meta from it. It is the project annotations when `project` is not set.
+
+#### `previewId`
+
+Type: `string`
+
+A specifier that resolves to `preview`, for the stories that cannot import the preview by a path of their own package: in a monorepo, a preview at the root of the repository shared by the stories of every package.
+
+```ts
+csfPlugin({ preview: './stories/preview.ts', previewId: '#stories/preview' });
+```
+
+```ts
+// packages/button/src/button.stories.ts
+import preview from '#stories/preview';
+```
+
+Map it in the `paths` of the `tsconfig.json` too, for its types (`"#stories/preview": ["./stories/preview.ts"]`).
 
 #### `stories` and `docs`
 

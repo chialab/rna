@@ -8,6 +8,10 @@
       "types": "./types/types.d.ts",
       "default": "./lib/index.js"
     },
+    "./adapters/*": {
+      "types": "./types/adapters/*/index.d.ts",
+      "default": "./lib/adapters/*/index.js"
+    },
     "./cem": {
       "types": "./types/cem.d.ts",
       "default": "./lib/cem.js"
@@ -95,12 +99,16 @@
     "tinyglobby": "^0.2.17"
   },
   "peerDependencies": {
+    "@chialab/dna": "^4.6.0",
     "@mdx-js/mdx": "^3.1.1",
     "@types/react": "^19.3.0",
     "react": "^19.3.1",
     "vite": "^8.0.0"
   },
   "peerDependenciesMeta": {
+    "@chialab/dna": {
+      "optional": true
+    },
     "@mdx-js/mdx": {
       "optional": true
     },
@@ -112,6 +120,7 @@
     }
   },
   "devDependencies": {
+    "@chialab/dna": "^4.7.0",
     "@chialab/vite-plugin-cem": "^0.2.0",
     "@mdx-js/mdx": "^3.1.1",
     "@types/mdast": "^4.0.4",

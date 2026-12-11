@@ -305,8 +305,8 @@ describe('without the project annotations', () => {
 describe('API of the elements', () => {
     it('is written from the analysis of vite-plugin-cem', async () => {
         const markdown = await build({}, [csf(), cem()]);
-        expect(markdown).toContain('### Element: `<fixture-button>`');
-        expect(markdown).toContain('A button of the fixture.');
+        // One blank line between the heading of the element and its description, as between the other blocks.
+        expect(markdown).toContain('### Element: `<fixture-button>`\n\nA button of the fixture.\n');
         expect(markdown).toMatch(/- \*\*label\*\*.* — The label of the button\./);
         // The default value has backticks: the inline code has more.
         expect(markdown).toContain('- **icon** (default: `` `<svg></svg>` ``) — The template of the icon.');

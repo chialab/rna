@@ -116,6 +116,15 @@ export function referenceOf(declaration) {
             items: named((declaration.attributes ?? []).filter((attribute) => !isStateAttribute(attribute.name))),
         },
         {
+            // The states of DNA (`@state`): properties reflected to an attribute with `:` for CSS (`[\:loading]`), which
+            // are not inputs. With their attribute, unlike the properties.
+            id: 'states',
+            title: 'States',
+            items: fields
+                .filter((member) => !member.static && isStateAttribute(member.attribute))
+                .map((member) => item(member)),
+        },
+        {
             id: 'methods',
             title: 'Methods',
             items: methods.filter((member) => !member.static).map(method),

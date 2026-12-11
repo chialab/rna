@@ -68,6 +68,14 @@ export default defineComponent({
                                     h('tr', [
                                         h('td', [
                                             h('code', item.name),
+                                            // A state names its attribute (`:loading`), which the CSS selects.
+                                            section.id === 'states' && item.attribute && item.attribute !== item.name
+                                                ? h('span', { class: 'vp-csf-muted' }, [
+                                                      ' (',
+                                                      h('code', item.attribute),
+                                                      ')',
+                                                  ])
+                                                : null,
                                             item.deprecated ? h(VPBadge, { type: 'danger', text: 'deprecated' }) : null,
                                         ]),
                                         h(

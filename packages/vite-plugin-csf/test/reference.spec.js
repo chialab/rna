@@ -18,7 +18,14 @@ const manifest = {
                         { kind: 'field', name: 'size', readonly: true, type: { text: 'number' } },
                         { kind: 'field', name: '_secret' },
                         { kind: 'field', name: 'hidden', privacy: 'private' },
-                        { kind: 'field', name: 'state', attribute: ':busy' },
+                        {
+                            kind: 'field',
+                            name: 'busy',
+                            type: { text: 'boolean' },
+                            default: 'false',
+                            description: 'The busy state.',
+                            attribute: ':busy',
+                        },
                         { kind: 'field', name: 'defaults', static: true },
                         {
                             kind: 'method',
@@ -64,6 +71,13 @@ describe('buildReferenceIndex', () => {
         expect(section('slots')?.items.map((item) => item.name)).toEqual(['(default)', 'icon']);
         expect(section('css-properties')?.items[0]).toMatchObject({ name: '--foo-color', default: 'red' });
         expect(section('css-parts')?.items.map((item) => item.name)).toEqual(['label']);
+    });
+
+    it('lists the states (`:` attributes) in their own section, with their attribute', () => {
+        expect(section('states')?.items).toEqual([
+            { name: 'busy', type: 'boolean', default: 'false', description: 'The busy state.', attribute: ':busy' },
+        ]);
+        expect(reference?.sections.map((item) => item.id).slice(0, 3)).toEqual(['properties', 'attributes', 'states']);
     });
 
     it('leaves empty sections out', () => {

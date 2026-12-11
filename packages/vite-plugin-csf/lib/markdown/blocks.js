@@ -2,12 +2,13 @@ import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
 import { composeStories, composeStory } from '../compose.js';
 import { buildReferenceIndex } from '../reference.js';
+import { referenceMarkdown } from './reference.js';
 import { createElement, renderToString } from './render.js';
-import { codeBlock, inlineCode } from './utils.js';
+import { codeBlock } from './utils.js';
 
 /**
  * @import { ComponentAnnotations, ComposedStory, StoryAnnotations, StoryContext } from '../types.js'
- * @import { ElementReference, ReferenceItem, ReferenceSection } from '../reference.js'
+ * @import { ElementReference } from '../reference.js'
  * @import { FC, ReactNode } from 'react'
  */
 
@@ -185,27 +186,6 @@ export const Canvas = (props) => {
     return `\n${name ? `#### ${name}\n\n` : ''}${codeBlock(source, 'tsx')}\n`;
 };
 
-const METHODS = new Set(['methods', 'static-methods']);
-
-/**
- * `- **name** \`type\` (default: \`x\`, deprecated: why) — description`
- * @param {ReferenceSection} section
- * @param {ReferenceItem} item
- * @returns {string}
- */
-function bullet(section, item) {
-    const deprecated =
-        item.deprecated === true ? 'deprecated' : item.deprecated ? `deprecated: ${item.deprecated}` : '';
-    const description = item.description ? ` — ${item.description}` : '';
-    if (METHODS.has(section.id)) {
-        return `- **${item.name}${item.type ? inlineCode(item.type) : ''}**${deprecated ? ` (${deprecated})` : ''}${description}`;
-    }
-    const meta = [item.default !== undefined ? `default: ${inlineCode(item.default)}` : '', deprecated]
-        .filter(Boolean)
-        .join(', ');
-    return `- **${item.name}**${item.type ? ` ${inlineCode(item.type)}` : ''}${meta ? ` (${meta})` : ''}${description}`;
-}
-
 /**
  * The API of an element as markdown, with the sections of `buildReferenceIndex`.
  * @type {FC<{ of: string }>}
@@ -215,17 +195,7 @@ export const ArgTypes = ({ of }) => {
     if (!component) {
         return null;
     }
-
-    const tag = component.extend ?? component.tag;
-    const isAttr = component.extend ? ` is="${component.tag}"` : '';
-    const lines = ['', `### Element: \`<${tag}${isAttr}>\``];
-    if (component.description) {
-        lines.push('', component.description);
-    }
-    for (const section of component.sections) {
-        lines.push('', `#### ${section.title}`, '', ...section.items.map((item) => bullet(section, item)));
-    }
-    return `\n${lines.join('\n')}\n`;
+    return referenceMarkdown(component);
 };
 
 /**

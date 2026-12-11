@@ -229,9 +229,29 @@ export function serializeFunction(node) {
  * @returns {string | undefined} The source of the function, or undefined when it cannot be serialized.
  */
 export function serializeOption(options, name) {
-    const option = /** @type {ObjectProperty | undefined} */ (
+    return serializeFunction(findOption(options, name)?.value);
+}
+
+/**
+ * Print the value of a property option as JavaScript source, without types: the `default` of a member, like the
+ * source of the initializer of a field.
+ * @param {Node[]} options The properties of the options object.
+ * @param {string} name The name of the option.
+ * @returns {string | undefined} The source of the value, or undefined when the option is missing.
+ */
+export function printOption(options, name) {
+    const option = findOption(options, name);
+    return option ? print(stripTypes(option.value)) : undefined;
+}
+
+/**
+ * Find a property option by its name.
+ * @param {Node[]} options The properties of the options object.
+ * @param {string} name The name of the option.
+ * @returns {ObjectProperty | undefined}
+ */
+function findOption(options, name) {
+    return /** @type {ObjectProperty | undefined} */ (
         options.find((opt) => opt.type === 'Property' && opt.key.type === 'Identifier' && opt.key.name === name)
     );
-
-    return serializeFunction(option?.value);
 }

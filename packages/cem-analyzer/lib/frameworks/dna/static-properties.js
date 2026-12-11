@@ -3,7 +3,7 @@
  * @import { Attribute, CustomElementDeclaration, CustomElementField } from 'custom-elements-manifest'
  * @import { Plugin } from '../../generate.js'
  */
-import { serializeOption } from '../../serialize.js';
+import { printOption, serializeOption } from '../../serialize.js';
 import { decorateClassFieldWithJSDoc } from '../../utils.js';
 
 /** @returns {Plugin} */
@@ -77,6 +77,8 @@ export function staticPropertiesPlugin() {
                         default: existingMember?.default || undefined,
                     };
                     const propertyOptions = property.value.properties;
+                    // Without an initializer, the default of the property is its `defaultValue` option.
+                    classMember.default ||= printOption(propertyOptions, 'defaultValue');
                     const typeOption = /** @type {ObjectProperty | undefined} */ (
                         propertyOptions.find(
                             (opt) => opt.type === 'Property' && opt.key.type === 'Identifier' && opt.key.name === 'type'

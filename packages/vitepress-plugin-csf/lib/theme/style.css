@@ -121,10 +121,15 @@ select.vp-csf-field {
     gap: 0.5rem;
 }
 
-/* A button of VitePress with an icon only: square. */
-.vp-csf-icon-button {
+/* A button of VitePress with an icon only: square. More specific than the size of the button (`.VPButton.medium`,
+   scoped), which gives it the padding of a label. */
+.vp-csf-story-actions > .VPButton.vp-csf-icon-button {
     width: 40px;
     padding: 0;
+}
+
+.vp-csf-icon-button > svg {
+    flex: none;
 }
 
 .vp-csf-story-title {

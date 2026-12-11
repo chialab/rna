@@ -514,6 +514,8 @@ select.vp-csf-field {
 .vp-csf-token-plate {
     width: 100%;
     border-top: 1px solid var(--vp-c-divider);
+    /* The corners of the card, inside its border: the background of the plate does not cover them. */
+    border-radius: 0 0 7px 7px;
     padding: 0.5rem 0.75rem;
     background: var(--vp-c-bg);
 }

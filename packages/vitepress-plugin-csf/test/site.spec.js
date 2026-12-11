@@ -317,6 +317,23 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(errors).toEqual([]);
         });
 
+        it('keeps the plate of a color inside the rounded corners of its card', async () => {
+            const { tab, errors } = await page('/components/foundations-colors--docs.html');
+            const card = tab.locator('.vp-csf-token-background');
+            await card.waitFor({ timeout: 10_000 });
+            const [cardRadius, border, plateRadius] = await card.evaluate((element) => {
+                const style = getComputedStyle(element);
+                const plate = getComputedStyle(/** @type {Element} */ (element.querySelector('.vp-csf-token-plate')));
+                return [
+                    Number.parseFloat(style.borderBottomLeftRadius),
+                    Number.parseFloat(style.borderBottomWidth),
+                    [plate.borderBottomLeftRadius, plate.borderBottomRightRadius, plate.borderTopLeftRadius],
+                ];
+            });
+            expect(plateRadius).toEqual([`${cardRadius - border}px`, `${cardRadius - border}px`, '0px']);
+            expect(errors).toEqual([]);
+        });
+
         it('gives the frame the dark class of VitePress with the dark theme', async () => {
             const globals = encodeURIComponent(JSON.stringify({ theme: 'dark' }));
             const { tab, errors } = await page(`/__csf/preview.html?id=fixture-button--danger&globals=${globals}`);

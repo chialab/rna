@@ -1,5 +1,5 @@
 import { entries } from 'virtual:csf/index';
-import { globalTypes, route } from 'virtual:vitepress-plugin-csf/config';
+import { globalTypes, route, tools } from 'virtual:vitepress-plugin-csf/config';
 import { normalizeGlobals } from '@chialab/vite-plugin-csf';
 import { useData, withBase } from 'vitepress';
 import { computed, shallowRef } from 'vue';
@@ -68,14 +68,44 @@ export function onStorage(event) {
 }
 
 /**
- * The globals for the stories: the automatic theme is the one of the site.
+ * Whether a tool of the preview is shown (`tools` of the configuration).
+ * @param {string} id
+ */
+export const hasTool = (id) => tools[id] !== false;
+
+/**
+ * The globals for the stories: the ones without their tool have their default value, and the automatic theme is the
+ * one of the site.
  * @returns {import('vue').ComputedRef<GlobalValues>}
  */
 export function useStoryGlobals() {
     const { isDark } = useData();
-    return computed(() =>
-        globals.value.theme === 'auto' ? { ...globals.value, theme: isDark.value ? 'dark' : 'light' } : globals.value
-    );
+    return computed(() => {
+        /** @type {GlobalValues} */
+        const values = { ...globals.value };
+        for (const type of globalTypes) {
+            if (!hasTool(type.id) && type.default !== undefined) {
+                values[type.id] = type.default;
+            }
+        }
+        return values.theme === 'auto' ? { ...values, theme: isDark.value ? 'dark' : 'light' } : values;
+    });
+}
+
+const PANEL_KEY = 'vitepress-plugin-csf:panel-collapsed';
+
+/** Whether the panel of the tools of the story page is collapsed, in every page: read once the page is mounted. */
+export const panelCollapsed = shallowRef(false);
+
+/** Read the stored state of the panel of the tools. */
+export function loadPanel() {
+    panelCollapsed.value = readStored(PANEL_KEY, /** @type {unknown} */ (false)) === true;
+}
+
+/** Collapse or expand the panel of the tools, for every page. */
+export function togglePanel() {
+    panelCollapsed.value = !panelCollapsed.value;
+    writeStored(PANEL_KEY, panelCollapsed.value);
 }
 
 /**

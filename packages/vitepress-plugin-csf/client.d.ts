@@ -8,6 +8,7 @@ declare module 'virtual:vitepress-plugin-csf/config' {
     export const visions: SiteConfig['visions'];
     export const globalTypes: SiteConfig['globalTypes'];
     export const globalParams: SiteConfig['globalParams'];
+    export const tools: SiteConfig['tools'];
     export const route: string;
     export const tests: boolean;
 }

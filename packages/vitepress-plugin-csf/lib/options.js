@@ -19,8 +19,15 @@ import { normalizePath } from 'vite';
  */
 
 /**
+ * The tools of the preview of a story, by id: `viewport`, `vision` and the ids of the globals (`theme`, `direction`,
+ * `motion`…). A tool set to `false` is not shown; a global without its tool has its default value, so the `auto` theme
+ * follows the appearance of the site: `{ theme: false }` leaves the theme of the stories to the toggle of VitePress.
+ * @typedef {Record<string, boolean>} Tools
+ */
+
+/**
  * What the site shows of the stories.
- * @typedef {PreviewConfig<Tag>} SiteConfig
+ * @typedef {PreviewConfig<Tag> & { tools?: Tools }} SiteConfig
  */
 
 /**
@@ -78,7 +85,7 @@ export function resolveOptions(options) {
  * @returns {Required<SiteConfig>}
  */
 export const resolveConfig = (config = {}) =>
-    withDefaults(/** @type {Partial<Required<SiteConfig>>} */ (config), PREVIEW_DEFAULTS);
+    withDefaults(/** @type {Partial<Required<SiteConfig>>} */ (config), { ...PREVIEW_DEFAULTS, tools: {} });
 
 /**
  * A glob relative to `root` as an absolute one, also when it is a negation (`!` and the glob).

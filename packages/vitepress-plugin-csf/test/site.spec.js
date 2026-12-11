@@ -194,6 +194,22 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(errors).toEqual([]);
         });
 
+        it('shows the tools of the configuration, in a panel that collapses', async () => {
+            const { tab, errors } = await page('/components/story.html#fixture-button--danger');
+            await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
+            const panel = tab.locator('#vp-csf-panel');
+            await expect(panel.getByLabel('Viewport').count()).resolves.toBe(1);
+            await expect(panel.getByLabel('Theme').count()).resolves.toBe(1);
+            await expect(panel.getByLabel('Motion').count()).resolves.toBe(0);
+            await tab.getByRole('button', { name: 'Hide tools' }).click();
+            await expect(panel.isVisible()).resolves.toBe(false);
+            // For every page.
+            await tab.reload();
+            await tab.getByRole('button', { name: 'Show tools' }).click();
+            await expect(panel.isVisible()).resolves.toBe(true);
+            expect(errors).toEqual([]);
+        });
+
         it('checks the accessibility of a story', async () => {
             const { tab, errors } = await page('/components/story.html#fixture-button--danger');
             await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });

@@ -12,5 +12,7 @@ export default defineConfig({
     config: {
         tags: { beta: { label: 'Beta', type: 'warning' }, internal: { hidden: true } },
         order: ['Foundations', 'Fixture'],
+        // The motion of the stories has no tool: its default value.
+        tools: { motion: false },
     },
 });

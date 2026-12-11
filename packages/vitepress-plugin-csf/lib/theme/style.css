@@ -97,11 +97,26 @@ select.vp-csf-field {
     position: absolute;
 }
 
-.vp-csf-story-title {
+.vp-csf-story-page-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.vp-csf-panel[hidden] {
+    display: none;
+}
+
+.vp-csf-story-header {
     grid-column: 1 / -1;
-    margin: 0;
-    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
     border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.vp-csf-story-title {
+    margin: 0;
     font-size: 1.25rem;
     font-weight: 600;
     line-height: 1.5;

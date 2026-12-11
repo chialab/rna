@@ -115,6 +115,15 @@ The stylesheet of the stories: the frame of the stories and the pages of the doc
 
 What the site shows of the stories: the [`PreviewConfig`](./vite-plugin-csf.md#viewers) of `vite-plugin-csf` (the order and the tags of the sidebar, the viewports, the color vision simulations, the globals). The badge of a tag has a `type` of the badges of VitePress: `info` (the default), `tip`, `warning` or `danger`.
 
+`tools` sets the tools of the preview of a story, by id: `viewport`, `vision` and the ids of the globals (`theme`, `direction`, `motion`, …). All are shown by default; a tool set to `false` is not. A global without its tool has its default value: with `{ theme: false }`, the `auto` theme of the stories follows the appearance toggle of VitePress.
+
+```ts
+export default defineConfig({
+    // …
+    config: { tools: { theme: false } },
+});
+```
+
 #### `cem`
 
 The options of [`vite-plugin-cem`](./vite-plugin-cem.md): the controls of the stories and the API of the elements come from the analysis of its `sources`. The markdown of the pages and the site share one analysis of the sources in a process: they are analyzed once.
@@ -190,4 +199,4 @@ export default defineConfig({
 
 ## Globals
 
-The globals are set in the side panel of the page of the stories and kept for every page, as in the workbench. The `auto` theme follows the appearance of the site.
+The globals are set in the side panel of the page of the stories and kept for every page, as in the workbench; the panel collapses with its "Hide tools" button, also for every page. The `auto` theme follows the appearance of the site.

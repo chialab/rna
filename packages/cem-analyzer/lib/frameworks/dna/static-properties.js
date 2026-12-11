@@ -3,6 +3,7 @@
  * @import { Attribute, CustomElementDeclaration, CustomElementField } from 'custom-elements-manifest'
  * @import { Plugin } from '../../generate.js'
  */
+import { serializeOption } from '../../serialize.js';
 import { decorateClassFieldWithJSDoc } from '../../utils.js';
 
 /** @returns {Plugin} */
@@ -125,13 +126,14 @@ export function staticPropertiesPlugin() {
                         !propertyAttr ||
                         !(propertyAttr.value.type === 'Literal' && propertyAttr.value.value === false)
                     ) {
-                        /** @type {Attribute} */
+                        /** @type {Attribute & { serialize?: string }} */
                         const attribute = {
                             name: classMember.name,
                             description: classMember.description || undefined,
                             type: classMember.type,
                             default: classMember.default,
                             fieldName: classMember.name,
+                            serialize: serializeOption(propertyOptions, 'toAttribute'),
                         };
 
                         const attributeName =

@@ -3,6 +3,7 @@
  * @import { Attribute, CustomElementDeclaration, CustomElementField } from 'custom-elements-manifest'
  * @import { Plugin } from '../../generate.js'
  */
+import { serializeOption } from '../../serialize.js';
 
 /** @returns {Plugin} */
 export function propertyDecoratorPlugin() {
@@ -26,7 +27,9 @@ export function propertyDecoratorPlugin() {
              * Find members with @property decorator
              */
             node.body.body?.forEach((member) => {
-                if (member.type !== 'PropertyDefinition' || member.static) {
+                const isAccessor =
+                    member.type === 'MethodDefinition' && (member.kind === 'get' || member.kind === 'set');
+                if ((member.type !== 'PropertyDefinition' && !isAccessor) || member.static) {
                     return;
                 }
 
@@ -55,7 +58,7 @@ export function propertyDecoratorPlugin() {
                 );
                 const actualDecorator = propertyDecorator || stateDecorator;
                 if (!actualDecorator) {
-                    if (classDoc.members) {
+                    if (!isAccessor && classDoc.members) {
                         classDoc.members = classDoc.members.filter((m) => m !== classMember);
                     }
                     return;
@@ -81,13 +84,14 @@ export function propertyDecoratorPlugin() {
                     return;
                 }
 
-                /** @type {Attribute} */
+                /** @type {Attribute & { serialize?: string }} */
                 const attribute = {
                     name: classMember.name,
                     description: classMember.description || undefined,
                     type: classMember.type,
                     default: classMember.default,
                     fieldName: classMember.name,
+                    serialize: propertyOptions && serializeOption(propertyOptions, 'toAttribute'),
                 };
 
                 const attributeName =

@@ -23,9 +23,18 @@ describe('uniqueId', () => {
 });
 
 describe('prepareHeadings', () => {
+    test('leaves out the subtitle of the page, an h2 right after the h1', () => {
+        const { html, headings } = prepareHeadings('<h1>Title</h1>\n<h2>A subtitle.</h2>\n<h2>Usage</h2>');
+        expect(headings).toEqual([{ id: 'usage', level: 2, text: 'Usage' }]);
+        expect(html).toBe(
+            '<h1>Title</h1>\n<h2>A subtitle.</h2>\n' +
+                `<h2 class="${styles.heading}" id="usage">Usage${anchor('usage')}</h2>`
+        );
+    });
+
     test('gives an id and an anchor to the headings of the page, and lists them', () => {
         const { html, headings } = prepareHeadings(
-            '<h1>Title</h1><h2>Usage</h2><h3 id="a">A &amp; B</h3><h2>Usage</h2>'
+            '<h1>Title</h1><p>Intro</p><h2>Usage</h2><h3 id="a">A &amp; B</h3><h2>Usage</h2>'
         );
         expect(headings).toEqual([
             { id: 'usage', level: 2, text: 'Usage' },
@@ -33,7 +42,7 @@ describe('prepareHeadings', () => {
             { id: 'usage-2', level: 2, text: 'Usage' },
         ]);
         expect(html).toBe(
-            '<h1>Title</h1>' +
+            '<h1>Title</h1><p>Intro</p>' +
                 `<h2 class="${styles.heading}" id="usage">Usage${anchor('usage')}</h2>` +
                 `<h3 class="${styles.heading}" id="a">A &amp; B${anchor('a')}</h3>` +
                 `<h2 class="${styles.heading}" id="usage-2">Usage${anchor('usage-2')}</h2>`

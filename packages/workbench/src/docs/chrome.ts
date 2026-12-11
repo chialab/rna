@@ -171,9 +171,13 @@ export function markdownButton(id: string): HTMLElement {
  */
 export function buildToc(root: HTMLElement, nav: HTMLElement): boolean {
     const used = new Set<string>();
-    // The headings of the stories and of the collapsed sections are not part of the page.
+    // The headings of the stories and of the collapsed sections are not part of the page, nor is its subtitle (an `h2`
+    // right after the `h1`).
     const headings = [...root.querySelectorAll<HTMLHeadingElement>('h2, h3')].filter(
-        (heading) => heading.textContent?.trim() && !heading.closest('wb-canvas, details')
+        (heading) =>
+            heading.textContent?.trim() &&
+            !heading.closest('wb-canvas, details') &&
+            !(heading.tagName === 'H2' && heading.previousElementSibling?.tagName === 'H1')
     );
     const items: Heading[] = headings.map((heading) => {
         const anchored = heading.querySelector('.wb-docs-anchor');

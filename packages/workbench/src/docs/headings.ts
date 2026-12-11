@@ -48,13 +48,22 @@ function textOf(html: string): string {
 export const anchorHtml = (id: string): string =>
     `<a class="wb-docs-anchor ${styles.anchor}" href="#${escapeHtml(id)}" aria-label="Link to this section">#</a>`;
 
-/** Give an id and an anchor to the `h2` and `h3` of some rendered markdown, and list them. */
+/** An `h2` right after the `h1`: the subtitle of the page (its description), not one of its sections. */
+const AFTER_TITLE = /<\/h1>\s*$/;
+
+/**
+ * Give an id and an anchor to the `h2` and `h3` of some rendered markdown, and list them. The subtitle of the page (an
+ * `h2` right after the `h1`) is left as it is: it is not a section.
+ */
 export function prepareHeadings(html: string): { html: string; headings: Heading[] } {
     const used = new Set<string>();
     const headings: Heading[] = [];
     const result = html.replace(
         /<h([23])([^>]*)>([\s\S]*?)<\/h\1>/g,
-        (_, level: string, attributes: string, inner: string) => {
+        (match: string, level: string, attributes: string, inner: string, offset: number) => {
+            if (level === '2' && AFTER_TITLE.test(html.slice(0, offset))) {
+                return match;
+            }
             const text = textOf(inner).trim();
             const id = uniqueId(text, used, /\sid="([^"]+)"/.exec(attributes)?.[1]);
             headings.push({ id, level: Number(level) as 2 | 3, text });

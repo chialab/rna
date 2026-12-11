@@ -86,6 +86,11 @@ wb-docs[data-theme='dark'] {
             margin: 1.5rem 0 0.5rem;
             font-size: 1.2rem;
         }
+        /* The subtitle of the page (its description): close to the title, out of the outline. */
+        h1 + h2 {
+            margin: -0.5rem 0 2rem;
+            font-size: 1.25rem;
+        }
         p,
         li {
             line-height: 1.6;

@@ -1,5 +1,13 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [4b1001e]
+- Updated dependencies [88352f0]
+  - @chialab/vite-plugin-csf@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,6 +1,13 @@
 /* The defaults of the frame come before the theme of the project, also the parts of it in cascade layers. */
 @layer vp-csf-preview-defaults;
 
+/*
+ * The fonts and the variables of the default theme of VitePress, as in the pages of the site: the frame has no styles of
+ * the site, and its stories look like the ones rendered in the pages. In the defaults: a theme of the project wins.
+ */
+@import 'vitepress/dist/client/theme-default/styles/fonts.css' layer(vp-csf-preview-defaults);
+@import 'vitepress/dist/client/theme-default/styles/vars.css' layer(vp-csf-preview-defaults);
+
 /* The document of the frame has no variables of its own: the ones of the document are the theme of the project. */
 @import 'virtual:vitepress-plugin-csf/theme.css';
 
@@ -15,17 +22,20 @@
         height: 100%;
     }
 
+    /* The text of the pages of VitePress (`base.css` of its default theme); its dark scheme follows the `dark` class. */
     body {
         min-height: 100%;
         margin: 0;
-        background: #fff;
-        color: #3c3c43;
-        font-family: system-ui, sans-serif;
-    }
-
-    :root[data-theme='dark'] body {
-        background: #1b1b1f;
-        color: #dfdfd6;
+        background: var(--vp-c-bg);
+        color: var(--vp-c-text-1);
+        font-family: var(--vp-font-family-base);
+        font-size: 16px;
+        font-weight: 400;
+        line-height: 24px;
+        font-synthesis: style;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
     }
 }
 

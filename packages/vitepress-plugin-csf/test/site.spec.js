@@ -163,10 +163,19 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             );
             // Highlighted by Shiki, with the colors of the light and of the dark theme of VitePress.
             await tab.locator('.vp-csf-source code span[style*="--shiki-dark"]').first().waitFor({ timeout: 10_000 });
-            // The styles of the site stay out of the frame.
+            // The frame has the fonts and the variables of VitePress, as its pages, but not the styles of the site.
             await expect(
                 frame.locator('body').evaluate((body) => getComputedStyle(body).getPropertyValue('--vp-c-bg'))
-            ).resolves.toBe('');
+            ).resolves.toBe('#fff');
+            await expect(
+                frame
+                    .locator('body')
+                    .evaluate(() =>
+                        [...document.styleSheets].some((sheet) =>
+                            [...sheet.cssRules].some((rule) => rule.cssText.includes('.vp-doc'))
+                        )
+                    )
+            ).resolves.toBe(false);
             expect(errors).toEqual([]);
         });
 

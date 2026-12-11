@@ -210,6 +210,52 @@ describe('docs entries of buildIndex', () => {
         }
     });
 
+    test('indexes the stories of CSF 4 and the page that shows them', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'csf-index-'));
+        try {
+            writeFileSync(
+                join(dir, 'button.stories.ts'),
+                `import preview from './preview';
+const meta = preview.meta({ title: 'Forms/Button', tags: ['stable'] });
+export const Primary = meta.story({ tags: ['new'] });
+export const Wide = Primary.extend({ tags: ['!new'] });
+`
+            );
+            writeFileSync(
+                join(dir, 'button.mdx'),
+                "import * as Stories from './button.stories';\n\n<Meta of={Stories} />\n"
+            );
+            const { entries } = buildIndex(dir, ['*.mdx', '*.stories.ts']);
+            expect(entries.map(({ id, type, title, tags }) => ({ id, type, title, tags }))).toEqual([
+                { id: 'forms-button--docs', type: 'docs', title: 'Forms/Button', tags: ['stable'] },
+                { id: 'forms-button--primary', type: 'story', title: 'Forms/Button', tags: ['stable', 'new'] },
+                { id: 'forms-button--wide', type: 'story', title: 'Forms/Button', tags: ['stable'] },
+            ]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test('skips a module that is CSF 3 and CSF 4 at once, with a warning', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'csf-index-'));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            writeFileSync(
+                join(dir, 'mixed.stories.ts'),
+                `import preview from './preview';
+const meta = preview.meta({ title: 'Mixed' });
+export default { title: 'Mixed' };
+export const A = meta.story({});
+`
+            );
+            expect(buildIndex(dir, ['*.stories.ts']).entries).toEqual([]);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('CSF 3 or CSF 4, not both'));
+        } finally {
+            warn.mockRestore();
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     test('skips a page whose stories module has a syntax error, with a warning', () => {
         const dir = mkdtempSync(join(tmpdir(), 'csf-mdx-'));
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

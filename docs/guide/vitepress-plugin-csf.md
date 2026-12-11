@@ -199,4 +199,4 @@ export default defineConfig({
 
 ## Globals
 
-The globals are set in the side panel of the page of the stories and kept for every page, as in the workbench; the panel collapses with its "Hide tools" button, also for every page. The `auto` theme follows the appearance of the site.
+The globals are set in the side panel of the page of the stories and kept for every page, as in the workbench; the panel collapses with the "Tools" toggle of its header, also for every page. The `auto` theme follows the appearance of the site.

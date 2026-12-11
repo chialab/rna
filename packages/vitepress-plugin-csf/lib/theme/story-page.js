@@ -51,6 +51,28 @@ const ToolRow = ({ label, value, options, onChange, after }) => {
     ]);
 };
 
+/** The icon of the tools: three sliders. */
+const ToolsIcon = () =>
+    h(
+        'svg',
+        {
+            viewBox: '0 0 24 24',
+            width: 16,
+            height: 16,
+            fill: 'none',
+            stroke: 'currentColor',
+            'stroke-width': 2,
+            'stroke-linecap': 'round',
+            'aria-hidden': 'true',
+        },
+        [
+            h('path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }),
+            h('circle', { cx: 15, cy: 6, r: 2 }),
+            h('circle', { cx: 9, cy: 12, r: 2 }),
+            h('circle', { cx: 17, cy: 18, r: 2 }),
+        ]
+    );
+
 /**
  * The page of a story: the story in a frame (sized by the viewport, filtered by the color vision),
  * and the side panel with the preview tools and the globals, the controls, the source, the accessibility
@@ -206,15 +228,16 @@ export default defineComponent({
                         current.name,
                     ]),
                     h(
-                        VPButton,
+                        'button',
                         {
                             type: 'button',
-                            theme: 'alt',
-                            'aria-expanded': collapsed ? 'false' : 'true',
+                            class: 'vp-csf-tools-toggle',
+                            'aria-pressed': collapsed ? 'false' : 'true',
                             'aria-controls': 'vp-csf-panel',
+                            title: collapsed ? 'Show the tools' : 'Hide the tools',
                             onClick: togglePanel,
                         },
-                        () => (collapsed ? 'Show tools' : 'Hide tools')
+                        [ToolsIcon(), 'Tools']
                     ),
                 ]),
                 h('div', { class: ['vp-csf-stage', fixed && 'vp-csf-stage-viewport'] }, [

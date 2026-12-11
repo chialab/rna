@@ -115,6 +115,42 @@ select.vp-csf-field {
     border-bottom: 1px solid var(--vp-c-divider);
 }
 
+.vp-csf-tools-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid var(--vp-button-alt-border);
+    border-radius: 20px;
+    padding: 0 1rem;
+    line-height: 38px;
+    background: var(--vp-button-alt-bg);
+    color: var(--vp-button-alt-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition:
+        color 0.25s,
+        border-color 0.25s,
+        background-color 0.25s;
+}
+
+.vp-csf-tools-toggle:hover {
+    border-color: var(--vp-button-alt-hover-border);
+    background: var(--vp-button-alt-hover-bg);
+    color: var(--vp-button-alt-hover-text);
+}
+
+.vp-csf-tools-toggle[aria-pressed='true'] {
+    border-color: var(--vp-c-brand-soft);
+    background: var(--vp-c-brand-soft);
+    color: var(--vp-c-brand-1);
+}
+
+.vp-csf-tools-toggle:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
 .vp-csf-story-title {
     margin: 0;
     font-size: 1.25rem;
@@ -373,9 +409,10 @@ select.vp-csf-field {
 }
 
 @media (max-width: 959px) {
+    /* The story takes the space that the header and the panel leave, also without the panel. */
     .vp-csf-story-page {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
     }
 
     .vp-csf-panel {

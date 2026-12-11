@@ -201,11 +201,14 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await expect(panel.getByLabel('Viewport').count()).resolves.toBe(1);
             await expect(panel.getByLabel('Theme').count()).resolves.toBe(1);
             await expect(panel.getByLabel('Motion').count()).resolves.toBe(0);
-            await tab.getByRole('button', { name: 'Hide tools' }).click();
+            const toggle = tab.getByRole('button', { name: 'Tools' });
+            await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('true');
+            await toggle.click();
             await expect(panel.isVisible()).resolves.toBe(false);
             // For every page.
             await tab.reload();
-            await tab.getByRole('button', { name: 'Show tools' }).click();
+            await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('false');
+            await toggle.click();
             await expect(panel.isVisible()).resolves.toBe(true);
             expect(errors).toEqual([]);
         });

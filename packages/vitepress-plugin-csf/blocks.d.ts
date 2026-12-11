@@ -10,10 +10,14 @@ export type {
     Decorator,
     Parameters,
     PlayContext,
+    Preview,
+    PreviewMeta,
+    PreviewStory,
     StoryContext,
     StoryFn,
     StoryObj,
 } from '@chialab/vite-plugin-csf';
+export { definePreview } from '@chialab/vite-plugin-csf';
 
 /** The default export of a stories module. */
 export type Meta<TArgs extends object = Args> = CsfMeta<TArgs>;

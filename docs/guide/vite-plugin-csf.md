@@ -2,7 +2,7 @@
 
 [Component Story Format](https://storybook.js.org/docs/api/csf) for any renderer, with [Vite](https://vite.dev/): the types and the composition of the stories, their static index and their project annotations as Vite modules.
 
-It has no DOM and no framework: how a story renders is the `adapter` of the project annotations. The stories are plain CSF 3 modules (a default export with the meta, a named export per story), so they keep working with the tools that read CSF.
+It has no DOM and no framework: how a story renders is the `adapter` of the project annotations. The stories are plain CSF 3 modules (a default export with the meta, a named export per story), so they keep working with the tools that read CSF, or [factories](#factories-csf-4) of CSF 4 (a meta created from the preview of the project, a story created from the meta).
 
 ## Install
 
@@ -67,6 +67,48 @@ declare module '@chialab/vite-plugin-csf' {
 ```
 
 A tool that runs in Node reads them without running the module with `parseCsf` of `@chialab/vite-plugin-csf/vite`: its `fields`, and the ones of each story, are the fields whose value is a literal (a string, an array of strings, …), also through a constant of the module.
+
+### Factories (CSF 4)
+
+The stories can be created from the preview of the project instead of being plain objects. `definePreview` takes the project annotations and returns the preview, whose `meta` creates the meta of a stories module:
+
+```ts[.stories/preview.ts]
+import { definePreview } from '@chialab/vite-plugin-csf';
+
+export default definePreview({
+    adapter,
+    decorators: [withFetchMock],
+});
+```
+
+```ts[button.stories.ts]
+import preview from './.stories/preview';
+
+const meta = preview.meta({
+    title: 'Forms/Button',
+    component: 'my-button',
+    args: { label: 'Send' },
+});
+
+export const Primary = meta.story({ args: { variant: 'primary' } });
+export const Large = Primary.extend({ args: { size: 'large' } });
+```
+
+There is no default export: the stories are the named exports created with `meta.story()` or `story.extend()`. The other exports (helpers, data) are not stories, so they need no `excludeStories`, which, as `includeStories` and `__namedExportsOrder`, still works. A story takes its annotations, or just its `render` function: `meta.story((args) => ...)`.
+
+`story.extend()` creates a story of the same meta that starts from another one: its `args` are merged with the ones of the story, its `argTypes` and `parameters` deeply, its `decorators` and `tags` are concatenated (the decorators of the extension are the outer ones, and a `!tag` removes a tag of the story), and the other annotations (`render`, `play`, …) replace the ones of the story. Its name is not inherited: a story is named after its export, unless it has a `name`. A story that extends one of another module belongs to the meta of the module that extends it.
+
+The stories are composed with the annotations of the preview of their meta: the `project` option of the [Vite plugin](#vite-plugin) is for the stories of CSF 3, which have no preview. A module is CSF 3 or CSF 4, not both: the index skips a module that has a default export and a meta created from a preview, with a warning, and `composeStories` throws. The `project` option can be the module of the preview too, so a project can have the stories of both formats while it moves to CSF 4: its annotations are the ones of `preview.input`.
+
+The index reads the factories without running them. `preview` is a name that the module imports, or the result of a `definePreview(...)` of the module itself; the `title`, the `id`, the tags and the other fields of the meta and of the stories must be static, as in CSF 3. An extension starts from the static fields of the story it extends; the ones of a story that a module imports are not read.
+
+The types are `Preview`, `PreviewMeta` and `PreviewStory`. The args of a meta are the properties of its `component` when the tag is declared in `HTMLElementTagNameMap`, or the ones of the type given to `preview.meta<TArgs>()`:
+
+```ts
+const meta = preview.meta<Props<Button>>({ title: 'Forms/Button', component: 'my-button' });
+```
+
+`isPreview`, `isMeta` and `isStory` recognize the objects of the factories. `metaOf(module)` is the meta of a stories module, its default export or the meta of its stories, `previewOf(module)` is the preview its CSF 4 stories were created from, and `composeFactoryStory(exportName, story)` composes a story created from a preview. `composeStories` and `findStory` also take `transformProject`, a function that changes the project annotations every story is composed with (the ones of the `project` for the stories of CSF 3, the ones of the preview for the stories of CSF 4): a viewer adds its own decorators to every story this way.
 
 ## Project annotations
 
@@ -152,7 +194,7 @@ In the environments that render the pages on the server (the SSR of VitePress), 
 
 A new file, or a change of the title or of the stories of a file, updates the index and reloads the pages in dev.
 
-The other plugins read the index with the `api` of the plugin: `csfApiOf(config)?.index()` (from `@chialab/vite-plugin-csf/vite`), built again only after a change of an MDX page or of a stories module. In Node, `buildIndex` gives the same for any globs: the dynamic routes of a site, for example. `literal` writes a value in the code of a module (`JSON.stringify`, safe in a `<script>`). `findStory` of the main export loads a story with a given index and project annotations; its `onImport` option is called with the stories module before its stories are composed, to load what the composition needs (the argTypes of its component).
+The other plugins read the index with the `api` of the plugin: `csfApiOf(config)?.index()` (from `@chialab/vite-plugin-csf/vite`), built again only after a change of an MDX page or of a stories module. In Node, `buildIndex` gives the same for any globs: the dynamic routes of a site, for example. `literal` writes a value in the code of a module (`JSON.stringify`, safe in a `<script>`). `findStory` of the main export loads a story with a given index and project annotations; its `onImport` option is called with the stories module before its stories are composed, to load what the composition needs (the argTypes of the component of its meta, see `metaOf`), and its `transformProject` option changes the project annotations of every story.
 
 ### Options
 
@@ -160,7 +202,7 @@ The other plugins read the index with the `api` of the plugin: `csfApiOf(config)
 
 Type: `string`
 
-The module whose default export are the project annotations. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story cannot be rendered without an adapter.
+The module whose default export are the project annotations, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the stories of CSF 3: the stories of [CSF 4](#factories-csf-4) are composed with the ones of their own preview. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story of CSF 3 cannot be rendered without an adapter.
 
 #### `stories` and `docs`
 

@@ -1,4 +1,3 @@
-import { project } from 'virtual:csf/project';
 import { globalTypes } from 'virtual:vitepress-plugin-csf/config';
 import { normalizeGlobals } from '@chialab/vite-plugin-csf';
 import { applyGlobals as applyPreviewGlobals, docsAutoplay } from '@chialab/vite-plugin-csf/preview';
@@ -7,7 +6,7 @@ import { loadStory } from '../stories.js';
 import styles from './preview.css?inline';
 
 /**
- * @import { Args, Decorator, StoryRun } from '@chialab/vite-plugin-csf'
+ * @import { Args, Decorator, ProjectAnnotations, StoryRun } from '@chialab/vite-plugin-csf'
  * @import { Message } from '@chialab/vite-plugin-csf/protocol'
  */
 
@@ -55,9 +54,10 @@ let source = /** @type {string | undefined} */ (undefined);
 /**
  * Record the source of what the story renders with its args, with the decorators of the story and of its meta but not
  * the ones of the project.
- * @type {Decorator}
+ * @param {ProjectAnnotations} project The annotations the story is composed with.
+ * @returns {Decorator}
  */
-const sourceDecorator = (storyFn, context) => {
+const sourceDecorator = (project) => (storyFn, context) => {
     const result = storyFn();
     try {
         source = project.adapter?.toSource?.(result, context) || undefined;
@@ -95,7 +95,7 @@ async function load() {
     error.remove();
     element.removeAttribute('ready');
     element.removeAttribute('played');
-    const story = await loadStory(id, [sourceDecorator]);
+    const story = await loadStory(id, (project) => [sourceDecorator(project)]);
     if (!story) {
         throw new Error(`Story "${id}" not found.`);
     }

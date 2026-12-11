@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, createServer, normalizePath } from 'vite';
 import { describe, expect, test, vi } from 'vitest';
+import { definePreview } from '../lib/factories.js';
 import csfPlugin from '../lib/plugin.js';
 
 const STORIES = `export default { title: 'Button' };\nexport const Primary = {};\n`;
@@ -95,16 +96,31 @@ describe('project annotations', () => {
         expect(await plugin.load.handler.call({}, '\0virtual:csf/project')).toBe('export const project = {};\n');
     });
 
-    test('re-export the default export of the project module', async () => {
+    /**
+     * The `project` of the virtual module, for a project module that has the given default export.
+     * @param {unknown} value
+     */
+    async function projectOf(value) {
         const plugin = csfPlugin({ project: './project.ts' });
         const context = { resolve: async (id) => (id === './project.ts' ? { id: '/root/project.ts' } : null) };
-        expect(await plugin.load.handler.call(context, '\0virtual:csf/project')).toBe(
-            'export { default as project } from "/root/project.ts";'
-        );
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/project');
+        expect(code).toContain('import value from "/root/project.ts";');
+        const body = code.replace(/^import value from .*;\n/, '').replace('export const project =', 'const project =');
+        return new Function('value', `${body}\nreturn project;`)(value);
+    }
+
+    test('are the default export of the project module', async () => {
+        const annotations = { adapter: {} };
+        expect(await projectOf(annotations)).toBe(annotations);
         const missing = csfPlugin({ project: './missing.ts' });
-        await expect(missing.load.handler.call(context, '\0virtual:csf/project')).rejects.toThrow(
+        await expect(missing.load.handler.call({ resolve: async () => null }, '\0virtual:csf/project')).rejects.toThrow(
             'Cannot resolve the project annotations: ./missing.ts'
         );
+    });
+
+    test('are the annotations of a preview, when the project module exports one', async () => {
+        const annotations = { adapter: {}, tags: ['stable'] };
+        expect(await projectOf(definePreview(annotations))).toBe(annotations);
     });
 });
 

@@ -1,7 +1,18 @@
 import { storyId, storyNameFromExport } from './ids.js';
+import { isStory } from './kind.js';
 
 /**
- * @import { Args, ArgTypes, ComponentAnnotations, Parameters, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
+ * @import { Args, ArgTypes, ComponentAnnotations, Parameters, Preview, PreviewMeta, PreviewStory, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
+ */
+
+/**
+ * The options of the composition of the stories of a module.
+ * @template [TRendered=unknown]
+ * @typedef {Object} ComposeOptions
+ * @property {(project: ProjectAnnotations<TRendered>) => ProjectAnnotations<TRendered>} [transformProject] Changes the
+ * project annotations a story is composed with: the ones given to `composeStories` for the stories of CSF 3, the ones of
+ * the preview of its meta for the stories of CSF 4. A viewer adds what it needs to every story this way (decorators, the
+ * controls of the elements).
  */
 
 /**
@@ -310,30 +321,137 @@ export function sortExports(exportNames, order) {
 }
 
 /**
- * Compose all the stories of a CSF module, using the same rules as the indexer: the stories are the named exports
- * allowed by `includeStories` and `excludeStories` of the meta, sorted by `__namedExportsOrder` when the module has it.
- * Without it, the order is the one of the keys of the module: alphabetical for a module namespace, so the stories
- * follow the order of the source only with `__namedExportsOrder` (the order of the index is the one of the source).
+ * The meta of a module of CSF 4: the one the stories of the module were created from, or the one of most of them when
+ * a story of the module extends one of another module (it belongs to the meta of the module that extends it, as in the
+ * index).
+ * @param {Record<string, unknown>} module
+ * @returns {PreviewMeta<any> | undefined}
+ */
+function factoryMetaOf(module) {
+    /** @type {Map<PreviewMeta<any>, number>} */
+    const metas = new Map();
+    for (const value of Object.values(module)) {
+        if (isStory(value)) {
+            metas.set(value.meta, (metas.get(value.meta) ?? 0) + 1);
+        }
+    }
+    let result;
+    let max = 0;
+    for (const [meta, count] of metas) {
+        if (count > max) {
+            result = meta;
+            max = count;
+        }
+    }
+    return result;
+}
+
+/**
+ * The annotations of the meta of a stories module: the default export of CSF 3, the meta created with `preview.meta()`
+ * of CSF 4.
+ * @param {Record<string, unknown>} module
+ * @returns {ComponentAnnotations | undefined}
+ */
+export function metaOf(module) {
+    return /** @type {ComponentAnnotations | undefined} */ (module.default) ?? factoryMetaOf(module)?.input;
+}
+
+/**
+ * The preview the meta of a stories module of CSF 4 was created from, `undefined` for a module of CSF 3.
+ * @param {Record<string, unknown>} module
+ * @returns {Preview<any> | undefined}
+ */
+export function previewOf(module) {
+    return factoryMetaOf(module)?.preview;
+}
+
+/**
+ * Compose a story created with `meta.story()`, or with `story.extend()` (CSF 4): with the annotations of its meta and
+ * the ones of the preview of its meta.
  * @template [TRendered=unknown]
- * @param {{ default?: ComponentAnnotations<TRendered> } & Record<string, unknown>} module
- * @param {ProjectAnnotations<TRendered>} project
+ * @param {string} exportName
+ * @param {PreviewStory<any, TRendered>} story
+ * @param {ComposeOptions<TRendered>} [options]
+ * @returns {ComposedStory<TRendered>}
+ */
+export function composeFactoryStory(exportName, story, { transformProject } = {}) {
+    const project = /** @type {ProjectAnnotations<TRendered>} */ (story.meta.preview.input);
+    return composeStory(
+        exportName,
+        /** @type {StoryAnnotations<TRendered>} */ (story.input),
+        /** @type {ComponentAnnotations<TRendered>} */ (story.meta.input),
+        transformProject?.(project) ?? project
+    );
+}
+
+/**
+ * Compose all the stories of a stories module, using the same rules as the indexer.
+ *
+ * CSF 3: the stories are the named exports allowed by `includeStories` and `excludeStories` of the default export (the
+ * meta), sorted by `__namedExportsOrder` when the module has it. They are composed with the `project` annotations.
+ *
+ * CSF 4: the stories are the named exports created with `meta.story()` or `story.extend()` (the other exports are not
+ * stories), also allowed by `includeStories` and `excludeStories` of the meta, in the same order. They are composed with
+ * the annotations of the preview of their meta: `project` is not used. A module that has stories of both is an error.
+ *
+ * Without `__namedExportsOrder`, the order is the one of the keys of the module: alphabetical for a module namespace, so
+ * the stories follow the order of the source only with `__namedExportsOrder` (the order of the index is the one of the
+ * source).
+ * @template [TRendered=unknown]
+ * @param {Record<string, unknown>} module
+ * @param {ProjectAnnotations<TRendered>} project The annotations of the stories of CSF 3.
+ * @param {ComposeOptions<TRendered>} [options]
  * @returns {Record<string, ComposedStory<TRendered>>}
  */
-export function composeStories(module, project) {
+export function composeStories(module, project, options = {}) {
     /** @type {Record<string, ComposedStory<TRendered>>} */
     const result = {};
-    const meta = module.default;
+    const names = sortExports(Object.keys(module), module.__namedExportsOrder);
+    /** The changes of the project annotations, once for each of them. */
+    const transformed = new Map();
+    const transform = (/** @type {ProjectAnnotations<TRendered>} */ annotations) => {
+        if (!options.transformProject) {
+            return annotations;
+        }
+        if (!transformed.has(annotations)) {
+            transformed.set(annotations, options.transformProject(annotations));
+        }
+        return transformed.get(annotations);
+    };
+
+    const factory = factoryMetaOf(module);
+    if (factory) {
+        if (module.default) {
+            throw new Error(
+                'A stories module cannot have a default export and stories created with meta.story(): it is CSF 3 or CSF 4, not both.'
+            );
+        }
+        for (const exportName of names) {
+            const story = module[exportName];
+            if (isStory(story) && isExportStory(exportName, factory.input)) {
+                result[exportName] = composeStory(
+                    exportName,
+                    /** @type {StoryAnnotations<TRendered>} */ (story.input),
+                    /** @type {ComponentAnnotations<TRendered>} */ (factory.input),
+                    transform(/** @type {ProjectAnnotations<TRendered>} */ (factory.preview.input))
+                );
+            }
+        }
+        return result;
+    }
+
+    const meta = /** @type {ComponentAnnotations<TRendered> | undefined} */ (module.default);
     if (!meta) {
         return result;
     }
-    for (const exportName of sortExports(Object.keys(module), module.__namedExportsOrder)) {
+    for (const exportName of names) {
         // The meta is not a story, also when it is a named export too (`export const meta = {}; export default meta;`).
         if (isExportStory(exportName, meta) && module[exportName] !== meta) {
             result[exportName] = composeStory(
                 exportName,
                 /** @type {StoryAnnotations<TRendered>} */ (module[exportName] ?? {}),
                 meta,
-                project
+                transform(project)
             );
         }
     }

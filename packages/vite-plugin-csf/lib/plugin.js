@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { normalizePath } from 'vite';
 import { extractSources } from './indexer.js';
+import { FACTORY_KIND } from './kind.js';
 import { buildIndex } from './mdx.js';
 
 export { parseCsf, toImportPath } from './indexer.js';
@@ -15,7 +16,9 @@ export { buildIndex, parseMdx } from './mdx.js';
 /**
  * @typedef {Object} CsfOptions
  * @property {string} [project] Module whose default export are the project annotations (adapter, decorators, …) of the
- * stories. Without it, `virtual:csf/project` has empty annotations: the stories have no adapter to render them.
+ * stories, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the
+ * stories of CSF 3: the ones of CSF 4 are composed with the annotations of the preview they were created from.
+ * Without it, `virtual:csf/project` has empty annotations: the stories of CSF 3 have no adapter to render them.
  * @property {string[]} [stories] Globs of the stories modules of `virtual:csf/index`, relative to the Vite root.
  * @property {string[]} [docs] Globs of the MDX pages of `virtual:csf/index`, relative to the Vite root.
  * @property {boolean} [pages] `importers` also has a lazy `import()` of every MDX page, for the viewers that compile
@@ -148,7 +151,10 @@ ${options.sources ? importsOf(importPaths, (path) => `${SOURCE_PREFIX}${path.sli
                     if (!resolved) {
                         throw new Error(`Cannot resolve the project annotations: ${options.project}`);
                     }
-                    return `export { default as project } from ${literal(resolved.id)};`;
+                    // The default export is the project annotations, or a preview (`definePreview`): its annotations.
+                    return `import value from ${literal(resolved.id)};
+export const project = value?.[Symbol.for(${literal(String(FACTORY_KIND.description))})] === 'preview' ? value.input : value;
+`;
                 }
             },
         },

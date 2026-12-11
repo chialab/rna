@@ -195,37 +195,54 @@ export default function csfVisualRegressionPlugin({
 
 /**
  * The imports of the test code that prepare the rendering of the stories, and the `renderStory(exportName, story,
- * canvasElement)` function that renders one of them.
- * @param {{ project?: string, framework: string, previewFile?: string }} options
+ * canvasElement)` function that renders one of them, `meta` (the annotations of the meta of the module), `inputOf(story)`
+ * (the annotations of a story) and `isStory(exportName, story)`.
+ * @param {{ project?: string, framework: string, previewFile?: string, fileName: string }} options
  * @returns {string}
  */
-function renderCode({ project, framework, previewFile }) {
+function renderCode({ project, framework, previewFile, fileName }) {
     const preview = previewFile ? `const previewAnnotations = await import(${JSON.stringify(previewFile)});` : '';
     if (project) {
         // The stories of @chialab/vite-plugin-csf: composed with their meta and the project annotations, rendered by
-        // the adapter of the project.
+        // the adapter of the project. The stories of CSF 4 (created with `meta.story()`) are composed with the
+        // annotations of the preview of their meta, which replace the ones of the project.
         return `
-    const { composeStory, mergeParameters } = await import('@chialab/vite-plugin-csf');
-    const { default: projectAnnotations } = await import(${JSON.stringify(project)});
+    const { composeStory, composeStories, isPreview, isStory: isFactoryStory, metaOf, mergeParameters, previewOf } = await import('@chialab/vite-plugin-csf');
+    // The project can be a preview (created by definePreview), like the one the stories of CSF 4 are created from.
+    const { default: projectModule } = await import(${JSON.stringify(project)});
+    const projectAnnotations = isPreview(projectModule) ? projectModule.input : projectModule;
     ${preview}
     const { default: previewDefault, ...previewExports } = ${previewFile ? 'previewAnnotations' : '{}'};
     const preview = previewDefault ?? previewExports;
-    // The annotations of the preview are combined with the ones of the project, as Storybook combines the project
-    // annotations: the args and the argTypes and parameters (deeply) are merged, the lists are concatenated.
-    const annotations = {
-        ...projectAnnotations,
+    // The annotations of the preview are combined with the ones of the project (or of the preview of the story), as
+    // Storybook combines the project annotations: the args and the argTypes and parameters (deeply) are merged, the lists
+    // are concatenated.
+    const combine = (base) => ({
+        ...base,
         ...preview,
-        args: { ...projectAnnotations.args, ...preview.args },
-        argTypes: mergeParameters(projectAnnotations.argTypes, preview.argTypes),
-        parameters: mergeParameters(projectAnnotations.parameters, preview.parameters),
-        decorators: [...(projectAnnotations.decorators ?? []), ...(preview.decorators ?? [])],
-        loaders: [...(projectAnnotations.loaders ?? []), ...(preview.loaders ?? [])],
-        tags: [...(projectAnnotations.tags ?? []), ...(preview.tags ?? [])],
-    };
+        args: { ...base.args, ...preview.args },
+        argTypes: mergeParameters(base.argTypes, preview.argTypes),
+        parameters: mergeParameters(base.parameters, preview.parameters),
+        decorators: [...(base.decorators ?? []), ...(preview.decorators ?? [])],
+        loaders: [...(base.loaders ?? []), ...(preview.loaders ?? [])],
+        tags: [...(base.tags ?? []), ...(preview.tags ?? [])],
+    });
+    const factoryPreview = previewOf(stories);
+    if (factoryPreview && stories.default) {
+        throw new Error(${JSON.stringify(`${fileName}: the module has a default export and stories created with meta.story(): it is CSF 3 or CSF 4, not both.`)});
+    }
+    const annotations = combine(factoryPreview ? factoryPreview.input : projectAnnotations);
     const projectTags = annotations.tags;
-    const isStory = (exportName, story) => exportName !== 'default' && !exportName.startsWith('__') && !!story && typeof story === 'object';
-    const renderStory = (exportName, story, canvasElement) =>
-        composeStory(exportName, story, stories.default ?? {}, annotations).run({ canvasElement });
+    const meta = metaOf(stories) ?? {};
+    const factoryStories = factoryPreview ? composeStories(stories, projectAnnotations, { transformProject: combine }) : undefined;
+    const isStory = (exportName, story) => factoryStories
+        ? Object.hasOwn(factoryStories, exportName)
+        : exportName !== 'default' && !exportName.startsWith('__') && !!story && typeof story === 'object';
+    // The annotations of a story: the ones of its object in CSF 3, the ones it was created with in CSF 4.
+    const inputOf = (story) => factoryStories && isFactoryStory(story) ? story.input : story;
+    const renderStory = (exportName, story, canvasElement) => factoryStories
+        ? factoryStories[exportName].run({ canvasElement })
+        : composeStory(exportName, story, meta, annotations).run({ canvasElement });
     const setup = async () => {};`;
     }
     return `
@@ -238,6 +255,8 @@ function renderCode({ project, framework, previewFile }) {
     });
 
     const projectTags = ${previewFile ? '(previewAnnotations.default ?? previewAnnotations).tags ?? []' : '[]'};
+    const meta = stories.default ?? {};
+    const inputOf = (story) => story;
     const isStory = (exportName, story) => exportName !== 'default' && !!story && typeof story === 'object' && typeof story.render === 'function';
     const renderStory = (exportName, story, canvasElement) => framework.renderStory(story, canvasElement);
     const setup = () => framework.setProjectAnnotations(${previewFile ? '[previewAnnotations]' : '[]'}).beforeAll();`;
@@ -255,13 +274,13 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
     const { vi } = await import('@chialab/vitest-csf-visual-regression/client');
     const { commands, page, userEvent } = await import('vitest/browser');
     const stories = await import(${JSON.stringify(`./${fileName}`)});
-    ${renderCode({ project, framework, previewFile })}
+    ${renderCode({ project, framework, previewFile, fileName })}
 
     beforeAll(async () => {
         await setup();
     });
 
-    describe(stories.default?.component ?? ${JSON.stringify(fileName)}, () => {
+    describe(meta.component ?? ${JSON.stringify(fileName)}, () => {
         let canvasElement;
         let cleanup;
         beforeEach(() => {
@@ -286,13 +305,12 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
             await commands._csfVisualRegressionResetSize();
         });
 
-        const meta = stories.default ?? {};
         // The exports that are stories for Storybook: \`includeStories\` and \`excludeStories\` of the meta.
         const matches = (exportName, pattern) => Array.isArray(pattern) ? pattern.includes(exportName) : !!exportName.match(pattern);
         // The tags of a story, combined as Storybook does: its default tags, then the ones of the project, of the meta
         // and of the story, where \`!tag\` removes a tag.
         const tagsOf = (story) =>
-            ['dev', 'test', ...projectTags, ...(meta.tags ?? []), ...(story.tags ?? [])].reduce((tags, tag) => {
+            ['dev', 'test', ...projectTags, ...(meta.tags ?? []), ...(inputOf(story).tags ?? [])].reduce((tags, tag) => {
                 if (tag.startsWith('!')) {
                     tags.delete(tag.slice(1));
                 } else {
@@ -311,12 +329,13 @@ if (import.meta.vitest && import.meta.url?.includes('browserv')) {
                 continue;
             }
             // The options of the meta are the defaults of the ones of its stories.
-            const options = { ...meta.visualRegression, ...story.visualRegression };
-            if (meta.visualRegression?.mock && story.visualRegression?.mock) {
-                options.mock = { ...meta.visualRegression.mock, ...story.visualRegression.mock };
+            const input = inputOf(story);
+            const options = { ...meta.visualRegression, ...input.visualRegression };
+            if (meta.visualRegression?.mock && input.visualRegression?.mock) {
+                options.mock = { ...meta.visualRegression.mock, ...input.visualRegression.mock };
             }
 
-            test(story.name ?? storyName, async () => {
+            test(input.name ?? storyName, async () => {
                 if (options.mock) {
                     if (options.mock.date) {
                         vi.useFakeTimers({

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { isDev, lastDocs } from './docs.js';
-import { STORY_PAGE } from './links.js';
+import { entryPage } from './links.js';
 import { indexOf, resolveOptions } from './options.js';
 
 /**
@@ -19,14 +19,14 @@ import { indexOf, resolveOptions } from './options.js';
 const escapeMarkdown = (text) => text.replace(/[\\`*_{}[\]<>()#+\-.!|]/g, '\\$&');
 
 /**
- * The searchable markdown of a story in the page of the stories: a section with its component and its name, whose
- * anchor is its id (the results link to `<route>story#<id>`), with the title of its component and its tags.
+ * The searchable markdown of the page of a story: its component and its name, with the title of its component and its
+ * tags.
  * @param {IndexEntry} entry
  */
 const storyMarkdown = (entry) => {
     const segments = entry.title.split('/').map((segment) => segment.trim());
     const text = [`Story of ${segments.join(' / ')}.`, ...entry.tags.map((tag) => `#${tag}`)].join(' ');
-    return `## ${escapeMarkdown(`${segments.at(-1)} / ${entry.name}`)} {#${entry.id}}\n\n${escapeMarkdown(text)}\n`;
+    return `# ${escapeMarkdown(`${segments.at(-1)} / ${entry.name}`)}\n\n${escapeMarkdown(text)}\n`;
 };
 
 /** An ATX heading of markdown: its marks and its text. */
@@ -122,8 +122,7 @@ export const sourceMarkdown = (source) => source.replace(MODULE_LINE, '').replac
  * stories and of the docs are pages of a dynamic route, which the search does not read. The docs pages are searched in
  * their markdown, with the sources of the stories and the API of the elements (`searchMarkdown`), and in the dev
  * server in their MDX source, which needs no render (`sourceMarkdown`); the page of
- * the stories has a section for every story, found by its name, the one of its component and its tags; the entries
- * with a hidden tag are left out.
+ * a story is found by its name, the one of its component and its tags; the entries with a hidden tag are left out.
  * The other pages are rendered by `render`, or as the search does.
  * @param {PreviewOptions} input The options of the stories, as given to `paths` and to the plugin.
  * @param {SearchRender} [render] The render of the other pages.
@@ -131,9 +130,14 @@ export const sourceMarkdown = (source) => source.replace(MODULE_LINE, '').replac
  */
 export function searchRender(input, render) {
     const options = resolveOptions(input);
-    const page = new RegExp(`^${options.route.replace(/^\//, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^/]+)\\.md$`);
-    /** @type {Map<string, IndexEntry> | undefined} The entries by id, indexed once for all the pages. */
-    let entries;
+    const route = options.route.replace(/^\//, '');
+    /** @type {Map<string, IndexEntry> | undefined} The entries by their page (`<route><page>.md`), indexed once. */
+    let pages;
+    /** @param {MarkdownEnv} env */
+    const entryOf = (env) => {
+        pages ??= new Map(indexOf(options).entries.map((item) => [`${route}${entryPage(item)}.md`, item]));
+        return env.relativePath ? pages.get(env.relativePath) : undefined;
+    };
     /**
      * The markdown of the docs pages of the last build.
      * @type {Promise<import('./docs.js').DocsMarkdown> | undefined}
@@ -147,17 +151,7 @@ export function searchRender(input, render) {
     const built = new Map();
     /** @type {(...args: Parameters<SearchRender>) => Promise<string>} */
     const renderPage = async (src, env, md) => {
-        const id = env.relativePath?.match(page)?.[1];
-        entries ??= new Map(indexOf(options).entries.map((item) => [item.id, item]));
-        // The entries with a hidden tag are not in the sidebar, nor in the search.
-        const tags = options.config?.tags ?? {};
-        /** @param {IndexEntry} item */
-        const hidden = (item) => item.tags.some((tag) => tags[tag]?.hidden);
-        if (id === STORY_PAGE) {
-            const stories = [...entries.values()].filter((item) => item.type === 'story' && !hidden(item));
-            return md.renderAsync(stories.map(storyMarkdown).join('\n'), env);
-        }
-        const entry = id ? entries.get(id) : undefined;
+        const entry = entryOf(env);
         if (!entry) {
             if (render) {
                 return render(src, env, md);
@@ -165,8 +159,13 @@ export function searchRender(input, render) {
             const html = await md.renderAsync(src, env);
             return env.frontmatter?.search === false ? '' : html;
         }
-        if (hidden(entry) || entry.type !== 'docs') {
+        // The entries with a hidden tag are not in the sidebar, nor in the search.
+        const tags = options.config?.tags ?? {};
+        if (entry.tags.some((tag) => tags[tag]?.hidden)) {
             return '';
+        }
+        if (entry.type === 'story') {
+            return md.renderAsync(storyMarkdown(entry), env);
         }
         /** @type {string} */
         let markdown;
@@ -179,7 +178,7 @@ export function searchRender(input, render) {
         return env.frontmatter?.search === false ? '' : html;
     };
     return (src, env, md) => {
-        const id = env.relativePath?.match(page)?.[1];
+        const id = entryOf(env)?.id;
         if (!id || isDev()) {
             return renderPage(src, env, md);
         }

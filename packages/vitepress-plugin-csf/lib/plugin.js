@@ -5,7 +5,8 @@ import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
 import { postcssIsolateStyles } from 'vitepress';
 import { docsPage, forgetDocs, isDev, machineMarkdown } from './docs.js';
-import { csfPlugins, resolveConfig } from './options.js';
+import { entryPage } from './links.js';
+import { csfPlugins, indexOf, resolveConfig } from './options.js';
 import { withPager } from './pager.js';
 
 /**
@@ -214,8 +215,20 @@ export default function (options) {
     let preview;
     /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
     const styles = new Map();
-    /** The markdown of a docs page in the dev server: `<route><id>.md`. */
-    const markdownPage = new RegExp(`^${options.route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^/]+)\\.md$`);
+    /** The markdown of a page in the dev server: `<route><page>.md` (`<route><title>.md` for `<route><title>/`). */
+    const markdownPage = new RegExp(`^${options.route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(.+)\\.md$`);
+    /**
+     * The id of the docs page of a markdown page in the dev server.
+     * @param {string} path
+     */
+    const docsOfMarkdown = (path) => {
+        const page = path.match(markdownPage)?.[1];
+        return page
+            ? indexOf(options).entries.find(
+                  (entry) => entry.type === 'docs' && [page, `${page}/index`, `${page}index`].includes(entryPage(entry))
+              )?.id
+            : undefined;
+    };
 
     return [
         ...csfPlugins(options, true),
@@ -307,10 +320,10 @@ export default function (options) {
                             );
                             return;
                         }
-                        // The markdown of a docs page (`<route><id>.md`), which `vitepress-plugin-llms` writes only in a
+                        // The markdown of a docs page (`<route><title>.md`), which `vitepress-plugin-llms` writes only in a
                         // build: rendered when it is asked. Not when the client of VitePress imports the page as a module.
                         const asModule = request.headers['sec-fetch-dest'] === 'script' || pathname !== request.url;
-                        const page = isDev() && !asModule ? `/${path}`.match(markdownPage)?.[1] : undefined;
+                        const page = isDev() && !asModule ? docsOfMarkdown(`/${path}`) : undefined;
                         const markdown = page ? await docsPage(options, page) : undefined;
                         if (markdown !== undefined) {
                             response.setHeader('Content-Type', 'text/markdown; charset=utf-8');

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { plainCode, searchMarkdown, searchRender, sourceMarkdown } from '../lib/search.js';
 
@@ -90,11 +91,15 @@ describe('the code blocks of a page to search', () => {
 });
 
 describe('the render of the pages for the search', () => {
-    it('renders a page of the stories once in a build, for the client and the server', async () => {
+    it('renders the page of a story once in a build, for the client and the server', async () => {
         const nodeEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'production';
         try {
-            const render = searchRender({ root: import.meta.dirname, stories: [], docs: [] });
+            const render = searchRender({
+                root: fileURLToPath(new URL('./fixture', import.meta.url)),
+                stories: ['button.stories.js'],
+                docs: [],
+            });
             let renders = 0;
             const md = /** @type {any} */ ({
                 renderAsync: async () => {
@@ -102,7 +107,7 @@ describe('the render of the pages for the search', () => {
                     return '<h2>Stories</h2>';
                 },
             });
-            const env = () => ({ relativePath: 'components/missing--docs.md' });
+            const env = () => ({ relativePath: 'components/fixture-button/danger.md' });
             const first = await render('', env(), md);
             const second = await render('', env(), md);
             expect(second).toBe(first);

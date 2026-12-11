@@ -3,7 +3,7 @@ import { globalTypes, route, tools } from 'virtual:vitepress-plugin-csf/config';
 import { normalizeGlobals } from '@chialab/vite-plugin-csf';
 import { useData, withBase } from 'vitepress';
 import { computed, shallowRef } from 'vue';
-import { entryLink, STORY_PAGE } from '../links.js';
+import { entryLink } from '../links.js';
 
 /**
  * @import { GlobalValues } from '@chialab/vite-plugin-csf'
@@ -109,7 +109,7 @@ export function togglePanel() {
 }
 
 /**
- * The URL of the page of an entry: its docs page, or the page of the stories with its id (`entryLink`).
+ * The URL of the page of an entry: its docs page or the page of its story (`entryLink`).
  * @returns {(id: string) => string}
  */
 export function usePageUrl() {
@@ -119,15 +119,6 @@ export function usePageUrl() {
         return withBase(entryLink(route, { id, type }, site.value.cleanUrls ? '' : '.html'));
     };
 }
-
-/** The path of the page of the stories, without the base URL and the extension. */
-export const STORY_PATH = `${route}${STORY_PAGE}`;
-
-/**
- * The id of the story of the page of the stories: the hash of its address, without `#`.
- * @param {string} hash
- */
-export const storyOfHash = (hash) => hash.replace(/^#/, '');
 
 /** The path of the page of the frame of the stories, without the base URL. */
 export const PREVIEW_PATH = '/__csf/preview.html';

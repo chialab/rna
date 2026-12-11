@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { metaOf } from '../lib/compose.js';
+import { definePreview } from '../lib/factories.js';
 import { findStory } from '../lib/mount.js';
 
 function create() {
@@ -73,5 +75,51 @@ describe('findStory', () => {
     test('is undefined for an unknown id, or the id of a docs page', async () => {
         expect(await findStory('forms-input--missing', index(), create())).toBeUndefined();
         expect(await findStory('forms-input--docs', index(), create())).toBeUndefined();
+    });
+});
+
+describe('findStory of CSF 4', () => {
+    const preview = definePreview({ adapter: {}, args: { from: 'preview' } });
+    const meta = preview.meta({ title: 'Forms/Input', component: 'x-input' });
+    const entries = [
+        {
+            id: 'forms-input--with-label',
+            type: 'story',
+            title: 'Forms/Input',
+            name: 'With label',
+            importPath: './input.stories.ts',
+            exportName: 'WithLabel',
+            tags: [],
+        },
+    ];
+    const importers = {
+        './input.stories.ts': async () => ({
+            WithLabel: meta.story({ name: 'With label', args: { label: 'Name' } }),
+        }),
+    };
+
+    test('composes the story with its preview, and the project is not used', async () => {
+        const story = await findStory(
+            'forms-input--with-label',
+            { entries, importers },
+            { adapter: {}, args: { x: 1 } }
+        );
+        expect(story?.name).toBe('With label');
+        expect(story?.args).toEqual({ from: 'preview', label: 'Name' });
+    });
+
+    test('calls `onImport` with the module, and applies `transformProject` to the preview', async () => {
+        const components = [];
+        const story = await findStory(
+            'forms-input--with-label',
+            { entries, importers },
+            { adapter: {} },
+            {
+                onImport: (module) => components.push(metaOf(module)?.component),
+                transformProject: (project) => ({ ...project, args: { ...project.args, extra: true } }),
+            }
+        );
+        expect(components).toEqual(['x-input']);
+        expect(story?.args).toEqual({ from: 'preview', extra: true, label: 'Name' });
     });
 });

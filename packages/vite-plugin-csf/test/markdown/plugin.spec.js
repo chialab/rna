@@ -87,6 +87,40 @@ describe('markdown of the MDX docs', async () => {
     });
 });
 
+describe('markdown of the stories of CSF 4', async () => {
+    const markdown = await build({}, [csf()], 'factory');
+
+    it('writes the title of the meta created with preview.meta()', () => {
+        expect(markdown).toContain('title: Factory');
+        expect(markdown).toContain('category: Fixture');
+    });
+
+    it('composes the stories with their preview: its decorators apply, and the ones of the project do not', () => {
+        expect(markdown).toContain(
+            '#### Primary Action\n\n```tsx\n<div class="preview"><button>Save</button></div>\n```'
+        );
+    });
+
+    it('renders a story without a render with the one of its meta, and the args of an extension', () => {
+        expect(markdown).toContain('#### Danger\n\n```tsx\n<div class="preview"><button>Delete</button></div>\n```');
+        expect(markdown).toContain(
+            '#### Named button\n\n```tsx\n<div class="preview"><button>Cancel</button></div>\n```'
+        );
+    });
+
+    it('does not change when the project option is the module of the preview', async () => {
+        const withPreview = await build({}, [csfPlugin({ project: './preview.js' })], 'factory');
+        expect(withPreview).toBe(markdown);
+    });
+
+    it('uses the annotations of a preview given as the project option for the stories of CSF 3', async () => {
+        const classic = await build({}, [csfPlugin({ project: './preview.js' })], 'button');
+        expect(classic).toContain(
+            '#### Primary Action\n\n```tsx\n<div class="preview"><button>Save</button></div>\n```'
+        );
+    });
+});
+
 describe('blocks of the project', async () => {
     const markdown = await build({ components: './vitepress-blocks.js' });
 

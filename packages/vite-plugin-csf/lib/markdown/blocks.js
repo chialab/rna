@@ -1,6 +1,7 @@
 import { project } from 'virtual:csf/project';
 import { keys, load } from 'virtual:custom-elements';
-import { composeStories, composeStory } from '../compose.js';
+import { composeFactoryStory, composeStories, composeStory, metaOf } from '../compose.js';
+import { isStory } from '../kind.js';
 import { buildReferenceIndex } from '../reference.js';
 import { referenceMarkdown } from './reference.js';
 import { createElement, renderToString } from './render.js';
@@ -48,7 +49,7 @@ export async function loadArgTypes(tags = keys) {
  * @property {string} [description]
  * @property {string} [component]
  * @property {string[] | string} [tags]
- * @property {{ default: MetaProps } & Record<string, unknown>} [of] The stories module of the page.
+ * @property {Record<string, unknown>} [of] The stories module of the page.
  */
 
 /**
@@ -58,6 +59,7 @@ export async function loadArgTypes(tags = keys) {
  * of the project.
  * @property {object} [args]
  * @property {string} [name]
+ * A story of CSF 4 (`meta.story()`) is given as it is: its annotations are in its `input`.
  */
 
 /**
@@ -102,17 +104,19 @@ function yamlString(value) {
  * @type {FC<MetaProps>}
  */
 export const Meta = (props = {}) => {
+    /** @type {MetaProps | undefined} */
+    let meta;
     if (props.of) {
-        const meta = props.of.default;
-        const stories = composeStories(/** @type {Parameters<typeof composeStories>[0]} */ (props.of), project);
+        meta = metaOf(props.of);
+        const stories = composeStories(props.of, project);
         for (const [exportName, composed] of Object.entries(stories)) {
             const story = props.of[exportName];
             if (story && typeof story === 'object') {
-                composedStories.set(story, { composed, id: (meta.id ?? meta.title) ? composed.id : undefined });
+                composedStories.set(story, { composed, id: (meta?.id ?? meta?.title) ? composed.id : undefined });
             }
         }
     }
-    const data = props.of?.default ?? props;
+    const data = meta ?? props;
     /** @type {string[]} */
     const metadata = [];
     if (data.title) {
@@ -152,14 +156,20 @@ export const Meta = (props = {}) => {
 export function storyOf(story) {
     const known = composedStories.get(story);
     const id = known?.id;
-    const name = known ? known.composed.name : story.name;
-    if (!project.adapter) {
+    // A story of CSF 4 has its annotations in `input`, and the adapter of its preview.
+    const factory = isStory(story) ? story : undefined;
+    const name = known ? known.composed.name : (factory?.input ?? story).name;
+    if (!(factory ? factory.meta.preview.input : project).adapter) {
         // Without the project annotations, no source.
         return { id, name, source: '' };
     }
     // Composed like the page of a story composes it: the context of the render has the parameters, the args, the argTypes,
     // the tags of the story, and the decorators apply.
-    const composed = known?.composed ?? composeStory('', /** @type {StoryAnnotations} */ (story), {}, project);
+    const composed =
+        known?.composed ??
+        (factory
+            ? composeFactoryStory('', factory)
+            : composeStory('', /** @type {StoryAnnotations} */ (story), {}, project));
     const rendered = composed.render({ viewMode: 'docs' });
     // Not mounted: what the decorators registered is released now.
     rendered.cleanup().catch(console.error);

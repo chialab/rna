@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { combineTags, composeStories, composeStory, isExportStory, mergeParameters } from '../lib/compose.js';
+import {
+    combineTags,
+    composeFactoryStory,
+    composeStories,
+    composeStory,
+    isExportStory,
+    mergeParameters,
+    metaOf,
+} from '../lib/compose.js';
+import { definePreview } from '../lib/factories.js';
 
 const canvasElement = {};
 
@@ -324,5 +333,140 @@ describe('mergeParameters', () => {
             a: { b: 1, c: [2] },
             d: 1,
         });
+    });
+});
+
+describe('composeStories of CSF 4', () => {
+    const adapter = { mount() {} };
+    const preview = definePreview({ adapter, args: { a: 'preview', c: 'preview' }, tags: ['dev'] });
+    const meta = preview.meta({ title: 'Foo/Bar', args: { a: 'meta', b: 'meta' } });
+    const project = { adapter: { mount() {} }, args: { a: 'project' } };
+
+    test('composes the stories with the annotations of their preview, not with the project', () => {
+        const module = {
+            Primary: meta.story({ args: { b: 'story' }, render: (args) => JSON.stringify(args) }),
+            Secondary: meta.story({ name: 'Second' }),
+        };
+        const stories = composeStories(module, project);
+
+        expect(Object.keys(stories)).toEqual(['Primary', 'Secondary']);
+        expect(stories.Primary.id).toBe('foo-bar--primary');
+        expect(stories.Primary.args).toEqual({ a: 'meta', b: 'story', c: 'preview' });
+        expect(stories.Primary.tags).toEqual(['dev']);
+        expect(stories.Secondary.name).toBe('Second');
+        expect(stories.Primary.story).toBe(module.Primary.input);
+    });
+
+    test('runs the story with the adapter of the preview', async () => {
+        const mounted = [];
+        const own = definePreview({
+            adapter: { mount: (result) => mounted.push(result), render: () => 'default' },
+        });
+        const stories = composeStories({ Story: own.meta({ title: 'A/B' }).story() }, {});
+        await stories.Story.run({ canvasElement: {} });
+        expect(mounted).toEqual(['default']);
+    });
+
+    test('the stories are the ones created from the meta: the other exports are not', () => {
+        const module = {
+            meta,
+            Story: meta.story({}),
+            items: ['a', 'b'],
+            helper() {},
+            __namedExportsOrder: ['Story'],
+        };
+        expect(Object.keys(composeStories(module, project))).toEqual(['Story']);
+    });
+
+    test('sorts and filters the stories by the meta, as the index does', () => {
+        const filtered = preview.meta({ title: 'A/B', excludeStories: ['Hidden'] });
+        const module = {
+            A: filtered.story({}),
+            Hidden: filtered.story({}),
+            B: filtered.story({}),
+            C: filtered.story({}),
+            __namedExportsOrder: ['C', 'A'],
+        };
+        expect(Object.keys(composeStories(module, project))).toEqual(['C', 'A', 'B']);
+    });
+
+    test('composes the stories that extend others', () => {
+        const Base = meta.story({ args: { b: 'base' }, tags: ['stable'] });
+        const stories = composeStories(
+            { Base, Wide: Base.extend({ args: { d: 'wide' }, tags: ['!stable'] }) },
+            project
+        );
+
+        expect(stories.Wide.args).toEqual({ a: 'meta', b: 'base', c: 'preview', d: 'wide' });
+        expect(stories.Wide.tags).toEqual(['dev']);
+        expect(stories.Wide.name).toBe('Wide');
+    });
+
+    test('a story that extends one of another module belongs to the meta of its own module', () => {
+        const other = preview.meta({ title: 'Other/Meta' });
+        const Remote = other.story({ args: { r: 1 } });
+        const stories = composeStories(
+            { Local: meta.story({}), Extended: Remote.extend({ args: { e: 1 } }), Also: meta.story({}) },
+            project
+        );
+
+        expect(stories.Extended.id).toBe('foo-bar--extended');
+        expect(stories.Extended.args).toEqual({ a: 'meta', b: 'meta', c: 'preview', r: 1, e: 1 });
+    });
+
+    test('is an error to have a default export and stories created with meta.story()', () => {
+        expect(() => composeStories({ default: { title: 'A/B' }, Story: meta.story({}) }, project)).toThrow(
+            /CSF 3 or CSF 4, not both/
+        );
+    });
+
+    test('a module without stories has none', () => {
+        expect(composeStories({ meta, items: [] }, project)).toEqual({});
+        expect(composeStories({}, project)).toEqual({});
+    });
+
+    test('transformProject changes the annotations of the stories of both formats, once for each of them', () => {
+        const calls = [];
+        const transformProject = (annotations) => {
+            calls.push(annotations);
+            return { ...annotations, args: { ...annotations.args, t: 'transformed' } };
+        };
+
+        const factories = composeStories({ One: meta.story({}), Two: meta.story({}) }, project, { transformProject });
+        expect(factories.One.args).toEqual({ a: 'meta', b: 'meta', c: 'preview', t: 'transformed' });
+        expect(calls).toEqual([preview.input]);
+
+        calls.length = 0;
+        const classic = composeStories({ default: { title: 'A/B' }, One: {}, Two: {} }, project, {
+            transformProject,
+        });
+        expect(classic.Two.args).toEqual({ a: 'project', t: 'transformed' });
+        expect(calls).toEqual([project]);
+    });
+});
+
+describe('composeFactoryStory', () => {
+    test('composes a story with its meta and its preview', () => {
+        const preview = definePreview({ adapter: { mount() {} }, args: { a: 'preview' } });
+        const story = preview.meta({ title: 'Foo/Bar', args: { b: 'meta' } }).story({ args: { c: 'story' } });
+        const composed = composeFactoryStory('MyStory', story);
+
+        expect(composed.id).toBe('foo-bar--my-story');
+        expect(composed.args).toEqual({ a: 'preview', b: 'meta', c: 'story' });
+        expect(
+            composeFactoryStory('MyStory', story, { transformProject: (project) => ({ ...project, args: { z: 1 } }) })
+                .args
+        ).toEqual({ z: 1, b: 'meta', c: 'story' });
+    });
+});
+
+describe('metaOf', () => {
+    test('is the default export of CSF 3, the meta of the stories of CSF 4', () => {
+        const preview = definePreview({ adapter: { mount() {} } });
+        const meta = preview.meta({ title: 'A/B', component: 'x-foo' });
+
+        expect(metaOf({ default: { title: 'C/D' }, Story: {} })).toEqual({ title: 'C/D' });
+        expect(metaOf({ Story: meta.story({}), other: 1 })).toBe(meta.input);
+        expect(metaOf({ items: [] })).toBeUndefined();
     });
 });

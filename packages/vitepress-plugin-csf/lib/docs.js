@@ -51,7 +51,7 @@ Reflect.set(globalThis, RENDERERS, renderers);
 const keyOf = (options) => JSON.stringify([options.root, options.docs, options.stories]);
 
 /** Whether the docs are rendered for a dev server: a build of the site, and the tests, build them once. */
-const isDev = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+export const isDev = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
 
 /**
  * The markdown of the pages, with the blocks of the site and plain, from the renderer of the site.
@@ -156,6 +156,18 @@ export async function takeDocsMarkdown(options) {
  */
 export function forgetDocs(options) {
     rendered.delete(keyOf(options));
+}
+
+/**
+ * The markdown of a docs page of the site, with its blocks: in dev, rendered alone when the page is asked (the renderer
+ * of the site renders again only the modules that changed); in a build, from the render of all the pages that the
+ * dynamic route started.
+ * @param {ResolvedOptions} options
+ * @param {string} id
+ * @returns {Promise<string | undefined>}
+ */
+export async function docsPage(options, id) {
+    return (await (isDev() ? render(options, id) : lastDocs(options))).site.get(id);
 }
 
 /**

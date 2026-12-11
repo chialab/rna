@@ -3,7 +3,7 @@
 The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. It is independent from the [workbench](./workbench.md): the shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
 
 - A page for every story: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the address of the page), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
-- A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin). The pages and their plain markdown come from one build of the MDX pages.
+- A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin). In a build, the pages and their plain markdown come from one build of the MDX pages, which runs while VitePress bundles the site; in the dev server, a page is rendered when it is opened, and rendered again only in the modules that changed.
 - The sidebar: sections, components and their entries, with the badges of the tags and the configured order. A section with a single page of the same name (`Home`) is that page. The footer of a docs page links the docs of the previous and of the next component, not the stories of the page: a page sets its own with `prev` and `next` in its front matter. The pages are built with the section of their component only, and the browser then shows the whole sidebar: the HTML of a page does not carry the links of the whole site.
 
 ## Install
@@ -76,7 +76,7 @@ export default paths(stories);
 
 The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), the markdown of the docs pages (`docs/<id>.md`) and the tests. The title, the logo, the navigation and the search are the ones of the config of VitePress.
 
-`paths` is the dynamic route of the site: a page for every MDX page and for every story, at `/components/<id>`. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
+`paths` is the dynamic route of the site: a page for every MDX page and for every story, at `/components/<id>`. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
 
 The theme extends the default theme. To extend it further:
 
@@ -109,7 +109,7 @@ The module of the project annotations of the stories, as in [`vite-plugin-csf`](
 
 #### `theme`
 
-The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It wins over the defaults of the frame (font, colors, box sizing), also from a cascade layer. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`). With the dark theme the document of the frame has the `dark` class, as the site: a theme that maps its tokens on the variables of VitePress can import them (`vitepress/dist/client/theme-default/styles/vars.css`) and follow the theme of the site in the frame too.
+The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It wins over the defaults of the frame, also from a cascade layer: the fonts, the variables and the text of the default theme of VitePress, as in its pages, and the box sizing. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`). With the dark theme the document of the frame has the `dark` class, as the site: a theme that maps its tokens on the variables of VitePress follows the theme of the site in the frame too.
 
 #### `config`
 
@@ -117,7 +117,7 @@ What the site shows of the stories: the [`PreviewConfig`](./vite-plugin-csf.md#v
 
 #### `cem`
 
-The options of [`vite-plugin-cem`](./vite-plugin-cem.md): the controls of the stories and the API of the elements come from the analysis of its `sources`.
+The options of [`vite-plugin-cem`](./vite-plugin-cem.md): the controls of the stories and the API of the elements come from the analysis of its `sources`. The markdown of the pages and the site share one analysis of the sources in a process: they are analyzed once.
 
 #### `blocks`
 

@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { docsMarkdown, forgetDocs, takeDocsMarkdown } from './docs.js';
+import { docsMarkdown, docsPage, forgetDocs, takeDocsMarkdown } from './docs.js';
 import { csfPlugins, resolveConfig } from './options.js';
+import { withPager } from './pager.js';
 
 /**
  * @import { Plugin } from 'vite'
@@ -91,6 +93,64 @@ function moduleStyles(moduleInfo, entry, styles) {
 
 const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
 
+/** The placeholder of a docs page in the dynamic route (`docsPlaceholder` of `index.js`). */
+const DOCS_PLACEHOLDER = /<!-- @csf-docs (\{.*?\}) -->/;
+
+/**
+ * The docs pages of the dynamic route, filled when VitePress compiles them (after the plugin of its dynamic routes
+ * loads them, before its plugin compiles the markdown), and the assets of their markdown.
+ * @param {ResolvedOptions} options
+ * @returns {Plugin}
+ */
+const pagesPlugin = (options) => ({
+    name: 'vitepress-plugin-csf:pages',
+
+    enforce: 'pre',
+
+    resolveId: {
+        filter: { id: /^\/[^/@]/ },
+        handler(id, importer) {
+            // The markdown of a page, rendered from the root of the project, links its assets from there (the URLs of
+            // the dev server of the markdown): they are found there when the site does not have them.
+            if (!importer?.endsWith('.md')) {
+                return;
+            }
+            const path = id.split(/[?#]/)[0] ?? id;
+            const { root, publicDir } = this.environment.config;
+            const file = resolve(options.root, path.slice(1));
+            if (
+                existsSync(file) &&
+                !existsSync(resolve(root, path.slice(1))) &&
+                !(publicDir && existsSync(resolve(publicDir, path.slice(1))))
+            ) {
+                return `${normalizePath(file)}${id.slice(path.length)}`;
+            }
+        },
+    },
+
+    transform: {
+        filter: { id: /\.md$/, code: '<!-- @csf-docs ' },
+        async handler(code) {
+            const match = code.match(DOCS_PLACEHOLDER);
+            if (!match) {
+                return;
+            }
+            const { id, pager } = JSON.parse(/** @type {string} */ (match[1]));
+            const markdown = withPager((await docsPage(options, id)) ?? '', pager);
+            // The front matter of the page goes first, after the parameters that the plugin of the dynamic routes
+            // put in front of the content.
+            const start = code.indexOf('__VP_PARAMS_END__');
+            const head = start === -1 ? '' : code.slice(0, start + '__VP_PARAMS_END__'.length);
+            const rest = code.slice(head.length).replace(match[0], () => '');
+            const frontmatter = markdown.match(/^---\n[\s\S]*?\n---\n/)?.[0] ?? '';
+            return {
+                code: `${head}${frontmatter}${rest.trim() ? `${rest}\n` : ''}${markdown.slice(frontmatter.length)}`,
+                map: null,
+            };
+        },
+    },
+});
+
 /**
  * CSF and MDX in a VitePress site, as plugins of its Vite:
  * - `virtual:vitepress-plugin-csf/config`: the CSF configuration, with its defaults, and the route of the pages;
@@ -112,6 +172,7 @@ export default function (options) {
 
     return [
         ...csfPlugins(options, true),
+        pagesPlugin(options),
         {
             name: 'vitepress-plugin-csf',
 
@@ -230,6 +291,12 @@ export default function (options) {
                 // After the styles of the bundle are written.
                 order: 'post',
                 async handler(_, bundle) {
+                    if (this.environment.config.consumer === 'server' && this.environment.mode === 'build') {
+                        // The server, built after the client, has compiled its pages with the render too: the next
+                        // build renders them again.
+                        forgetDocs(options);
+                        return;
+                    }
                     if (!preview) {
                         return;
                     }
@@ -257,8 +324,6 @@ export default function (options) {
                     const pages = markdown;
                     markdown = undefined;
                     const plain = await (pages ?? takeDocsMarkdown(options));
-                    // The search of the client is indexed by now: the next build renders the pages again.
-                    forgetDocs(options);
                     for (const [id, source] of plain) {
                         this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
                     }

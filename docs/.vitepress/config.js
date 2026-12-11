@@ -28,6 +28,10 @@ export default defineConfig({
     themeConfig: {
         logo: '/chialab.svg',
 
+        search: {
+            provider: 'local',
+        },
+
         editLink: {
             pattern: 'https://github.com/chialab/rna/edit/main/docs/:path',
             text: 'Suggest changes to this page',
@@ -235,7 +239,7 @@ export default defineConfig({
 
         footer: {
             message: 'Build tools for Web Components.',
-            copyright: '© 2026 Chia Lab Srl. MIT license.',
+            copyright: `© ${new Date().getFullYear()} Chia Lab Srl. MIT license.`,
         },
     },
     lastUpdated: true,

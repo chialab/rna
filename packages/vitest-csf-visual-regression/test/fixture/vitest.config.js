@@ -13,7 +13,7 @@ export default defineConfig({
     cacheDir: join(screenshots, '.vite'),
     plugins: [
         csfVisualRegressionPlugin({
-            project: join(root, 'project.js'),
+            project: join(root, 'project-preview.js'),
             previewFile: join(root, 'preview.js'),
         }),
     ],

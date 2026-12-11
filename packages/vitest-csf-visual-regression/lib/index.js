@@ -207,8 +207,10 @@ function renderCode({ project, framework, previewFile, fileName }) {
         // the adapter of the project. The stories of CSF 4 (created with `meta.story()`) are composed with the
         // annotations of the preview of their meta, which replace the ones of the project.
         return `
-    const { composeStory, composeStories, isStory: isFactoryStory, metaOf, mergeParameters, previewOf } = await import('@chialab/vite-plugin-csf');
-    const { default: projectAnnotations } = await import(${JSON.stringify(project)});
+    const { composeStory, composeStories, isPreview, isStory: isFactoryStory, metaOf, mergeParameters, previewOf } = await import('@chialab/vite-plugin-csf');
+    // The project can be a preview (created by definePreview), like the one the stories of CSF 4 are created from.
+    const { default: projectModule } = await import(${JSON.stringify(project)});
+    const projectAnnotations = isPreview(projectModule) ? projectModule.input : projectModule;
     ${preview}
     const { default: previewDefault, ...previewExports } = ${previewFile ? 'previewAnnotations' : '{}'};
     const preview = previewDefault ?? previewExports;

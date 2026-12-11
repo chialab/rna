@@ -455,7 +455,7 @@ export default {
 The blocks read the modules of the other plugins of the config, which apply to the `markdown` environment too:
 
 - `<Canvas>` writes the source of a story with the adapter of the project annotations of [project annotations](#project-annotations) (`virtual:csf/project`, the `project` option of the plugin). Without the plugin, the stories have no source.
-- `<ArgTypes>` lists the states of DNA (`@state`, the properties reflected to an attribute with `:`, like `:loading`) in a section of their own, with their attribute: ``- **loading** `boolean` (attribute: `:loading`, default: `false`)``. They are not in the properties and the attributes.
+- `<ArgTypes>` lists the properties reflected to an attribute that starts with `:` (like `:loading`, as a state of DNA can be) in a States section of their own, with their attribute: ``- **loading** `boolean` (attribute: `:loading`, default: `false`)``. They are not in the properties and the attributes.
 - `<ArgTypes>` reads the elements from `virtual:custom-elements` of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages), with its `sources` option. Without the plugin, the block writes nothing.
 
 ## Viewers

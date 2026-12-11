@@ -111,8 +111,6 @@ export function referenceOf(declaration) {
                 .map((member) => item(member)),
         },
         {
-            // The states of DNA (`@state`): properties reflected to an attribute with `:` for CSS (`[\:loading]`), which
-            // are not inputs. With their attribute, unlike the properties.
             id: 'states',
             title: 'States',
             items: fields

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { docsMarkdown, docsPage, forgetDocs, takeDocsMarkdown } from './docs.js';
+import { docsPage, forgetDocs } from './docs.js';
 import { csfPlugins, resolveConfig } from './options.js';
 import { withPager } from './pager.js';
 
@@ -91,71 +91,86 @@ function moduleStyles(moduleInfo, entry, styles) {
     return css.join('\n');
 }
 
-const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
-
 /** The placeholder of a docs page in the dynamic route (`docsPlaceholder` of `index.js`). */
 const DOCS_PLACEHOLDER = /<!-- @csf-docs (\{.*?\}) -->/;
 
+/** The content of a page for the machines only: `vitepress-plugin-llms` writes it in the markdown of the page. */
+const LLM_ONLY = /\n?<llm-only>[\s\S]*?<\/llm-only>\n?/g;
+
+/** The name of the plugin of `vitepress-plugin-llms`, which reads the pages after this one. */
+const LLMS_PLUGIN = 'vitepress-plugin-llms';
+
 /**
  * The docs pages of the dynamic route, filled when VitePress compiles them (after the plugin of its dynamic routes
- * loads them, before its plugin compiles the markdown), and the assets of their markdown.
+ * loads them, before its plugin compiles the markdown), and the assets of their markdown. Their content for the
+ * machines (`<llm-only>`) is left to `vitepress-plugin-llms`, after this plugin in the plugins of the site; without it,
+ * it is left out.
  * @param {ResolvedOptions} options
  * @returns {Plugin}
  */
-const pagesPlugin = (options) => ({
-    name: 'vitepress-plugin-csf:pages',
+const pagesPlugin = (options) => {
+    let llms = false;
+    return {
+        name: 'vitepress-plugin-csf:pages',
 
-    enforce: 'pre',
+        enforce: 'pre',
 
-    resolveId: {
-        filter: { id: /^\/[^/@]/ },
-        handler(id, importer) {
-            // The markdown of a page, rendered from the root of the project, links its assets from there (the URLs of
-            // the dev server of the markdown): they are found there when the site does not have them.
-            if (!importer?.endsWith('.md')) {
-                return;
-            }
-            const path = id.split(/[?#]/)[0] ?? id;
-            const { root, publicDir } = this.environment.config;
-            const file = resolve(options.root, path.slice(1));
-            if (
-                existsSync(file) &&
-                !existsSync(resolve(root, path.slice(1))) &&
-                !(publicDir && existsSync(resolve(publicDir, path.slice(1))))
-            ) {
-                return `${normalizePath(file)}${id.slice(path.length)}`;
-            }
+        configResolved(config) {
+            llms = config.plugins.some((plugin) => plugin.name === LLMS_PLUGIN);
         },
-    },
 
-    transform: {
-        filter: { id: /\.md$/, code: '<!-- @csf-docs ' },
-        async handler(code) {
-            const match = code.match(DOCS_PLACEHOLDER);
-            if (!match) {
-                return;
-            }
-            const { id, pager } = JSON.parse(/** @type {string} */ (match[1]));
-            const markdown = withPager((await docsPage(options, id)) ?? '', pager);
-            // The front matter of the page goes first, after the parameters that the plugin of the dynamic routes
-            // put in front of the content.
-            const start = code.indexOf('__VP_PARAMS_END__');
-            const head = start === -1 ? '' : code.slice(0, start + '__VP_PARAMS_END__'.length);
-            const rest = code.slice(head.length).replace(match[0], () => '');
-            const frontmatter = markdown.match(/^---\n[\s\S]*?\n---\n/)?.[0] ?? '';
-            return {
-                code: `${head}${frontmatter}${rest.trim() ? `${rest}\n` : ''}${markdown.slice(frontmatter.length)}`,
-                map: null,
-            };
+        resolveId: {
+            filter: { id: /^\/[^/@]/ },
+            handler(id, importer) {
+                // The markdown of a page, rendered from the root of the project, links its assets from there (the URLs of
+                // the dev server of the markdown): they are found there when the site does not have them.
+                if (!importer?.endsWith('.md')) {
+                    return;
+                }
+                const path = id.split(/[?#]/)[0] ?? id;
+                const { root, publicDir } = this.environment.config;
+                const file = resolve(options.root, path.slice(1));
+                if (
+                    existsSync(file) &&
+                    !existsSync(resolve(root, path.slice(1))) &&
+                    !(publicDir && existsSync(resolve(publicDir, path.slice(1))))
+                ) {
+                    return `${normalizePath(file)}${id.slice(path.length)}`;
+                }
+            },
         },
-    },
-});
+
+        transform: {
+            filter: { id: /\.md$/, code: '<!-- @csf-docs ' },
+            async handler(code) {
+                const match = code.match(DOCS_PLACEHOLDER);
+                if (!match) {
+                    return;
+                }
+                const { id, pager } = JSON.parse(/** @type {string} */ (match[1]));
+                const page = (await docsPage(options, id)) ?? '';
+                const markdown = withPager(llms ? page : page.replace(LLM_ONLY, '\n'), pager);
+                // The front matter of the page goes first, after the parameters that the plugin of the dynamic routes
+                // put in front of the content.
+                const start = code.indexOf('__VP_PARAMS_END__');
+                const head = start === -1 ? '' : code.slice(0, start + '__VP_PARAMS_END__'.length);
+                const rest = code.slice(head.length).replace(match[0], () => '');
+                const frontmatter = markdown.match(/^---\n[\s\S]*?\n---\n/)?.[0] ?? '';
+                return {
+                    code: `${head}${frontmatter}${rest.trim() ? `${rest}\n` : ''}${markdown.slice(frontmatter.length)}`,
+                    map: null,
+                };
+            },
+        },
+    };
+};
 
 /**
  * CSF and MDX in a VitePress site, as plugins of its Vite:
  * - `virtual:vitepress-plugin-csf/config`: the CSF configuration, with its defaults, and the route of the pages;
  * - `virtual:vitepress-plugin-csf/theme.css`: the stylesheet of the stories;
- * - the page of the frame of the stories (`__csf/preview.html`) and the markdown of the docs pages (`docs/<id>.md`);
+ * - the page of the frame of the stories (`__csf/preview.html`);
+ * - the docs pages of the dynamic route, with their content for `vitepress-plugin-llms` (`<llm-only>`);
  * - the stories and their index, `virtual:csf/index` (`@chialab/vite-plugin-csf`), the analysis of the elements
  *   (`@chialab/vite-plugin-cem`) and the tests.
  * @param {ResolvedOptions} options
@@ -167,8 +182,6 @@ export default function (options) {
     let preview;
     /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
     const styles = new Map();
-    /** @type {Promise<Map<string, string>> | undefined} */
-    let markdown;
 
     return [
         ...csfPlugins(options, true),
@@ -251,14 +264,6 @@ export default function (options) {
                             );
                             return;
                         }
-                        const id = path.match(MARKDOWN_PAGE)?.[1];
-                        const markdown = id ? await docsMarkdown(options, id) : undefined;
-                        if (markdown !== undefined) {
-                            response.setHeader('Content-Type', 'text/plain; charset=utf-8');
-                            response.end(markdown);
-                            return;
-                        }
-
                         next();
                     } catch (error) {
                         next(error);
@@ -270,10 +275,6 @@ export default function (options) {
                 // VitePress builds the client and the server one at a time: only the client has the page of the frame.
                 if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
                     preview = this.emitFile({ type: 'chunk', id: PREVIEW_MAIN, name: 'csf-preview' });
-                    // The plain markdown of the docs pages comes from the render of the dynamic route, else from a
-                    // build of its own, alongside the client.
-                    markdown = takeDocsMarkdown(options);
-                    markdown.catch(() => {});
                 }
             },
 
@@ -321,12 +322,6 @@ export default function (options) {
                     });
                     preview = undefined;
                     styles.clear();
-                    const pages = markdown;
-                    markdown = undefined;
-                    const plain = await (pages ?? takeDocsMarkdown(options));
-                    for (const [id, source] of plain) {
-                        this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
-                    }
                 },
             },
         },

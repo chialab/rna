@@ -2,45 +2,39 @@ import { describe, expect, it } from 'vitest';
 import { searchMarkdown, sourceMarkdown } from '../lib/search.js';
 
 describe('the markdown of a docs page to search', () => {
-    const site =
-        '# Button\n\n## Usage\n\n::: code-group\n\n```sh [npm]\nnpm install button\n```\n\n:::\n\n<ArgTypes of="x-button" />\n';
-    const plain = [
+    const page = [
         '# Button',
         '',
         '## Usage',
         '',
-        '#### npm',
+        '<Story of="button--primary" />',
         '',
-        '```sh',
-        'npm install button',
+        '<llm-only>',
+        '',
+        '#### Primary',
+        '',
+        '```tsx',
+        '<button>Save</button>',
         '# not a heading',
         '```',
         '',
-        '### Element: `<x-button>`',
-        '',
-        '#### Properties',
-        '',
-        '- `variant`: the variant of the button.',
+        '</llm-only>',
         '',
     ].join('\n');
 
-    it('keeps the headings of the page and the content of its blocks', () => {
-        const markdown = searchMarkdown(plain, site);
+    it('keeps the headings of the page and the content for the machines', () => {
+        const markdown = searchMarkdown(page);
         expect(markdown).toContain('# Button\n');
         expect(markdown).toContain('## Usage\n');
-        expect(markdown).toContain('- `variant`: the variant of the button.');
+        expect(markdown).toContain('<button>Save</button>');
+        expect(markdown).not.toContain('llm-only');
     });
 
-    it('turns the headings that the page does not have into text of the section before them', () => {
-        const markdown = searchMarkdown(plain, site);
-        expect(markdown).toContain('**npm**');
-        expect(markdown).toContain('**Element: `<x-button>`**');
-        expect(markdown).toContain('**Properties**');
-        expect(markdown).not.toMatch(/^#{1,6} (npm|Properties)/m);
-    });
-
-    it('leaves the code blocks as they are', () => {
-        expect(searchMarkdown(plain, site)).toContain('```sh\nnpm install button\n# not a heading\n```');
+    it('turns the headings of the content for the machines into text of the section before them', () => {
+        const markdown = searchMarkdown(page);
+        expect(markdown).toContain('**Primary**');
+        expect(markdown).not.toMatch(/^#### Primary/m);
+        expect(markdown).toContain('```tsx\n<button>Save</button>\n# not a heading\n```');
     });
 });
 

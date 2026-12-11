@@ -3,7 +3,6 @@ import { useRoute } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import { defineComponent, h, onBeforeUnmount, onMounted, watch } from 'vue';
 import ArgTypes from './arg-types.js';
-import CopyMarkdown from './copy-markdown.js';
 import LinkTo from './link-to.js';
 import { loadClosedSections } from './section.js';
 import { buildInitialSidebar, buildSidebar } from './sidebar.js';
@@ -31,7 +30,7 @@ import './style.css';
  * @import { Theme } from 'vitepress'
  */
 
-/** The layout of the default theme, with the "Copy as Markdown" button. */
+/** The layout of the default theme, which gives the site the whole sidebar once it runs. */
 const Layout = defineComponent({
     name: 'MdxLayout',
     setup() {
@@ -60,10 +59,7 @@ const Layout = defineComponent({
             removeEventListener('storage', onStorage);
         });
 
-        return () =>
-            h(DefaultTheme.Layout, null, {
-                'doc-before': () => h(CopyMarkdown),
-            });
+        return () => h(DefaultTheme.Layout);
     },
 });
 

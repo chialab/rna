@@ -1,4 +1,8 @@
-import { ArgTypes as MarkdownArgTypes, storyOf } from '@chialab/vite-plugin-csf/markdown/blocks';
+import {
+    ArgTypes as MarkdownArgTypes,
+    Canvas as MarkdownCanvas,
+    storyOf,
+} from '@chialab/vite-plugin-csf/markdown/blocks';
 import { renderToString } from '@chialab/vite-plugin-csf/markdown/render';
 
 /**
@@ -64,11 +68,19 @@ const withContent = (name, attributes, markdown) =>
         : `\n<${name} ${attributes} />\n`;
 
 /**
- * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme). Its source is only in the plain markdown
- * of the page (`docs/<id>.md`): the story page shows it, with its args.
+ * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme). Its name and its source are for the
+ * machines only (`<llm-only>`, which `vitepress-plugin-llms` writes in the markdown of the page and the site leaves
+ * out): the page of the story shows them, with its args.
  * @param {{ of?: CanvasStory }} props
  */
-export const Canvas = ({ of }) => (of ? `\n<Story of="${attribute(storyOf(of).id)}" />\n` : null);
+export const Canvas = ({ of }) => {
+    if (!of) {
+        return null;
+    }
+    const source = /** @type {string | null} */ (MarkdownCanvas({ of }))?.trim();
+    const story = `\n<Story of="${attribute(storyOf(of).id)}" />\n`;
+    return source ? `${story}\n<llm-only>\n\n${source}\n\n</llm-only>\n` : story;
+};
 
 /**
  * `<ArgTypes of="my-button" />`: the API of the element (`<ArgTypes>` of the theme), with its markdown until the theme

@@ -86,10 +86,18 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(sidebar).not.toContain('fixture-button--hidden');
     });
 
-    it('writes the markdown of every docs page, for the "Copy as Markdown" button', async () => {
-        const markdown = await output('docs/fixture-button--docs.md');
+    it('gives vitepress-plugin-llms the markdown of the docs pages, with the sources of the stories', async () => {
+        const markdown = await output('components/fixture-button--docs.md');
         expect(markdown).toContain('# Button');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n<button>Save</button>\n```');
+        expect(markdown).toContain('**Properties**');
         expect(markdown).not.toContain('<Story');
+        expect(await output('llms.txt')).toContain('[Button](/components/fixture-button--docs.md)');
+        await expect(output('components/story.md')).rejects.toThrow();
+        // The site leaves the content for the machines out.
+        const html = await output('components/fixture-button--docs.html');
+        expect(html).not.toContain('llm-only');
+        expect(html).not.toContain('&lt;button&gt;Save&lt;/button&gt;');
     });
 
     it('writes the frame of the stories, with the styles of the stories and without the ones of the site', async () => {

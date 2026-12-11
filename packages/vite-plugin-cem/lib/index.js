@@ -111,6 +111,11 @@ const TAG_NAMES = /(?:@customElement|customElements\.define|\bdefine)\(\s*['"]([
 const IMPORTS = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 /** The module of the elements of the `sources`. */
 export const ELEMENTS_ID = 'virtual:custom-elements';
+/**
+ * The query of the module that registers the manifest of an element (`virtual:custom-elements/<tag>?register`), which
+ * the modules that define the element import in the server environments.
+ */
+const REGISTER_QUERY = '?register';
 
 /**
  * The tag names in `@customElement('…')`, `customElements.define('…')` and `define('…')`.
@@ -364,6 +369,27 @@ export default function cemPlugin({
         return result;
     };
 
+    /** @type {{ scan: Scan; owners: Map<string, string> } | undefined} */
+    let owners;
+
+    /**
+     * The module of the sources of every file of the sources, by its path (with `/`), for the current analysis.
+     * @returns {Map<string, string>}
+     */
+    const moduleOfFile = () => {
+        const { scan } = analysis();
+        if (owners?.scan !== scan) {
+            const map = new Map();
+            for (const [path, module] of scan.modules) {
+                for (const file of module.files) {
+                    map.set(normalizePath(file.fileName), path);
+                }
+            }
+            owners = { scan, owners: map };
+        }
+        return owners.owners;
+    };
+
     /**
      * The manifest of all the sources.
      * @returns {Promise<Package>}
@@ -385,7 +411,7 @@ export default function cemPlugin({
         if (!id.startsWith(`${ELEMENTS_ID}/`)) {
             return undefined;
         }
-        const encoded = id.slice(ELEMENTS_ID.length + 1);
+        const encoded = id.slice(ELEMENTS_ID.length + 1).replace(REGISTER_QUERY, '');
         try {
             return decodeURIComponent(encoded);
         } catch {
@@ -455,6 +481,15 @@ export default function cemPlugin({
             if (tag === undefined) {
                 return;
             }
+            if (tag && id.endsWith(REGISTER_QUERY)) {
+                const element = literal(`${ELEMENTS_ID}/${encodeURIComponent(tag)}`);
+                return [
+                    `import manifest from ${element};`,
+                    `import { register } from ${literal(ELEMENTS_ID)};`,
+                    `register(${literal(tag)}, manifest);`,
+                    '',
+                ].join('\n');
+            }
             if (tag) {
                 const path = analysis().scan.tags.get(tag);
                 const element = path ? elementManifest(await manifestOf(path), tag) : undefined;
@@ -467,20 +502,73 @@ export default function cemPlugin({
             );
             return [
                 `const loaders = {\n${loaders.join('\n')}\n};`,
+                'const manifests = new Map();',
                 `export const keys = ${literal(tags)};`,
+                'export const register = (key, manifest) => {',
+                '    if (manifest) {',
+                '        manifests.set(key, manifest);',
+                '    }',
+                '};',
+                'export const loaded = (key) => manifests.get(key);',
                 'export const load = (key) =>',
-                '    Object.hasOwn(loaders, key) ? loaders[key]().then((module) => module.default) : Promise.resolve(undefined);',
+                '    Object.hasOwn(loaders, key)',
+                '        ? loaders[key]().then((module) => (register(key, module.default), module.default))',
+                '        : Promise.resolve(undefined);',
                 '',
             ].join('\n');
         },
 
         transform: {
             filter: {
-                id: /(?<!\.d)\.(m?ts|[jt]sx)$/,
+                id: /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx)$/,
             },
             async handler(code, id) {
+                if (sourceGlobs) {
+                    // In a server environment (e.g. the markdown of the docs), a module that defines elements of the
+                    // sources, or imports a module of the sources, loads the manifests of the elements of those
+                    // modules: `loaded` of `virtual:custom-elements` gives them at once. The importer loads them too:
+                    // a build may leave out a module of elements that it imports for nothing but their definitions.
+                    if (this.environment.config.consumer !== 'server' || id.includes('/node_modules/')) {
+                        return null;
+                    }
+                    const { scan } = analysis();
+                    const owners = moduleOfFile();
+                    /** @type {Set<string>} */
+                    const paths = new Set();
+                    const own = owners.get(normalizePath(id.replace(/\?.*$/, '')));
+                    if (own) {
+                        paths.add(own);
+                    }
+                    for (const [, specifier] of code.matchAll(IMPORTS)) {
+                        if (!specifier || specifier.startsWith('virtual:')) {
+                            continue;
+                        }
+                        const resolved = await this.resolve(specifier, id, { skipSelf: true });
+                        const path = resolved && owners.get(normalizePath(resolved.id.replace(/\?.*$/, '')));
+                        if (path) {
+                            paths.add(path);
+                        }
+                    }
+                    const imports = [...scan.tags]
+                        .filter(([, path]) => paths.has(path))
+                        .map(
+                            ([tag]) =>
+                                `import ${literal(`${ELEMENTS_ID}/${encodeURIComponent(tag)}${REGISTER_QUERY}`)};`
+                        );
+                    if (!imports.length) {
+                        return null;
+                    }
+                    // Appended: the lines of the code do not move.
+                    return { code: `${code}\n${imports.join('\n')}\n`, map: null };
+                }
                 // With `sources`, the manifest is made of them, not of the files of the build.
-                if (command !== 'build' || fileName === false || sourceGlobs || !filter(id) || id.match(/\.d\.ts$/)) {
+                if (
+                    command !== 'build' ||
+                    fileName === false ||
+                    !filter(id) ||
+                    !/\.(m?ts|[jt]sx)$/.test(id) ||
+                    id.match(/\.d\.ts$/)
+                ) {
                     return null;
                 }
                 sourceFiles.get(this.environment.name ?? '')?.add(await createSourceFile(id, code));

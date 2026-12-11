@@ -30,10 +30,26 @@ describe('the sidebar of the site', () => {
             collapsed: false,
             items: [
                 { text: 'Docs', link: '/components/forms-button--docs' },
-                { text: 'Primary', link: '/components/forms-button--primary' },
+                { text: 'Primary', link: '/components/story#forms-button--primary' },
             ],
         });
         expect(forms?.items?.[1]).toEqual({ text: 'Button group', link: '/components/forms-button-group--docs' });
+    });
+
+    it('opens the component of the story in the page of the stories', () => {
+        const withStory = /** @type {Record<string, import('vitepress').DefaultTheme.SidebarItem[]>} */ (
+            buildSidebar(entries, 'forms-button-group--default')
+        );
+        const [forms] = withStory['/components/story'] ?? [];
+        expect(forms?.items?.[0]).toEqual({
+            text: 'Button <span class="VPBadge warning">Beta</span>',
+            link: '/components/forms-button--docs',
+        });
+        expect(forms?.items?.[1]?.items?.[1]).toEqual({
+            text: 'Default',
+            link: '/components/story#forms-button-group--default',
+        });
+        expect(sidebar['/components/story']).toEqual(sidebar['/components/']);
     });
 
     it('links every component to its first entry in the other pages', () => {
@@ -59,7 +75,7 @@ describe('the sidebar of the site', () => {
             collapsed: false,
             items: [
                 { text: 'Docs', link: '/components/guide--docs' },
-                { text: 'Example', link: '/components/guide--example' },
+                { text: 'Example', link: '/components/story#guide--example' },
             ],
         });
     });
@@ -86,7 +102,7 @@ describe('the sidebar the pages are rendered with', () => {
                         collapsed: false,
                         items: [
                             { text: 'Docs', link: '/components/forms-button-group--docs' },
-                            { text: 'Default', link: '/components/forms-button-group--default' },
+                            { text: 'Default', link: '/components/story#forms-button-group--default' },
                         ],
                     },
                 ],

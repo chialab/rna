@@ -1,12 +1,13 @@
 import { entries } from 'virtual:csf/index';
+import { useRoute } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
-import { defineComponent, h, onBeforeUnmount, onMounted } from 'vue';
+import { defineComponent, h, onBeforeUnmount, onMounted, watch } from 'vue';
 import ArgTypes from './arg-types.js';
 import CopyMarkdown from './copy-markdown.js';
 import LinkTo from './link-to.js';
 import { loadClosedSections } from './section.js';
 import { buildInitialSidebar, buildSidebar } from './sidebar.js';
-import { loadGlobals, onStorage } from './state.js';
+import { loadGlobals, onStorage, STORY_PATH, storyOfHash } from './state.js';
 import Story from './story.js';
 import StoryPage from './story-page.js';
 import { connectTests } from './tests.js';
@@ -34,13 +35,22 @@ import './style.css';
 const Layout = defineComponent({
     name: 'MdxLayout',
     setup() {
-        onMounted(() => {
+        const route = useRoute();
+        /** The story of the page of the stories, which opens its component in the sidebar. */
+        const story = () =>
+            `/${route.data.relativePath}`.replace(/\.md$/, '') === STORY_PATH ? storyOfHash(route.hash) : undefined;
+        const showSidebar = () => {
             if (site && themeSidebar) {
                 site.value = {
                     ...site.value,
-                    themeConfig: { ...site.value.themeConfig, sidebar: buildSidebar(entries) },
+                    themeConfig: { ...site.value.themeConfig, sidebar: buildSidebar(entries, story()) },
                 };
             }
+        };
+        watch(story, showSidebar);
+
+        onMounted(() => {
+            showSidebar();
             loadGlobals();
             loadClosedSections();
             connectTests();

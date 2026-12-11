@@ -1,4 +1,5 @@
 import { isDev, renderDocs } from './docs.js';
+import { STORY_PAGE } from './links.js';
 import { absoluteGlob, indexOf, resolveOptions } from './options.js';
 import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
@@ -7,21 +8,13 @@ export { defineConfig, ROUTE, resolveOptions } from './options.js';
 export { searchRender } from './search.js';
 
 /**
- * @import { IndexEntry } from '@chialab/vite-plugin-csf'
- */
-
-/**
  * @typedef {import('./options.js').PreviewOptions} PreviewOptions
  * @typedef {import('./options.js').SiteConfig} SiteConfig
  * @typedef {import('./options.js').Tag} Tag
  */
 
-/**
- * The page of a story.
- * @param {IndexEntry} entry
- */
-const storyPage = (entry) =>
-    `---\ntitle: ${JSON.stringify(`${entry.title.split('/').at(-1)?.trim()} / ${entry.name}`)}\nlayout: page\naside: false\n---\n\n<StoryPage of="${entry.id}" />\n`;
+/** The page of the stories (`<route>story`): `<StoryPage>` shows the story of the hash of the address. */
+const storyPage = '---\ntitle: Story\nlayout: page\naside: false\n---\n\n<StoryPage />\n';
 
 /**
  * The placeholder of a docs page in the dynamic route, with the links of its footer: the plugin of the site replaces it
@@ -33,7 +26,7 @@ export const docsPlaceholder = (id, pager) => `<!-- @csf-docs ${JSON.stringify({
 
 /**
  * The pages of the dynamic route of the site (`<route>[id].paths.js`): every MDX page, with the blocks of the site, and
- * a page for every story. The docs pages are placeholders that the plugin of the site fills when VitePress compiles
+ * the page of the stories (`<route>story`), which shows the story of the hash of its address. The docs pages are placeholders that the plugin of the site fills when VitePress compiles
  * them: in dev, a page is rendered only when it is opened; in a build, the render of all of them starts here and goes
  * on while VitePress bundles the site.
  * @param {PreviewOptions} input
@@ -51,10 +44,17 @@ export function paths(input) {
                 renderDocs(options).catch(() => {});
             }
             const pager = pagerOf(entries, options);
-            return entries.map((entry) => ({
-                params: { id: entry.id },
-                content: entry.type === 'docs' ? docsPlaceholder(entry.id, pager.get(entry.id)) : storyPage(entry),
-            }));
+            return [
+                ...entries
+                    .filter((entry) => entry.type === 'docs')
+                    .map((entry) => ({
+                        params: { id: entry.id },
+                        content: docsPlaceholder(entry.id, pager.get(entry.id)),
+                    })),
+                ...(entries.some((entry) => entry.type === 'story')
+                    ? [{ params: { id: STORY_PAGE }, content: storyPage }]
+                    : []),
+            ];
         },
     };
 }

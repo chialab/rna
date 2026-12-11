@@ -1,4 +1,5 @@
 import { lastDocs } from './docs.js';
+import { STORY_PAGE } from './links.js';
 import { indexOf, resolveOptions } from './options.js';
 
 /**
@@ -16,13 +17,14 @@ import { indexOf, resolveOptions } from './options.js';
 const escapeMarkdown = (text) => text.replace(/[\\`*_{}[\]<>()#+\-.!|]/g, '\\$&');
 
 /**
- * The searchable markdown of the page of a story: its component and its name, the title of its component and its tags.
+ * The searchable markdown of a story in the page of the stories: a section with its component and its name, whose
+ * anchor is its id (the results link to `<route>story#<id>`), with the title of its component and its tags.
  * @param {IndexEntry} entry
  */
 const storyMarkdown = (entry) => {
     const segments = entry.title.split('/').map((segment) => segment.trim());
     const text = [`Story of ${segments.join(' / ')}.`, ...entry.tags.map((tag) => `#${tag}`)].join(' ');
-    return `# ${escapeMarkdown(`${segments.at(-1)} / ${entry.name}`)}\n\n${escapeMarkdown(text)}\n`;
+    return `## ${escapeMarkdown(`${segments.at(-1)} / ${entry.name}`)} {#${entry.id}}\n\n${escapeMarkdown(text)}\n`;
 };
 
 /** An ATX heading of markdown: its marks and its text. */
@@ -72,8 +74,9 @@ export function searchMarkdown(plain, site) {
 /**
  * The render of the pages for the local search of VitePress (`themeConfig.search.options._render`): the pages of the
  * stories and of the docs are pages of a dynamic route, which the search does not read. The docs pages are searched in
- * their plain markdown, with the sources of the stories and the API of the elements (`searchMarkdown`); the pages of
- * the stories by their names, the ones of their components and their tags; the entries with a hidden tag are left out.
+ * their plain markdown, with the sources of the stories and the API of the elements (`searchMarkdown`); the page of
+ * the stories has a section for every story, found by its name, the one of its component and its tags; the entries
+ * with a hidden tag are left out.
  * The other pages are rendered by `render`, or as the search does.
  * @param {PreviewOptions} input The options of the stories, as given to `paths` and to the plugin.
  * @param {SearchRender} [render] The render of the other pages.
@@ -93,6 +96,14 @@ export function searchRender(input, render) {
     return async (src, env, md) => {
         const id = env.relativePath?.match(page)?.[1];
         entries ??= new Map(indexOf(options).entries.map((item) => [item.id, item]));
+        // The entries with a hidden tag are not in the sidebar, nor in the search.
+        const tags = options.config?.tags ?? {};
+        /** @param {IndexEntry} item */
+        const hidden = (item) => item.tags.some((tag) => tags[tag]?.hidden);
+        if (id === STORY_PAGE) {
+            const stories = [...entries.values()].filter((item) => item.type === 'story' && !hidden(item));
+            return md.renderAsync(stories.map(storyMarkdown).join('\n'), env);
+        }
         const entry = id ? entries.get(id) : undefined;
         if (!entry) {
             if (render) {
@@ -101,19 +112,12 @@ export function searchRender(input, render) {
             const html = await md.renderAsync(src, env);
             return env.frontmatter?.search === false ? '' : html;
         }
-        // The entries with a hidden tag are not in the sidebar, nor in the search.
-        const tags = options.config?.tags ?? {};
-        if (entry.tags.some((tag) => tags[tag]?.hidden)) {
+        if (hidden(entry) || entry.type !== 'docs') {
             return '';
         }
-        if (entry.type === 'docs') {
-            docs ??= lastDocs(options);
-        }
+        docs ??= lastDocs(options);
         const rendered = await docs;
-        const markdown =
-            entry.type === 'story'
-                ? storyMarkdown(entry)
-                : searchMarkdown(rendered?.plain.get(entry.id) ?? '', rendered?.site.get(entry.id) ?? '');
+        const markdown = searchMarkdown(rendered?.plain.get(entry.id) ?? '', rendered?.site.get(entry.id) ?? '');
         const html = await md.renderAsync(markdown, env);
         return env.frontmatter?.search === false ? '' : html;
     };

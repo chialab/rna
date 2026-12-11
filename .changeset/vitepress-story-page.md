@@ -1,0 +1,5 @@
+---
+"@chialab/vitepress-plugin-csf": minor
+---
+
+The stories are shown in one page instead of a page for every story. Before, `paths` returned a page for every story at `/components/<id>`, so a site with hundreds of stories rendered, bundled and indexed hundreds of identical pages. Now it returns one page at `/components/story`, and the story is the hash of its address: `/components/story#<id>` (with the args of the controls in its query, as before). The links of the sidebar, of the footer of the docs pages, of `<LinkTo>` and of the stories of the docs pages go there; the sidebar opens the component of the story and marks it as the current page, and switching story from the sidebar does not load a page. `searchRender` indexes the stories as the sections of that page, so their results open the story. `<StoryPage>` shows the story of the hash when it has no `of`, and only in the browser: its HTML has no story. The old addresses of the stories (`/components/<id>` of a story) are gone: update the links that point to them.

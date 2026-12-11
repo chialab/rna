@@ -2,7 +2,7 @@
 
 The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. It is independent from the [workbench](./workbench.md): the shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
 
-- A page for every story: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the address of the page), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
+- One page for the stories (`/components/story#<id>`), with the story of the hash of its address: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the query of the address), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
 - A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin). In a build, the pages and their plain markdown come from one build of the MDX pages, which runs while VitePress bundles the site; in the dev server, a page is rendered when it is opened, and rendered again only in the modules that changed.
 - The sidebar: sections, components and their entries, with the badges of the tags and the configured order. A section with a single page of the same name (`Home`) is that page. The footer of a docs page links the docs of the previous and of the next component, not the stories of the page: a page sets its own with `prev` and `next` in its front matter. The pages are built with the section of their component only, and the browser then shows the whole sidebar: the HTML of a page does not carry the links of the whole site.
 
@@ -76,7 +76,7 @@ export default paths(stories);
 
 The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), the markdown of the docs pages (`docs/<id>.md`) and the tests. The title, the logo, the navigation and the search are the ones of the config of VitePress.
 
-`paths` is the dynamic route of the site: a page for every MDX page and for every story, at `/components/<id>`. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
+`paths` is the dynamic route of the site: a page for every MDX page, at `/components/<id>`, and one page for the stories, at `/components/story`, which shows the story of the hash of its address (`/components/story#<id>`): the links of the sidebar, of the footer and of `<LinkTo>` go there, and switching story does not load a page. The site does not build a page for every story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
 
 The theme extends the default theme. To extend it further:
 
@@ -154,7 +154,7 @@ The HTML of a page, for the clients without JavaScript and the crawlers, also ha
 
 ## Search
 
-The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their plain markdown, so that the sources of the stories and the API of the elements are searched too (the headings that the page does not have, like the tabs of a code group, become text of the section before them), the pages of the stories with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its second argument. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
+The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their plain markdown, so that the sources of the stories and the API of the elements are searched too (the headings that the page does not have, like the tabs of a code group, become text of the section before them), the page of the stories with a section for every story, whose anchor is the id of the story (the results open `/components/story#<id>`), with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its second argument. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
 
 ```ts
 // .vitepress/config.ts
@@ -171,4 +171,4 @@ export default defineConfig({
 
 ## Globals
 
-The globals are set in the side panel of the page of a story and kept for every page, as in the workbench. The `auto` theme follows the appearance of the site.
+The globals are set in the side panel of the page of the stories and kept for every page, as in the workbench. The `auto` theme follows the appearance of the site.

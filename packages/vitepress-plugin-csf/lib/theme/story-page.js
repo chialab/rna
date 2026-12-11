@@ -2,14 +2,14 @@ import { entries } from 'virtual:csf/index';
 import { globalParams, globalTypes, viewports, visions } from 'virtual:vitepress-plugin-csf/config';
 import { resolveControls } from '@chialab/vite-plugin-csf';
 import { isMessage, parseJsonObject, previewUrl, withQuery } from '@chialab/vite-plugin-csf/protocol';
-import { withBase } from 'vitepress';
+import { useData, useRoute, withBase } from 'vitepress';
 import { VPButton } from 'vitepress/theme';
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { AccessibilityPanel } from './accessibility.js';
 import { CodeBlock } from './code-block.js';
 import { renderControls } from './controls.js';
 import { Section, SectionAction } from './section.js';
-import { globals, PREVIEW_PATH, setGlobal, useStoryGlobals } from './state.js';
+import { globals, PREVIEW_PATH, setGlobal, storyOfHash, useStoryGlobals } from './state.js';
 import { TestsPanel } from './tests.js';
 
 /**
@@ -45,13 +45,19 @@ const ToolRow = ({ label, value, options, onChange, after }) => {
  * The page of a story: the story in a frame (sized by the viewport, filtered by the color vision),
  * and the side panel with the preview tools and the globals, the controls, the source, the accessibility
  * check and the tests. The args set in the controls are in the address of the page; the globals are for every page.
- * `<StoryPage of="…" />` in a page with the `page` layout.
+ * `<StoryPage />` in a page with the `page` layout shows the story of the hash of the address (`<route>story#<id>`), in
+ * the browser only; `<StoryPage of="…" />` a given story.
  */
 export default defineComponent({
     name: 'StoryPage',
-    props: { of: { type: String, required: true } },
+    props: { of: { type: String, default: undefined } },
     setup(props) {
-        const entry = computed(() => entries.find((item) => item.id === props.of));
+        const route = useRoute();
+        const { site } = useData();
+        /** The hash of the address is not on the server: the story is shown once the page is mounted. */
+        const mounted = ref(false);
+        const id = computed(() => props.of ?? (mounted.value ? storyOfHash(route.hash) : ''));
+        const entry = computed(() => entries.find((item) => item.id === id.value));
         const storyGlobals = useStoryGlobals();
         /**
          * The address of the frame, without the base URL (the links of VitePress add it): set once the page is mounted,
@@ -80,7 +86,11 @@ export default defineComponent({
         const load = () => {
             info.value = undefined;
             axe.value = undefined;
-            framePath.value = previewUrl(PREVIEW_PATH, props.of, {
+            if (!entry.value) {
+                framePath.value = '';
+                return;
+            }
+            framePath.value = previewUrl(PREVIEW_PATH, id.value, {
                 args: overrides.value,
                 globals: storyGlobals.value,
                 globalTypes,
@@ -93,9 +103,9 @@ export default defineComponent({
             if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) {
                 return;
             }
-            if (isMessage(event.data, 'csf:rendered') && event.data.id === props.of) {
+            if (isMessage(event.data, 'csf:rendered') && event.data.id === id.value) {
                 info.value = event.data;
-            } else if (isMessage(event.data, 'csf:axe-result') && event.data.id === props.of) {
+            } else if (isMessage(event.data, 'csf:axe-result') && event.data.id === id.value) {
                 axe.value = event.data;
             }
         };
@@ -129,25 +139,35 @@ export default defineComponent({
             }
         });
 
-        watch(
-            () => props.of,
-            () => {
-                overrides.value = {};
-                load();
+        /** Show the story with the args of the address: the ones of the story, back in the history, or none. */
+        const show = () => {
+            overrides.value = parseJsonObject(new URLSearchParams(location.search).get('args'));
+            load();
+        };
+        watch(id, show);
+
+        // The title of the page of the stories is the one of its story: VitePress sets it only when the page changes.
+        watch(entry, (current) => {
+            if (current && !props.of) {
+                document.title = `${current.title.split('/').at(-1)?.trim()} / ${current.name} | ${site.value.title}`;
             }
-        );
+        });
 
         onMounted(() => {
-            overrides.value = parseJsonObject(new URLSearchParams(location.search).get('args'));
             addEventListener('message', onMessage);
-            load();
+            mounted.value = true;
+            if (props.of) {
+                show();
+            }
         });
         onBeforeUnmount(() => removeEventListener('message', onMessage));
 
         return () => {
             const current = entry.value;
             if (!current) {
-                return h('p', { class: 'vp-csf-pad' }, `Unknown story: ${props.of}`);
+                return mounted.value
+                    ? h('p', { class: 'vp-csf-pad' }, id.value ? `Unknown story: ${id.value}` : 'No story selected.')
+                    : null;
             }
             const args = { ...info.value?.args, ...overrides.value };
             const specs = info.value ? resolveControls(info.value.argTypes, args) : [];

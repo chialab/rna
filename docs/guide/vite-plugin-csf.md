@@ -195,7 +195,7 @@ The pages are compiled with markdown blocks (`<Meta>`, `<Canvas>`, `<ArgTypes>`,
 pnpm add -D @mdx-js/mdx react
 ```
 
-The headings keep their level, except in a page with a subtitle: a level 2 heading right after the title. There, for a better preview in GitHub and VS Code, the subtitle and the other level 2 headings are bold text, and the rest of the headings go up a level. A table stays raw HTML; the content of a `<details>` is markdown, between its tags and its `<summary>`.
+The headings keep their level, except in a page with a subtitle: a level 2 heading right after the title, without even an empty element (`<span></span>`) between them, as in the docs of Storybook. There, for a better preview in GitHub and VS Code, the subtitle and the other level 2 headings are bold text, and the rest of the headings go up a level. A table stays raw HTML; the content of a `<details>` is markdown, between its tags and its `<summary>`.
 
 ### Usage
 

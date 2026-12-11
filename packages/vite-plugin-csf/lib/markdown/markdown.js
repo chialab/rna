@@ -78,6 +78,13 @@ const FLOW_NODES = new Set(['blockquote', 'code', 'heading', 'html', 'list', 'pa
 const MARKDOWN = new WeakSet();
 
 /**
+ * The places of the empty elements of a page (`<span></span>`): nothing in the markdown, but they separate the title
+ * from a level 2 heading, which is then not a subtitle (like in the docs of Storybook). Dropped once read.
+ * @type {WeakSet<Nodes>}
+ */
+const EMPTY = new WeakSet();
+
+/**
  * @param {string} value
  * @returns {Html}
  */
@@ -208,7 +215,11 @@ function toPhrasing(nodes) {
  * @returns {boolean}
  */
 const isFlow = (node) =>
-    node.type === 'html' && MARKDOWN.has(node) ? node.value.includes('\n') : FLOW_NODES.has(node.type);
+    EMPTY.has(node)
+        ? false
+        : node.type === 'html' && MARKDOWN.has(node)
+          ? node.value.includes('\n')
+          : FLOW_NODES.has(node.type);
 
 /**
  * Whether a node is white space or a line break.
@@ -229,8 +240,12 @@ function toFlow(nodes) {
     /** @type {PhrasingContent[]} */
     let run = [];
     const flush = () => {
-        const content = run.filter((node) => node.type !== 'text' || node.value);
+        let content = run.filter((node) => node.type !== 'text' || node.value);
         run = [];
+        // An empty element is a block of its own only when it is alone.
+        if (content.some((node) => !EMPTY.has(node) && !isBlank(node))) {
+            content = content.filter((node) => !EMPTY.has(node));
+        }
         // The white space and the line breaks around a paragraph are not part of it.
         while (content.length && isBlank(content[0])) {
             content.shift();
@@ -413,8 +428,16 @@ function toMdast(vnode, markdown = false) {
                 { type: 'html', value: '</details>' },
             ];
         }
-        default:
-            return children();
+        default: {
+            const nodes = children();
+            if (nodes.length || typeof vnode.type !== 'string' || VOID_ELEMENTS.has(vnode.type)) {
+                return nodes;
+            }
+            /** @type {Html} */
+            const empty = { type: 'html', value: '' };
+            EMPTY.add(empty);
+            return [empty];
+        }
     }
 }
 
@@ -446,7 +469,18 @@ const text = (node, parent, state, info) =>
         .replace(/(^|[^\\])((?:\\\\)*)\\&(?!#|[A-Za-z][A-Za-z0-9]*;)/g, '$1$2&');
 
 /**
- * The headings of a page with a subtitle (a level 2 heading right after the title): the subtitle, and every level 2
+ * Drops the places of the empty elements.
+ * @param {Nodes} node
+ */
+function dropEmpty(node) {
+    if ('children' in node) {
+        node.children = /** @type {any} */ (node.children.filter((child) => !EMPTY.has(child)));
+        node.children.forEach(dropEmpty);
+    }
+}
+
+/**
+ * The headings of a page with a subtitle (a level 2 heading right after the title, without even an empty element between them): the subtitle, and every level 2
  * heading, is a bold paragraph, for a better preview in GitHub and VS Code, and the rest of the headings go up a level,
  * not to skip one. A page without a subtitle keeps its headings, sections of level 2 included.
  * @param {Root} tree
@@ -454,6 +488,7 @@ const text = (node, parent, state, info) =>
 function subtitled(tree) {
     const title = tree.children.findIndex((node) => node.type === 'heading' && node.depth === 1);
     const next = tree.children[title + 1];
+    dropEmpty(tree);
     if (title === -1 || next?.type !== 'heading' || next.depth !== 2) {
         return;
     }

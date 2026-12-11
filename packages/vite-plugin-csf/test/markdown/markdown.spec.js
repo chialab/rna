@@ -26,6 +26,10 @@ describe('renderToString', () => {
         expect(await render('# Title\n\nIntro.\n\n## Section\n\n### Part\n\nText.')).toBe(
             '# Title\n\nIntro.\n\n## Section\n\n### Part\n\nText.\n'
         );
+        // An empty element between the title and the heading: like in the docs of Storybook, no subtitle.
+        expect(await render('# Title\n\n<span></span>\n\n## Section\n\nA <span></span> word.')).toBe(
+            '# Title\n\n## Section\n\nA  word.\n'
+        );
     });
 
     it('writes inline code with backticks', async () => {

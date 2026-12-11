@@ -1,20 +1,4 @@
-import { expect } from 'vitest';
-
-/**
- * The text of the rendered story. Before the render, the previous story is unmounted and the frame has its size
- * again.
- */
-const expectText = (text) => ({
-    beforeRender: () => {
-        expect(globalThis.mounted?.size ?? 0).toBe(0);
-        expect(window.innerWidth).toBeLessThan(1000);
-    },
-    afterRender: ({ canvasElement }) => {
-        expect(canvasElement.textContent).toBe(text);
-        // The padding of the options of the meta.
-        expect(canvasElement.style.padding).toBe('4px');
-    },
-});
+import { expectText } from './expect-text.js';
 
 export default {
     title: 'Label',

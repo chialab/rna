@@ -18,7 +18,8 @@ export default defineConfig({
         }),
     ],
     test: {
-        include: ['**/*.stories.js'],
+        // The stories of the fixture: the ones of `broken` are run alone, by the tests that expect them to fail.
+        include: process.env.CSF_VISUAL_REGRESSION_INCLUDE?.split(',') ?? ['*.stories.js'],
         browser: {
             enabled: true,
             headless: true,

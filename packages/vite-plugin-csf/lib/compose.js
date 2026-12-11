@@ -2,7 +2,7 @@ import { storyId, storyNameFromExport } from './ids.js';
 import { isStory } from './kind.js';
 
 /**
- * @import { Args, ArgTypes, ComponentAnnotations, Parameters, PreviewMeta, PreviewStory, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
+ * @import { Args, ArgTypes, ComponentAnnotations, Parameters, Preview, PreviewMeta, PreviewStory, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
  */
 
 /**
@@ -354,6 +354,15 @@ function factoryMetaOf(module) {
  */
 export function metaOf(module) {
     return /** @type {ComponentAnnotations | undefined} */ (module.default) ?? factoryMetaOf(module)?.input;
+}
+
+/**
+ * The preview the meta of a stories module of CSF 4 was created from, `undefined` for a module of CSF 3.
+ * @param {Record<string, unknown>} module
+ * @returns {Preview<any> | undefined}
+ */
+export function previewOf(module) {
+    return factoryMetaOf(module)?.preview;
 }
 
 /**

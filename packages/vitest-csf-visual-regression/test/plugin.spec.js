@@ -12,9 +12,15 @@ const screenshots = mkdtempSync(join(root, '.tmp-'));
 /**
  * Run the visual tests of the fixture in Chromium.
  * @param {boolean} update Write the reference screenshots.
+ * @param {string[]} [include] The globs of the stories modules to run, instead of the ones of the fixture.
  */
-async function run(update) {
+async function run(update, include) {
     process.env.CSF_VISUAL_REGRESSION_SCREENSHOTS = screenshots;
+    if (include) {
+        process.env.CSF_VISUAL_REGRESSION_INCLUDE = include.join(',');
+    } else {
+        delete process.env.CSF_VISUAL_REGRESSION_INCLUDE;
+    }
     const vitest = await createVitest('test', {
         root,
         config: join(root, 'vitest.config.js'),
@@ -24,14 +30,23 @@ async function run(update) {
     });
     try {
         await vitest.start();
-        const module = vitest.state.getTestModules()[0];
+        const modules = vitest.state.getTestModules().sort((a, b) => a.moduleId.localeCompare(b.moduleId));
         return {
             errors: vitest.state.getUnhandledErrors(),
-            tests: [...(module?.children.allTests() ?? [])].map((test) => ({
-                name: test.fullName,
-                state: test.result().state,
-                errors: test.result().errors?.map((error) => error.message),
+            modules: modules.map((module) => ({
+                name: module.moduleId.split('/').pop(),
+                state: module.state(),
+                errors: module
+                    .errors()
+                    .map((error) => [error.message, error.cause?.message].filter(Boolean).join(': ')),
             })),
+            tests: modules
+                .flatMap((module) => [...module.children.allTests()])
+                .map((test) => ({
+                    name: test.fullName,
+                    state: test.result().state,
+                    errors: test.result().errors?.map((error) => error.message),
+                })),
         };
     } finally {
         await vitest.close();
@@ -45,15 +60,38 @@ describe('csfVisualRegressionPlugin with a project of @chialab/vite-plugin-csf',
         const first = await run(true);
         expect(first.errors).toEqual([]);
         expect(first.tests).toEqual([
-            // The exports of a module come in alphabetical order.
+            // The stories of CSF 4, composed with the preview of their meta (the factory.stories.js module); the exports of
+            // a module come in alphabetical order.
+            { name: 'fixture-factory > Big', state: 'passed', errors: undefined },
+            { name: 'fixture-factory > Custom label', state: 'passed', errors: undefined },
+            { name: 'fixture-factory > Default', state: 'passed', errors: undefined },
+            { name: 'fixture-factory > Variant', state: 'passed', errors: undefined },
+            // The stories of CSF 3 (the label.stories.js module), composed with the project.
             { name: 'fixture-label > Big', state: 'passed', errors: undefined },
             { name: 'fixture-label > Custom label', state: 'passed', errors: undefined },
             { name: 'fixture-label > Default', state: 'passed', errors: undefined },
         ]);
-        expect(readdirSync(screenshots).filter((file) => file.endsWith('.png'))).toHaveLength(3);
+        expect(readdirSync(screenshots).filter((file) => file.endsWith('.png'))).toHaveLength(7);
 
         // The same screenshots, against the references.
         const second = await run(false);
-        expect(second.tests.map((test) => test.state)).toEqual(['passed', 'passed', 'passed']);
+        expect(second.tests.map((test) => test.state)).toEqual(Array(7).fill('passed'));
+    }, 120000);
+
+    test('fails the module of stories that are CSF 3 and CSF 4 at once, or that have no test', async () => {
+        const { modules, tests } = await run(false, ['broken/*.stories.js']);
+        expect(tests).toEqual([]);
+        expect(modules).toEqual([
+            {
+                name: 'mixed.stories.js',
+                state: 'failed',
+                errors: [expect.stringContaining('CSF 3 or CSF 4, not both')],
+            },
+            {
+                name: 'unknown.stories.js',
+                state: 'failed',
+                errors: [expect.stringContaining('No test found in suite')],
+            },
+        ]);
     }, 120000);
 });

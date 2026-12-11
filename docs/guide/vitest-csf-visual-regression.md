@@ -162,6 +162,8 @@ export default defineConfig({
 
 With `project`, the stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), with no Storybook: every story is composed with its meta and the project annotations (`composeStory`), so it gets the args, decorators and parameters of its meta, and it is rendered by the adapter of the project, like in the frame of a [VitePress](./vitepress-plugin-csf.md) site. A story without `render` is rendered by the `render` of its meta or of the adapter.
 
+Stories of both formats can live in the same project, one format per module. The stories of a [CSF 4](./vite-plugin-csf.md#factories-csf-4) module are composed with the preview they were created from (`definePreview`), and the `project` module is only the fallback for the CSF 3 ones; the annotations of `previewFile` are applied on top of both. The `visualRegression` options are read from the input of the story and of its meta, and the tests keep the names of the exports, so the screenshots do not change when a module moves to CSF 4. A module with both a default export and stories created with `meta.story()` fails.
+
 ::: code-group
 
 ```ts[vite.config.ts]
@@ -198,7 +200,7 @@ The `csf` types add the `visualRegression` field to the stories of `vite-plugin-
 Type: `string | undefined`  
 Default: `undefined`
 
-The module of the project annotations of `vite-plugin-csf` (its default export). With it, the stories are composed and rendered without Storybook (see [Stories of `vite-plugin-csf`](#stories-of-vite-plugin-csf)), and `framework` is ignored.
+The module of the project annotations of `vite-plugin-csf` (its default export), used for the CSF 3 stories: the CSF 4 ones use their own preview. With it, the stories are composed and rendered without Storybook (see [Stories of `vite-plugin-csf`](#stories-of-vite-plugin-csf)), and `framework` is ignored.
 
 #### `framework`
 

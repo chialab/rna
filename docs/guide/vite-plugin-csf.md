@@ -108,7 +108,7 @@ The types are `Preview`, `PreviewMeta` and `PreviewStory`. The args of a meta ar
 const meta = preview.meta<Props<Button>>({ title: 'Forms/Button', component: 'my-button' });
 ```
 
-`isPreview`, `isMeta` and `isStory` recognize the objects of the factories. `metaOf(module)` is the meta of a stories module, its default export or the meta of its stories, and `composeFactoryStory(exportName, story)` composes a story created from a preview. `composeStories` and `findStory` also take `transformProject`, a function that changes the project annotations every story is composed with (the ones of the `project` for the stories of CSF 3, the ones of the preview for the stories of CSF 4): a viewer adds its own decorators to every story this way.
+`isPreview`, `isMeta` and `isStory` recognize the objects of the factories. `metaOf(module)` is the meta of a stories module, its default export or the meta of its stories, `previewOf(module)` is the preview its CSF 4 stories were created from, and `composeFactoryStory(exportName, story)` composes a story created from a preview. `composeStories` and `findStory` also take `transformProject`, a function that changes the project annotations every story is composed with (the ones of the `project` for the stories of CSF 3, the ones of the preview for the stories of CSF 4): a viewer adds its own decorators to every story this way.
 
 ## Project annotations
 

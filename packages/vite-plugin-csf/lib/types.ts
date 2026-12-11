@@ -3,6 +3,8 @@
  * this module is the entry of the types of `@chialab/vite-plugin-csf`: it also exports everything of `index.js`.
  */
 
+import type { FACTORY_KIND } from './factories.js';
+
 export * from './index.js';
 
 /**
@@ -159,3 +161,67 @@ export type StoryObj<TArgs extends object = Args> = Omit<StoryAnnotations, 'args
         /** Interactions that run once the story is rendered. */
         play?: (context: PlayContext) => Promise<void> | void;
     };
+
+/** The `render` of a story written as a function: `meta.story(({ label }) => ...)` is `meta.story({ render })`. */
+export type PreviewRenderFn<TArgs extends object = Args> = (args: TArgs, context: PlayContext) => unknown;
+
+/**
+ * The args of the element of a tag, when the project declares it in `HTMLElementTagNameMap`: `preview.meta({ component:
+ * 'dna-button' })` has the properties of the element as args.
+ */
+export type ComponentArgs<TTag extends keyof HTMLElementTagNameMap> = Partial<HTMLElementTagNameMap[TTag]>;
+
+/**
+ * The preview of a project, created by `definePreview`: its annotations, and the `meta` of the stories (CSF 4).
+ *
+ * ```ts
+ * import { definePreview } from '@chialab/vite-plugin-csf';
+ *
+ * export default definePreview({ adapter, decorators: [withFetchMock] });
+ * ```
+ */
+export interface Preview<TRendered = unknown> {
+    readonly [FACTORY_KIND]: 'preview';
+    /** The annotations the stories of this preview are composed with. */
+    readonly input: ProjectAnnotations<TRendered>;
+    /** The meta of a stories module, whose args are the properties of its `component` when it is a known tag. */
+    meta<TTag extends keyof HTMLElementTagNameMap>(
+        input: Meta<ComponentArgs<TTag>> & { component: TTag }
+    ): PreviewMeta<ComponentArgs<TTag>, TRendered>;
+    /** The meta of a stories module, with the type of the args of its stories. */
+    meta<TArgs extends object = Args>(input: Meta<TArgs>): PreviewMeta<TArgs, TRendered>;
+}
+
+/**
+ * The meta of a stories module, created by `preview.meta()`: the module has no default export, its stories are the ones
+ * created from it.
+ *
+ * ```ts
+ * const meta = preview.meta({ title: 'Interaction/Button', component: 'dna-button' });
+ * export const Primary = meta.story({ args: { variant: 'primary' } });
+ * ```
+ */
+export interface PreviewMeta<TArgs extends object = Args, TRendered = unknown> {
+    readonly [FACTORY_KIND]: 'meta';
+    /** The annotations of the meta. */
+    readonly input: Meta<TArgs>;
+    /** The preview the meta was created from. */
+    readonly preview: Preview<TRendered>;
+    /** A story of the module: its annotations, or its `render`. Export it with a name. */
+    story(input?: StoryObj<TArgs> | PreviewRenderFn<TArgs>): PreviewStory<TArgs, TRendered>;
+}
+
+/** A story of a meta created by `meta.story()`, or by `story.extend()`. */
+export interface PreviewStory<TArgs extends object = Args, TRendered = unknown> {
+    readonly [FACTORY_KIND]: 'story';
+    /** The annotations of the story: the ones it was created with, combined with the ones of the story it extends. */
+    readonly input: StoryObj<TArgs>;
+    /** The meta of the module the story belongs to. */
+    readonly meta: PreviewMeta<TArgs, TRendered>;
+    /**
+     * A story of the same meta that starts from this one: its `args`, `argTypes` and `parameters` are merged with the
+     * given ones, the `decorators` and the `tags` are concatenated, the other annotations are replaced. The `name` is not
+     * inherited.
+     */
+    extend(input?: StoryObj<TArgs> | PreviewRenderFn<TArgs>): PreviewStory<TArgs, TRendered>;
+}

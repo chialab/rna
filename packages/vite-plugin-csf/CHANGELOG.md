@@ -1,5 +1,15 @@
 # @chialab/vite-plugin-csf
 
+## 0.3.0
+
+### Minor Changes
+
+- 38eae20: Support for the factories of CSF 4. `definePreview(annotations)` takes the project annotations (the adapter, the decorators, the tags…) and returns a preview whose `meta()` creates the meta of a stories module and whose `story()` creates its stories, which can start from each other with `extend()`: `const meta = preview.meta({ title: 'Interaction/Button', component: 'dna-button' }); export const Primary = meta.story({ args: { variant: 'primary' } });`. A story takes its annotations or just its `render` function; the `args`, `argTypes` and `parameters` of an extension are merged with the ones of the story it extends, the `decorators` and the `tags` are concatenated, and its name is not inherited. The new types are `Preview`, `PreviewMeta`, `PreviewStory`, `PreviewRenderFn` and `ComponentArgs`: the args of a meta are the properties of its `component` when the tag is declared in `HTMLElementTagNameMap`, or the ones of the type given to `preview.meta<TArgs>()`; `isPreview`, `isMeta` and `isStory` recognize the objects.
+  
+  A module has no default export in CSF 4: its stories are the exports created with `meta.story()` or `story.extend()`, and the other exports (helpers, data) are not stories, so there is no need to leave them out. The index of the stories and their sources read them without running them: the title, the `id` and the tags of the meta, and the name, the tags and the other static fields of each story, also through a constant; an extension starts from the static fields of the story it extends, and the one of a story imported from another module is not read. `includeStories`, `excludeStories` and `__namedExportsOrder` work as in CSF 3. The source of a story is its `render`, the function given to `meta.story(...)`, the annotations it was given when it has no `render`, or the `render` of the story it extends. A module that has both a default export and a meta created from a preview, or more than one such meta, is skipped by the index with a warning (`composeStories` throws): a module is CSF 3 or CSF 4, not both. `parseCsf` (`@chialab/vite-plugin-csf/vite`) has the new `format` field of the result, `'csf3'` or `'csf4'`.
+  
+  `composeStories` and `findStory` (and the new `metaOf` and `previewOf`, which read the meta and the preview of a module) compose the stories of CSF 4 with the annotations of the preview of their meta, and the stories of CSF 3 with the `project` they are given, as before. Both take the new `transformProject` option, which changes the project annotations every story is composed with, and `onImport` of `findStory` receives the module as a record: `metaOf(module)` is the meta of a stories module in both formats, and `composeFactoryStory(exportName, story)` composes a story created from a preview. The `project` option of the plugin can be the module of a preview: `virtual:csf/project` has its annotations. The markdown of the docs (`<Meta of>` and `<Canvas of>`) works with the stories of both formats.
+
 ## 0.2.1
 
 ### Patch Changes

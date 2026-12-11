@@ -55,6 +55,13 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         ]);
     });
 
+    it('renders the slots of the layout of the theme', async () => {
+        expect(await output('index.html')).toContain('<footer class="site-footer">Footer</footer>');
+        expect(await output('components/fixture-button--docs.html')).toContain(
+            '<footer class="site-footer">Footer</footer>'
+        );
+    });
+
     it('links the previous and the next component in the footer of a docs page, not its stories', async () => {
         const html = await output('components/fixture-button--docs.html');
         const footer = html.slice(html.indexOf('class="VPDocFooter'));

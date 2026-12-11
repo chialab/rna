@@ -91,6 +91,19 @@ export default {
 };
 ```
 
+Its `Layout` passes its slots to the layout of the default theme: fill the [layout slots](https://vitepress.dev/guide/extending-default-theme#layout-slots) of VitePress (`layout-bottom`, `doc-before`, `nav-bar-content-after`, …), for example with a footer of the site:
+
+```ts[docs/.vitepress/theme/index.ts]
+import Csf from '@chialab/vitepress-plugin-csf/theme';
+import { h } from 'vue';
+import SiteFooter from './SiteFooter.vue';
+
+export default {
+    extends: Csf,
+    Layout: () => h(Csf.Layout, null, { 'layout-bottom': () => h(SiteFooter) }),
+};
+```
+
 For the types of the virtual modules of the theme, add `@chialab/vitepress-plugin-csf/client` to the `types` of the `tsconfig.json` of the site.
 
 ## Options

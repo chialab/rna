@@ -30,10 +30,14 @@ import './style.css';
  * @import { Theme } from 'vitepress'
  */
 
-/** The layout of the default theme, which gives the site the whole sidebar once it runs. */
+/**
+ * The layout of the default theme, which gives the site the whole sidebar once it runs. Its slots are the ones of the
+ * layout of the default theme (`layout-bottom`, `doc-before`, `nav-bar-content-after`, …), to extend it:
+ * `Layout: () => h(theme.Layout, null, { 'layout-bottom': () => h(MyFooter) })`.
+ */
 const Layout = defineComponent({
     name: 'MdxLayout',
-    setup() {
+    setup(_, { slots }) {
         const route = useRoute();
         /** The story of the page of the stories, which opens its component in the sidebar. */
         const story = () =>
@@ -59,7 +63,7 @@ const Layout = defineComponent({
             removeEventListener('storage', onStorage);
         });
 
-        return () => h(DefaultTheme.Layout);
+        return () => h(DefaultTheme.Layout, null, slots);
     },
 });
 

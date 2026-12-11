@@ -1,13 +1,11 @@
 <script setup>
     import { useData, withBase } from 'vitepress';
-    import { useLayout } from 'vitepress/theme';
 
     const { site, theme } = useData();
-    const { hasSidebar } = useLayout();
 </script>
 
 <template>
-    <footer class="site-footer" :class="{ 'has-sidebar': hasSidebar }">
+    <footer class="site-footer">
         <div class="container site-footer-main">
             <div class="site-footer-brand">
                 <a class="site-footer-title" :href="withBase('/')">{{ site.title }}</a>
@@ -20,7 +18,7 @@
             </div>
         </div>
 
-        <div class="container site-footer-bottom" v-if="theme.footer?.copyright">
+        <div class="site-footer-bottom" v-if="theme.footer?.copyright">
             {{ theme.footer.copyright }}
         </div>
     </footer>
@@ -31,6 +29,7 @@
         position: relative;
         z-index: var(--vp-z-index-footer);
         font-size: 0.8125rem;
+        padding: 0 1.5rem;
         background: oklch(0.145 0 0);
         color: oklch(0.705 0.015 286.067);
     }
@@ -40,11 +39,13 @@
         flex-wrap: wrap;
         justify-content: space-between;
         margin: 0 auto;
+        max-width: calc(var(--vp-layout-max-width) - 4rem);
         padding-top: 1.5rem;
         padding-bottom: 1.5rem;
     }
 
     .site-footer-title {
+        text-transform: uppercase;
         font-size: 1rem;
         font-weight: 600;
     }
@@ -79,6 +80,7 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        max-width: calc(var(--vp-layout-max-width) - 4rem);
         margin: 0 auto;
         padding-top: 1rem;
         padding-bottom: 1rem;

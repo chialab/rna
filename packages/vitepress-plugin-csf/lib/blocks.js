@@ -3,6 +3,8 @@
  * which take the place of this module in the pages. Imported elsewhere, they are the markdown blocks of
  * `@chialab/vite-plugin-csf`.
  */
+
+export { definePreview } from '@chialab/vite-plugin-csf';
 export {
     Alert,
     ArgTypes,

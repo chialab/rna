@@ -93,6 +93,32 @@ const project: ProjectAnnotations = {
 export default project;
 ```
 
+### Adapters
+
+The package has the adapters of some renderers, as `@chialab/vite-plugin-csf/adapters/<name>`.
+
+#### DNA
+
+`@chialab/vite-plugin-csf/adapters/dna` is the adapter of [DNA](https://github.com/chialab/dna), whose package is an optional peer dependency:
+
+- the default render of a story is its `component` with the args (`<component {...args} />`), as in `@chialab/storybook-dna`;
+- a story can return a template of DNA, a string of HTML or a node, mounted in the canvas with the render of DNA;
+- the source of a story is the markup of its template (`dnaSource`, a port of the source decorator of `@chialab/storybook-dna`): the properties equal to the default of their element are left out, they are written as their attributes, with their serializer, and objects, arrays and functions are shortened.
+
+`dnaAdapter` reads the defaults and the attributes of the properties from the classes of the elements. `createDnaAdapter({ manifest })` also reads them from the Custom Elements Manifest in the server, where the classes may be missing (the markdown of the docs): `manifest` gives the manifest of an element by its tag, like `loaded` of [vite-plugin-cem](./vite-plugin-cem).
+
+```ts
+import { loaded } from 'virtual:custom-elements';
+import type { ProjectAnnotations } from '@chialab/vite-plugin-csf';
+import { createDnaAdapter } from '@chialab/vite-plugin-csf/adapters/dna';
+
+const project: ProjectAnnotations = {
+    adapter: createDnaAdapter({ manifest: loaded }),
+};
+
+export default project;
+```
+
 ## Vite plugin
 
 ```ts[vite.config.ts]

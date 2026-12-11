@@ -1,9 +1,10 @@
 import { isDev, renderDocs } from './docs.js';
-import { STORY_PAGE } from './links.js';
+import { entryLink, entryPage } from './links.js';
 import { absoluteGlob, indexOf, resolveOptions } from './options.js';
 import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
 
+export { entryLink, entryPage } from './links.js';
 export { defineConfig, ROUTE, resolveOptions } from './options.js';
 export { searchRender } from './search.js';
 
@@ -13,8 +14,12 @@ export { searchRender } from './search.js';
  * @typedef {import('./options.js').Tag} Tag
  */
 
-/** The page of the stories (`<route>story`): `<StoryPage>` shows the story of the hash of the address. */
-const storyPage = '---\ntitle: Story\nlayout: page\naside: false\n---\n\n<StoryPage />\n';
+/**
+ * The page of a story (`<route><title>/<name>`): `<StoryPage>` shows it, with the title of its component and its name.
+ * @param {import('@chialab/vite-plugin-csf').IndexEntry} entry
+ */
+const storyPage = (entry) =>
+    `---\ntitle: ${JSON.stringify(`${entry.title.split('/').at(-1)?.trim()} / ${entry.name}`)}\nlayout: page\naside: false\n---\n\n<StoryPage of="${entry.id}" />\n`;
 
 /**
  * The placeholder of a docs page in the dynamic route, with the links of its footer: the plugin of the site replaces it
@@ -25,12 +30,14 @@ const storyPage = '---\ntitle: Story\nlayout: page\naside: false\n---\n\n<StoryP
 export const docsPlaceholder = (id, pager) => `<!-- @csf-docs ${JSON.stringify({ id, pager })} -->`;
 
 /**
- * The pages of the dynamic route of the site (`<route>[id].paths.js`): every MDX page, with the blocks of the site, and
- * the page of the stories (`<route>story`), which shows the story of the hash of its address. The docs pages are placeholders that the plugin of the site fills when VitePress compiles
+ * The pages of the dynamic route of the site (`<route>[id].paths.js`): every MDX page, with the blocks of the site
+ * (`<route><title>/` for the docs page of a component), and a page for every story (`<route><title>/<name>`). The `id`
+ * parameter is the page in the route (`entryPage`), the `entry` one the id of the entry. The docs pages are placeholders
+ * that the plugin of the site fills when VitePress compiles
  * them: in dev, a page is rendered only when it is opened; in a build, the render of all of them starts here and goes
  * on while VitePress bundles the site.
  * @param {PreviewOptions} input
- * @returns {{ watch: string[]; paths: () => Promise<{ params: { id: string }; content: string }[]> }}
+ * @returns {{ watch: string[]; paths: () => Promise<{ params: { id: string; entry: string }; content: string }[]> }}
  */
 export function paths(input) {
     const options = resolveOptions(input);
@@ -44,19 +51,38 @@ export function paths(input) {
                 renderDocs(options).catch(() => {});
             }
             const pager = pagerOf(entries, options);
-            return [
-                ...entries
-                    .filter((entry) => entry.type === 'docs')
-                    .map((entry) => ({
-                        params: { id: entry.id },
-                        content: docsPlaceholder(entry.id, pager.get(entry.id)),
-                    })),
-                ...(entries.some((entry) => entry.type === 'story')
-                    ? [{ params: { id: STORY_PAGE }, content: storyPage }]
-                    : []),
-            ];
+            return entries.map((entry) => ({
+                params: { id: entryPage(entry), entry: entry.id },
+                content: entry.type === 'docs' ? docsPlaceholder(entry.id, pager.get(entry.id)) : storyPage(entry),
+            }));
         },
     };
+}
+
+/**
+ * The links of the pages of the entries of a site, by the id of the entry (`entryLink`): to rewrite the links of a site
+ * that name the entries by their id. Read once: the entries added later are not in it.
+ * @param {PreviewOptions} input
+ * @returns {Map<string, string>}
+ */
+export function entryLinks(input) {
+    const options = resolveOptions(input);
+    return new Map(indexOf(options).entries.map((entry) => [entry.id, entryLink(options.route, entry)]));
+}
+
+/**
+ * The files of the pages of the stories, from the source folder of the site (`components/forms/button/primary.md`): the
+ * pages for `ignoreFiles` of `vitepress-plugin-llms`, which has the markdown of the docs pages only. Read once: the
+ * stories added later are not in it.
+ * @param {PreviewOptions} input
+ * @returns {string[]}
+ */
+export function storyFiles(input) {
+    const options = resolveOptions(input);
+    const route = options.route.replace(/^\//, '');
+    return indexOf(options)
+        .entries.filter((entry) => entry.type === 'story')
+        .map((entry) => `${route}${entryPage(entry)}.md`);
 }
 
 /**

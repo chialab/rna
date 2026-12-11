@@ -1,6 +1,6 @@
 import { order, route, tags } from 'virtual:vitepress-plugin-csf/config';
 import { buildToc as buildTocOf } from '@chialab/vite-plugin-csf/toc';
-import { entryLink, STORY_PAGE } from '../links.js';
+import { entryLink, titlePage } from '../links.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
@@ -35,10 +35,10 @@ function componentText(component) {
 }
 
 /**
- * The prefix of the ids of the entries of a component: the ids are `<title>--<name>`.
+ * The folder of the pages of a component: `<section>/<component>/`.
  * @param {SidebarComponent} component
  */
-const prefixOf = (component) => `${component.entries[0]?.id.split('--')[0]}--`;
+const folderOf = (component) => (component.entries[0] ? titlePage(component.entries[0]) : '');
 
 /**
  * The item of a component: a link to its first entry, or, when it is open, a group with its docs page and its stories.
@@ -87,27 +87,21 @@ const sidebarOf = (toc, open) =>
     );
 
 /**
- * The sidebars of VitePress of the entries, by path: the pages of a component (`<route><title>--`) and the page of the
- * stories, with the given story, have the sidebar with the component open, the other pages the one with every component
- * closed. Every page renders its sidebar, also in the build: the stories of the other components are not in it, or
- * every page would carry all the stories of the site.
+ * The sidebars of VitePress of the entries, by path: the pages of a component (`<route><title>/`) have the sidebar with
+ * the component open, the other pages the one with every component closed. Every page renders its sidebar, also in the
+ * build: the stories of the other components are not in it, or every page would carry all the stories of the site.
  * @param {IndexEntry[]} entries
- * @param {string} [story] The id of the story of the page of the stories.
  * @returns {DefaultTheme.SidebarMulti}
  */
-export function buildSidebar(entries, story) {
+export function buildSidebar(entries) {
     const toc = buildToc(entries);
     const closed = sidebarOf(toc);
     const components = toc.flatMap((section) => section.components);
     /** @type {DefaultTheme.SidebarMulti} */
     const sidebar = {};
     for (const component of components) {
-        sidebar[`${route}${prefixOf(component)}`] = sidebarOf(toc, component);
+        sidebar[`${route}${folderOf(component)}`] = sidebarOf(toc, component);
     }
-    const open = story
-        ? components.find((component) => component.entries.some((entry) => entry.id === story))
-        : undefined;
-    sidebar[`${route}${STORY_PAGE}`] = open ? sidebarOf(toc, open) : closed;
     // VitePress takes the first path that matches among the ones with the most segments, in this order.
     sidebar[route] = closed;
     sidebar['/'] = closed;
@@ -128,7 +122,7 @@ export function buildInitialSidebar(entries) {
     for (const section of toc) {
         for (const component of section.components) {
             const [current] = sidebarOf([{ ...section, components: [component] }], component);
-            sidebar[`${route}${prefixOf(component)}`] = current ? [current] : [];
+            sidebar[`${route}${folderOf(component)}`] = current ? [current] : [];
         }
     }
     const sections = toc.map((section) => ({

@@ -2,7 +2,7 @@ import { entries } from 'virtual:csf/index';
 import { globalParams, globalTypes, viewports, visions } from 'virtual:vitepress-plugin-csf/config';
 import { resolveControls } from '@chialab/vite-plugin-csf';
 import { isMessage, parseJsonObject, previewUrl, withQuery } from '@chialab/vite-plugin-csf/protocol';
-import { useData, useRoute, withBase } from 'vitepress';
+import { useData, withBase } from 'vitepress';
 import { VPButton } from 'vitepress/theme';
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { AccessibilityPanel } from './accessibility.js';
@@ -16,7 +16,6 @@ import {
     PREVIEW_PATH,
     panelCollapsed,
     setGlobal,
-    storyOfHash,
     togglePanel,
     useStoryGlobals,
 } from './state.js';
@@ -88,18 +87,17 @@ const NewTabIcon = () =>
  * The page of a story: the story in a frame (sized by the viewport, filtered by the color vision),
  * and the side panel with the preview tools and the globals, the controls, the source and the accessibility
  * check. The args set in the controls are in the address of the page; the globals are for every page.
- * `<StoryPage />` in a page with the `page` layout shows the story of the hash of the address (`<route>story#<id>`), in
- * the browser only; `<StoryPage of="…" />` a given story.
+ * `<StoryPage of="…" />` shows the given story, `<StoryPage />` the one of the page of the dynamic route (its `entry`
+ * parameter), in the browser only.
  */
 export default defineComponent({
     name: 'StoryPage',
     props: { of: { type: String, default: undefined } },
     setup(props) {
-        const route = useRoute();
-        const { site } = useData();
-        /** The hash of the address is not on the server: the story is shown once the page is mounted. */
+        const { params } = useData();
+        /** Whether the page is mounted: the story is shown in the browser only. */
         const mounted = ref(false);
-        const id = computed(() => props.of ?? (mounted.value ? storyOfHash(route.hash) : ''));
+        const id = computed(() => props.of ?? String(params.value?.entry ?? ''));
         const entry = computed(() => entries.find((item) => item.id === id.value));
         const storyGlobals = useStoryGlobals();
         /**
@@ -189,20 +187,11 @@ export default defineComponent({
         };
         watch(id, show);
 
-        // The title of the page of the stories is the one of its story: VitePress sets it only when the page changes.
-        watch(entry, (current) => {
-            if (current && !props.of) {
-                document.title = `${current.title.split('/').at(-1)?.trim()} / ${current.name} | ${site.value.title}`;
-            }
-        });
-
         onMounted(() => {
             addEventListener('message', onMessage);
             loadPanel();
             mounted.value = true;
-            if (props.of) {
-                show();
-            }
+            show();
         });
         onBeforeUnmount(() => removeEventListener('message', onMessage));
 

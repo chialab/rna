@@ -27,7 +27,11 @@ const plugins = (options: Partial<WorkbenchOptions> = {}): Plugin[] => [
         project: './project.js',
         docs: ['*.mdx'],
         cem: { sources: ['button-element.js'] },
-        config: { title: 'Fixture <3' },
+        config: {
+            title: 'Fixture <3',
+            order: ['Home', 'Guide'],
+            tags: { internal: { hidden: true } },
+        },
         theme: './theme.css',
         export: { site: 'https://example.com', summary: 'The fixture.' },
         ...options,
@@ -144,9 +148,30 @@ describe('build', () => {
         expect(html).toContain(
             '<link rel="alternate" type="text/markdown" href="https://example.com/docs/docs/fixture-button--docs.md">'
         );
-        expect(html).toMatch(/<div class="wb-prerender"><article><h1>Button<\/h1>[\s\S]*<\/article><\/div>\s*<wb-app>/);
+        expect(html).toMatch(
+            /<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><article><h1>Button<\/h1>[\s\S]*<\/article><\/div>\s*<wb-app>/
+        );
         // The stories are not docs pages.
         expect(await read('fixture/button/primary/index.html')).not.toContain('wb-prerender');
+    });
+
+    it('prerenders the links to the docs pages, as in the sidebar, in the docs pages and in the home page', async () => {
+        const html = await read('fixture/button/index.html');
+        // In the configured order, a section of a single page with its name as the page; without the hidden pages.
+        expect(html).toContain(
+            '<nav aria-label="Pages"><ul>' +
+                '<li><a href="/docs/home/">Home</a></li>' +
+                '<li>Guide<ul><li><a href="/docs/guide/getting-started/">Getting started</a></li></ul></li>' +
+                '<li>Fixture<ul><li><a href="/docs/fixture/button/" aria-current="page">Button</a></li></ul></li>' +
+                '</ul></nav>'
+        );
+        expect(html).not.toContain('internal-notes');
+
+        const home = await read('index.html');
+        expect(home).toMatch(/<div class="wb-prerender"><nav aria-label="Pages">[\s\S]*<\/nav><\/div>\s*<wb-app>/);
+        expect(home).toContain('<a href="/docs/fixture/button/">Button</a>');
+        expect(home).not.toContain('aria-current');
+        expect(home).toContain('body:has(> wb-app:defined) > .wb-prerender { display: none; }');
     });
 
     it('prerenders the `$` of the docs pages as they are', async () => {
@@ -285,6 +310,12 @@ describe('dev', () => {
         expect(html).toContain(`src="${files}/docs/docs.js"`);
     });
 
+    it('compiles the MDX pages with the development JSX of DNA', async () => {
+        const code = await (await fetch(`${origin}/docs/home.mdx`)).text();
+        expect(code).toContain('jsxDEV as _jsxDEV');
+        expect(code).toMatch(/\bclassName:\s*"note"/);
+    });
+
     it('serves the markdown of a docs page and llms.txt', async () => {
         const markdown = await fetch(`${origin}/docs/docs/home--docs.md`);
         expect(markdown.headers.get('content-type')).toBe('text/plain; charset=utf-8');
@@ -304,6 +335,28 @@ describe('dev', () => {
                 });
                 expect(response.status).toBeLessThan(500);
             }
+        }
+    });
+});
+
+describe('dependencies', () => {
+    it('scans the modules that the pages import through virtual modules, for the dependencies to optimize', async () => {
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+            plugins: plugins({ docsPage: './docs-page.js', mdx: { render: '@chialab/workbench/render' } }),
+        });
+        try {
+            const entries = [server.config.optimizeDeps.entries ?? []].flat();
+            expect(entries).toContain(normalizePath(join(root, 'project.js')));
+            expect(entries).toContain(normalizePath(join(root, 'docs-page.js')));
+            expect(entries).not.toContain(normalizePath(join(root, '@chialab/workbench/render')));
+            // The blocks are the modules of the pages, not an optimized copy of them.
+            expect(server.config.optimizeDeps.exclude).toContain('@chialab/workbench');
+        } finally {
+            await server.close();
         }
     });
 });

@@ -3,8 +3,8 @@
 The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. It is independent from the [workbench](./workbench.md): the shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
 
 - A page for every story: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the address of the page), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
-- A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin).
-- The sidebar: sections, components and their entries, with the badges of the tags and the configured order. `[` and `]` move to the previous and the next entry.
+- A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md), and a button copies the page as markdown (`docs/<id>.md`, served and built by the plugin). The pages and their plain markdown come from one build of the MDX pages.
+- The sidebar: sections, components and their entries, with the badges of the tags and the configured order. A section with a single page of the same name (`Home`) is that page. The footer of a docs page links the docs of the previous and of the next component, not the stories of the page: a page sets its own with `prev` and `next` in its front matter. The pages are built with the section of their component only, and the browser then shows the whole sidebar: the HTML of a page does not carry the links of the whole site.
 
 ## Install
 
@@ -109,7 +109,7 @@ The module of the project annotations of the stories, as in [`vite-plugin-csf`](
 
 #### `theme`
 
-The stylesheet of the stories: the frame of the stories and the pages of the docs load it.
+The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It wins over the defaults of the frame (font, colors, box sizing), also from a cascade layer. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`). With the dark theme the document of the frame has the `dark` class, as the site: a theme that maps its tokens on the variables of VitePress can import them (`vitepress/dist/client/theme-default/styles/vars.css`) and follow the theme of the site in the frame too.
 
 #### `config`
 
@@ -129,15 +129,45 @@ The path of the pages of the entries. Default: `/components/`.
 
 #### `tests`
 
-The tests of the stories, with the [test runner](./vite-plugin-csf.md#viewers) of `vite-plugin-csf`: `true`, or its options (the Vitest config, projects and browser). The dev server runs the tests; a build has no tests.
+The tests of the stories, with the [test runner](./vite-plugin-csf.md#viewers) of `vite-plugin-csf`: `true`, or its options (the Vitest config, projects and browser). The dev server runs the tests; a build has no tests. A story without tests (no `vitest` field, in the story or in its meta) has no tests panel.
+
+#### `markdown`
+
+How the MDX pages are rendered to markdown, in Node, for the pages of the site and for `docs/<id>.md`: the options `plugins` and `noExternal` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown). The markdown is rendered by a Vite of its own, without the plugins of `vite.plugins`: give it the ones that the modules of the pages need (aliases, sub-imports, JSX, …), and the packages to bundle with the pages because they need those plugins.
+
+```ts
+defineConfig({
+    // …
+    markdown: { noExternal: ['@my/components'], plugins: [aliasesPlugin()] },
+});
+```
 
 ## Docs
 
-The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`.
+The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`. The source of every story is folded under it ("Code").
 
 The styles of the docs of VitePress apply to the stories rendered in the page: the stories have the `vp-raw` class, so the [`postcssIsolateStyles`](https://vitepress.dev/guide/markdown#raw) plugin of VitePress keeps them out.
 
 The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of the theme; alerts and code groups are the ones of VitePress.
+
+The HTML of a page, for the clients without JavaScript and the crawlers, also has what only the browser renders: the source of the stories and the API of the elements, from the markdown of the page (the one of `docs/<id>.md`). The API is shown until the theme loads it, with its headings as bold text, out of the outline of the page.
+
+## Search
+
+The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their plain markdown, so that the sources of the stories and the API of the elements are searched too (the headings that the page does not have, like the tabs of a code group, become text of the section before them), the pages of the stories with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its second argument. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
+
+```ts
+// .vitepress/config.ts
+import csf, { searchRender } from '@chialab/vitepress-plugin-csf';
+import stories from './stories';
+
+export default defineConfig({
+    themeConfig: {
+        search: { provider: 'local', options: { _render: searchRender(stories) } },
+    },
+    vite: { plugins: [csf(stories)] },
+});
+```
 
 ## Globals
 

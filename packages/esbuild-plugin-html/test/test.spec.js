@@ -1143,7 +1143,10 @@ html {
         expect(assets[1].contents.byteLength).toBe(1475);
     });
 
-    test('should bundle webapp with a webmanifest', async () => {
+    // Generates the icons of the manifest: about 4 s on the Windows runners, close to the default timeout.
+    test('should bundle webapp with a webmanifest', {
+        timeout: 30_000,
+    }, async () => {
         const { outputFiles } = await esbuild.build({
             absWorkingDir: fileURLToPath(new URL('.', import.meta.url)),
             entryPoints: [fileURLToPath(new URL('fixture/index.manifest.html', import.meta.url))],

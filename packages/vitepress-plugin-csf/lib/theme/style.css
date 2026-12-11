@@ -399,6 +399,28 @@ select.vp-csf-field {
     text-align: end;
 }
 
+/* The source of a story of the docs pages, folded under it. */
+.vp-csf-canvas-source {
+    border-top: 1px solid var(--vp-c-divider);
+}
+
+.vp-csf-canvas-source-label {
+    padding: 0.375rem 1rem;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.vp-doc .vp-csf-canvas-source-code {
+    margin: 0;
+    padding: 1rem 1.5rem;
+    overflow-x: auto;
+    background: var(--vp-code-block-bg);
+    color: var(--vp-code-block-color);
+    font-family: var(--vp-font-family-mono);
+    font-size: var(--vp-code-font-size);
+    line-height: var(--vp-code-line-height);
+}
+
 .vp-csf-doc-actions {
     display: flex;
     align-items: center;

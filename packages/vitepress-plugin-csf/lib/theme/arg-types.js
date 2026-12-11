@@ -9,12 +9,13 @@ import { defineComponent, h, onMounted, shallowRef, watch } from 'vue';
 
 /**
  * `<ArgTypes of="my-button" />`: the API of an element (its attributes, properties, events, slots, CSS parts and
- * properties, methods), from the analysis of the custom elements.
+ * properties, methods), from the analysis of the custom elements. Until it is loaded, it shows its content: the API in
+ * markdown, from the page, which is also in the HTML of the page.
  */
 export default defineComponent({
     name: 'ArgTypes',
     props: { of: { type: String, required: true } },
-    setup(props) {
+    setup(props, { slots }) {
         /** The API of the element: `undefined` until it is loaded, `null` for an unknown element. */
         const reference = shallowRef(/** @type {ElementReference | null | undefined} */ (undefined));
 
@@ -38,7 +39,8 @@ export default defineComponent({
 
         return () => {
             if (reference.value === undefined) {
-                return null;
+                // Until the API is loaded (and in the HTML of the page): its markdown, from the page.
+                return slots.default ? h('div', { class: 'vp-csf-argtypes-markdown' }, slots.default()) : null;
             }
             if (!reference.value?.sections.length) {
                 return h('p', { class: 'vp-csf-muted' }, 'This component has no documented API.');

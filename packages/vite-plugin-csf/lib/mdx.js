@@ -159,7 +159,7 @@ function readDocsPage(root, file) {
     /** @type {ParsedMdx} */
     let parsed;
     try {
-        parsed = parseMdx(readFileSync(file, 'utf8'));
+        parsed = parseMdxFile(file);
     } catch (error) {
         throw new Error(`Unable to parse ${importPath}: ${/** @type {Error} */ (error).message}`, { cause: error });
     }
@@ -168,7 +168,7 @@ function readDocsPage(root, file) {
         .filter((resolved) => resolved !== undefined)
         .map((resolved) => toImportPath(root, resolved));
     let title = parsed.title;
-    let tags = parsed.tags;
+    let tags = [...parsed.tags];
     /** @type {IndexEntry[]} */
     let stories = [];
     if (parsed.of) {
@@ -197,6 +197,26 @@ function readDocsPage(root, file) {
         entry: { id: toId(title, 'Docs'), type: 'docs', title, name: 'Docs', importPath, tags, related },
         stories,
     };
+}
+
+/** @type {Map<string, { code: string; parsed: ParsedMdx }>} */
+const parsedPages = new Map();
+
+/**
+ * The `<Meta>` and the namespace imports of an MDX file. The result is kept for the same code: the index is built again
+ * by every plugin that needs it, and parsing the MDX is most of its time.
+ * @param {string} file
+ * @returns {ParsedMdx}
+ */
+function parseMdxFile(file) {
+    const code = readFileSync(file, 'utf8');
+    const cached = parsedPages.get(file);
+    if (cached?.code === code) {
+        return cached.parsed;
+    }
+    const parsed = parseMdx(code);
+    parsedPages.set(file, { code, parsed });
+    return parsed;
 }
 
 /**

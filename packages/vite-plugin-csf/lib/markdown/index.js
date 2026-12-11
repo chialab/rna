@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globSync } from 'tinyglobby';
-import { createBuilder, createRunnableDevEnvironment, createServerModuleRunner, normalizePath } from 'vite';
+import { createBuilder, createRunnableDevEnvironment, createServerModuleRunner, normalizePath, parseAst } from 'vite';
 import { literal } from '../plugin.js';
 import mdxPlugin from './compile.js';
 import { withPageGlobals } from './custom-elements.js';
@@ -29,17 +29,23 @@ export { remarkDocs };
  * return markdown, like the ones of `@chialab/vite-plugin-csf/markdown/blocks`, which they can wrap. For example a
  * `Canvas` that writes a live story of the site that shows the pages (`<Story of="…" />`, with the id of
  * `storyOf(story)`), or a `CodeGroup` that keeps the `::: code-group` of VitePress.
- * @property {string[]} [noExternal] Packages bundled with the pages, because they need the plugins of the environment
- * (JSX, sub-imports, …). In dev, also the packages that a plugin of the environment replaces (`plugins`).
+ * @property {Record<string, string | null>} [variants] Other sets of blocks, by name: every page is also rendered with
+ * each of them, from the same build. A variant is a module like `components` (its named exports replace or add blocks
+ * to the ones of this package), or `null` for the blocks of this package alone. For example the markdown of the pages
+ * of a site (`components`) and a plain markdown copy of them (`{ plain: null }`). The blocks of a variant are
+ * functions: the pages call them through the blocks of the build.
+ * @property {string[]} [noExternal] In dev, the packages loaded by the environment instead of Node, because they need
+ * its plugins (JSX, sub-imports, …) or a plugin of the environment replaces them (`plugins`). The packages of `blocks`
+ * always are. A build bundles every package with the pages.
  * @property {Plugin[]} [plugins] More plugins of the markdown environment only.
  */
 
 /**
  * @typedef {Object} MarkdownApi
- * @property {(files: string[]) => Promise<(string | undefined)[]>} render The markdown of the given MDX pages
- * (absolute paths), in the same order; `undefined` for a page that failed. In dev only the given pages are rendered,
- * when asked. In a build they all come from the bundle of the markdown environment, built by rolldown next to the
- * client: the promise waits for it.
+ * @property {(files: string[], variant?: string) => Promise<(string | undefined)[]>} render The markdown of the given
+ * MDX pages (absolute paths), in the same order; `undefined` for a page that failed. With `variant`, the markdown with
+ * the blocks of that variant of the options. In dev only the given pages are rendered, when asked. In a build they all
+ * come from the bundle of the markdown environment, built by rolldown next to the client: the promise waits for it.
  */
 
 /** Name of the Vite environment that renders the MDX pages to markdown. */
@@ -75,15 +81,40 @@ const NO_EXTERNAL = ['@chialab/vite-plugin-csf'];
 /**
  * React renders the pages to markdown: it is a dependency of this package, not of the projects whose pages it renders.
  * The pages import its JSX runtime through `./react/` (see `compile.js`), where it resolves. In dev, the module runner
- * imports it with Node; in a build, it is external with its absolute file URL (`externalsPlugin`).
+ * imports it with Node; in a build, it is bundled with the pages, as every other package.
  */
 const REACT = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
+
+/**
+ * The package of a module imported by name (`@scope/name/sub` → `@scope/name`), `undefined` for a path.
+ * @param {string} id
+ */
+const packageOf = (id) => id.match(/^(?:@[^/]+\/)?[^./][^/]*/)?.[0];
 
 /**
  * Logs of the build that are expected: the modules that replace packages may miss exports, and the bundle is not meant
  * for a browser.
  */
 const QUIET = new Set(['SHIMMED_EXPORT', 'MODULE_LEVEL_DIRECTIVE', 'EVAL']);
+
+/**
+ * The native addons (`.node`) are not bundled, which they cannot be: in a build, the bundle requires them by their
+ * absolute path, which works from any folder and on Windows too (`require`, unlike `import`, takes a path).
+ * @type {Plugin}
+ */
+const nativeAddonsPlugin = {
+    name: `${MARKDOWN_PLUGIN}:native`,
+    apply: 'build',
+    // Before the resolution of Vite, which would load the addon as a module.
+    enforce: 'pre',
+    resolveId: {
+        filter: { id: /\.node$/ },
+        async handler(id, importer, options) {
+            const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
+            return resolved && !resolved.external ? { id: resolved.id, external: 'absolute' } : resolved;
+        },
+    },
+};
 
 /**
  * Only in the markdown environment.
@@ -95,46 +126,21 @@ function markdownOnly(plugin) {
 }
 
 /**
+ * The pages of a build of the markdown environment, once written: by variant (`''` for the default blocks), the
+ * markdown by the absolute path of the page.
+ * @typedef {Map<string, Map<string, string>>} BuiltPages
+ */
+
+/**
  * The pages of a build of the markdown environment, once written.
- * @returns {PromiseWithResolvers<Map<string, string>>}
+ * @returns {PromiseWithResolvers<BuiltPages>}
  */
 function pagesOfBuild() {
-    /** @type {PromiseWithResolvers<Map<string, string>>} */
+    /** @type {PromiseWithResolvers<BuiltPages>} */
     const pages = Promise.withResolvers();
     // Nobody may be waiting (a build of the markdown alone): the error is reported by the build anyway.
     pages.promise.catch(() => undefined);
     return pages;
-}
-
-/**
- * In the build, the bundle is imported from a folder where the dependencies of the packages are not resolvable
- * (pnpm only links the dependencies a package declares): the external ones are imported by their absolute file URL.
- * @param {string[]} noExternal
- * @returns {Plugin}
- */
-function externalsPlugin(noExternal) {
-    return {
-        name: 'csf-markdown-externals',
-        apply: 'build',
-        resolveId: {
-            order: 'pre',
-            filter: { id: /^[\w@]/ },
-            async handler(id, importer, options) {
-                if (noExternal.some((name) => id === name || id.startsWith(`${name}/`))) {
-                    return null;
-                }
-                const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
-                if (!resolved || resolved.external || !isAbsolute(resolved.id)) {
-                    return resolved;
-                }
-                // Only the JavaScript modules: the others (styles, assets) are for Vite to load.
-                // By their file URL: Node does not import an absolute path of Windows (`C:/…`).
-                return resolved.id.includes('/node_modules/') && /\.[cm]?js$/.test(resolved.id)
-                    ? { id: pathToFileURL(resolved.id).href, external: true }
-                    : resolved;
-            },
-        },
-    };
 }
 
 /**
@@ -178,24 +184,95 @@ async function writeIfChanged(file, content) {
  */
 
 /**
- * The blocks of the pages: the ones of this package, and the named exports of the module of the project in their place.
- * A named export takes precedence over the same name of an `export *`.
+ * The named exports of a module of blocks, but `default`.
  * @param {ModuleLoader} context
- * @param {string | undefined} components
- * @returns {Promise<string>}
+ * @param {string} module
+ * @returns {Promise<{ id: string; names: string[] }>}
  */
-async function blocksModule(context, components) {
-    const base = `export * from ${literal(BLOCKS)};`;
-    if (!components) {
-        return base;
-    }
-    const resolved = await context.resolve(components);
+async function exportsOf(context, module) {
+    const resolved = await context.resolve(module);
     if (!resolved) {
-        throw new Error(`Cannot resolve the markdown blocks: ${components}`);
+        throw new Error(`Cannot resolve the markdown blocks: ${module}`);
     }
     const info = await context.load({ id: resolved.id });
-    const names = (info.exports ?? []).filter((name) => name !== 'default');
-    return `${base}\nexport { ${names.join(', ')} } from ${literal(resolved.id)};`;
+    /** @type {string[]} */
+    let names;
+    try {
+        names = info.exports ?? [];
+    } catch {
+        // The dev server of Vite does not know the exports of a module: they are read from its source.
+        names = sourceExports(await readFile(resolved.id.split('?')[0], 'utf-8'), resolved.id);
+    }
+    return { id: resolved.id, names: names.filter((name) => name !== 'default') };
+}
+
+/**
+ * The names of the named exports of the source of a module (not the ones of its `export *`).
+ * @param {string} code
+ * @param {string} id
+ * @returns {string[]}
+ */
+function sourceExports(code, id) {
+    const lang = /\.([mc]?ts|tsx|jsx)$/.exec(id.split('?')[0])?.[1].replace(/^[mc]/, '');
+    const { body } = parseAst(code, { lang: /** @type {'ts' | 'tsx' | 'jsx' | undefined} */ (lang) });
+    return body.flatMap((node) => {
+        if (node.type !== 'ExportNamedDeclaration') {
+            return [];
+        }
+        const { declaration } = node;
+        if (!declaration) {
+            return node.specifiers.map(({ exported }) =>
+                exported.type === 'Identifier' ? exported.name : String(exported.value)
+            );
+        }
+        if (declaration.type === 'VariableDeclaration') {
+            return declaration.declarations.flatMap(({ id }) => (id.type === 'Identifier' ? [id.name] : []));
+        }
+        return 'id' in declaration && declaration.id?.type === 'Identifier' ? [declaration.id.name] : [];
+    });
+}
+
+/**
+ * The blocks of the pages: the ones of this package, and the named exports of the module of the project in their place.
+ * A named export takes precedence over the same name of an `export *`. With variants, every block is a function that
+ * calls the one of the current set (`__useBlocks(variant)`), so that a page renders with any of them.
+ * @param {ModuleLoader} context
+ * @param {string | undefined} components
+ * @param {Record<string, string | null>} [variants]
+ * @returns {Promise<string>}
+ */
+async function blocksModule(context, components, variants) {
+    if (!variants || !Object.keys(variants).length) {
+        const base = `export * from ${literal(BLOCKS)};`;
+        if (!components) {
+            return base;
+        }
+        const { id, names } = await exportsOf(context, components);
+        return `${base}\nexport { ${names.join(', ')} } from ${literal(id)};`;
+    }
+    const base = await exportsOf(context, BLOCKS);
+    const sets = [['', components ?? null], ...Object.entries(variants)];
+    const modules = await Promise.all(sets.map(([, module]) => (module ? exportsOf(context, module) : null)));
+    const names = new Set([...base.names, ...modules.flatMap((module) => module?.names ?? [])]);
+    names.delete('__useBlocks');
+    const imports = modules.map((module, index) =>
+        module
+            ? `import { ${module.names.map((name) => `${name} as __${index}_${name}`).join(', ')} } from ${literal(module.id)};`
+            : ''
+    );
+    const objects = modules.map((module, index) =>
+        ['...__base', ...(module?.names.map((name) => `${literal(name)}: __${index}_${name}`) ?? [])].join(', ')
+    );
+    return `import * as __base from ${literal(base.id)};
+${imports.join('\n')}
+const __sets = { ${sets.map(([name], index) => `${literal(name)}: { ${objects[index]} }`).join(', ')} };
+let __current = __sets[''];
+/** The blocks of a variant, the default ones without it. */
+export const __useBlocks = (variant = '') => {
+    __current = __sets[variant] ?? __sets[''];
+};
+${[...names].map((name) => `export const ${name} = (...args) => __current[${literal(name)}](...args);`).join('\n')}
+`;
 }
 
 /**
@@ -224,7 +301,7 @@ function virtualPlugin(options) {
             filter: { id: /^\0virtual:csf-markdown\// },
             handler(id) {
                 if (id === `\0${BLOCKS_ID}`) {
-                    return blocksModule(this, options.components);
+                    return blocksModule(this, options.components, options.variants);
                 }
                 return fallbackIds.get(id) ?? null;
             },
@@ -247,7 +324,15 @@ function virtualPlugin(options) {
  * @returns {{ plugins: Plugin[]; api: MarkdownApi }}
  */
 export default function markdownPlugin(options) {
-    const noExternal = [...NO_EXTERNAL, ...(options.noExternal ?? [])];
+    // The packages of the blocks too: Vite leaves the imports of an external package to Node, without resolving them,
+    // so the pages would get the blocks of the package instead of the markdown ones. It matches packages by name.
+    const noExternal = [
+        ...new Set([
+            ...NO_EXTERNAL,
+            ...(options.blocks ?? []).flatMap((id) => packageOf(id) ?? []),
+            ...(options.noExternal ?? []),
+        ]),
+    ];
     /** @type {'serve' | 'build'} */
     let command = 'serve';
     /** @type {string | undefined} */
@@ -284,7 +369,7 @@ export default function markdownPlugin(options) {
 
     /** @type {MarkdownApi} */
     const api = {
-        async render(files) {
+        async render(files, variant = '') {
             if (command === 'build') {
                 if (!started) {
                     // The app is built without the markdown environment (a `buildApp` of the project, or only some
@@ -297,7 +382,10 @@ export default function markdownPlugin(options) {
                     }
                     startBuild(appBuilder, markdownEnvironment);
                 }
-                const pages = await built.promise;
+                const pages = (await built.promise).get(variant);
+                if (!pages) {
+                    throw new Error(`Unknown variant of the markdown blocks: ${variant}`);
+                }
                 return files.map((file) => pages.get(normalizePath(file)));
             }
             if (!environment) {
@@ -308,7 +396,8 @@ export default function markdownPlugin(options) {
             return Promise.all(
                 files.map(async (file) => {
                     try {
-                        return String((await pageRunner.import(file)).default);
+                        const page = await pageRunner.import(file);
+                        return String(variant ? await withPageGlobals(async () => page.render(variant)) : page.default);
                     } catch (error) {
                         console.warn(`[csf-markdown] Unable to render ${file} to markdown:`, error);
                     }
@@ -334,7 +423,8 @@ export default function markdownPlugin(options) {
                 environments: {
                     [MARKDOWN_ENVIRONMENT]: {
                         consumer: 'server',
-                        // In a build, `externalsPlugin` chooses the external modules, and imports them by their absolute file URLs.
+                        // In a build, every package is bundled with the pages: the bundle is imported from a folder where
+                        // the dependencies of the packages do not resolve (pnpm only links the ones a package declares).
                         resolve: env.command === 'serve' ? { noExternal, external: REACT } : { noExternal: true },
                         optimizeDeps: { noDiscovery: true, include: [] },
                         dev: {
@@ -475,8 +565,10 @@ export default function markdownPlugin(options) {
             try {
                 const { config } = this.environment;
                 const bundleDir = resolve(config.root, config.build.outDir);
-                /** @type {Map<string, string>} */
-                const pages = new Map();
+                /** @type {BuiltPages} */
+                const pages = new Map(
+                    ['', ...Object.keys(options.variants ?? {})].map((variant) => [variant, new Map()])
+                );
                 /** @type {string[]} */
                 const written = [];
                 for (const chunk of Object.values(bundle)) {
@@ -485,12 +577,19 @@ export default function markdownPlugin(options) {
                     }
                     const url = pathToFileURL(resolve(bundleDir, chunk.fileName)).href;
                     try {
-                        const markdown = String((await withPageGlobals(() => import(url))).default);
-                        pages.set(normalizePath(chunk.facadeModuleId), markdown);
+                        const file = normalizePath(chunk.facadeModuleId);
+                        const markdown = await withPageGlobals(async () => {
+                            const page = await import(url);
+                            for (const variant of Object.keys(options.variants ?? {})) {
+                                pages.get(variant)?.set(file, String(page.render(variant)));
+                            }
+                            return String(page.default);
+                        });
+                        pages.get('')?.set(file, markdown);
                         if (outDir) {
-                            const file = resolve(outDir, `${chunk.name}.md`);
-                            if (await writeIfChanged(file, markdown)) {
-                                written.push(normalizePath(relative(config.root, file)));
+                            const output = resolve(outDir, `${chunk.name}.md`);
+                            if (await writeIfChanged(output, markdown)) {
+                                written.push(normalizePath(relative(config.root, output)));
                             }
                         }
                     } catch (error) {
@@ -528,9 +627,9 @@ export default function markdownPlugin(options) {
             coordinator,
             builderPlugin,
             ...[
-                externalsPlugin(noExternal),
                 virtualPlugin(options),
                 mdxPlugin(BLOCKS_ID, options.blocks),
+                nativeAddonsPlugin,
                 ...(options.plugins ?? []),
             ].map(markdownOnly),
         ],
@@ -542,13 +641,14 @@ export default function markdownPlugin(options) {
  */
 
 /**
- * The markdown of the MDX pages, without writing them: a build of the markdown environment alone, outside of the build
- * of a site. For a site that asks for its pages at once (the dynamic routes of VitePress). The other plugins the blocks
- * read (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) go in `plugins`.
+ * The markdown of the MDX pages with every set of blocks, from one build of the markdown environment alone, outside of
+ * the build of a site: by variant (`''` for the default blocks, then the `variants` of the options), the markdown by
+ * the absolute path of the page; a page that failed is missing. The other plugins the blocks read
+ * (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) go in `plugins`.
  * @param {RenderPagesOptions} options
- * @returns {Promise<Map<string, string>>} The markdown by the absolute path of the page; a page that failed is missing.
+ * @returns {Promise<Map<string, Map<string, string>>>}
  */
-export async function renderPages({ root = process.cwd(), ...options }) {
+export async function renderPageVariants({ root = process.cwd(), ...options }) {
     const markdown = markdownPlugin(options);
     // A build sets `NODE_ENV` to `production` when it is not set: a dev server of the same process (the one of
     // VitePress, whose dynamic routes call this) would then run as a production one.
@@ -570,14 +670,30 @@ export async function renderPages({ root = process.cwd(), ...options }) {
         }
     }
     const files = Object.values(pagesOf(resolve(root), options.input));
-    const pages = await markdown.api.render(files);
-    /** @type {Map<string, string>} */
+    /** @type {Map<string, Map<string, string>>} */
     const result = new Map();
-    files.forEach((file, index) => {
-        const page = pages[index];
-        if (page !== undefined) {
-            result.set(normalizePath(file), page);
-        }
-    });
+    for (const variant of ['', ...Object.keys(options.variants ?? {})]) {
+        const pages = await markdown.api.render(files, variant);
+        /** @type {Map<string, string>} */
+        const variantPages = new Map();
+        files.forEach((file, index) => {
+            const page = pages[index];
+            if (page !== undefined) {
+                variantPages.set(normalizePath(file), page);
+            }
+        });
+        result.set(variant, variantPages);
+    }
     return result;
+}
+
+/**
+ * The markdown of the MDX pages, without writing them: a build of the markdown environment alone, outside of the build
+ * of a site. For a site that asks for its pages at once (the dynamic routes of VitePress). The other plugins the blocks
+ * read (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) go in `plugins`.
+ * @param {RenderPagesOptions} options
+ * @returns {Promise<Map<string, string>>} The markdown by the absolute path of the page; a page that failed is missing.
+ */
+export async function renderPages(options) {
+    return /** @type {Map<string, string>} */ ((await renderPageVariants(options)).get(''));
 }

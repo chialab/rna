@@ -18,6 +18,7 @@ describe('indexerPlugin', () => {
             'fixture-button--docs',
             'guide-getting-started--docs',
             'home--docs',
+            'guide-internal-notes--docs',
         ]);
         expect(plugin.api?.docsIndex()).toBe(index);
         watcher.emit('change', `${root}/theme.css`);

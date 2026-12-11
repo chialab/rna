@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin, { type CemPluginOptions } from '@chialab/vite-plugin-cem';
 import markdownPlugin, {
@@ -10,8 +10,8 @@ import markdownPlugin, {
 import testsPlugin, { type TestsOptions } from '@chialab/vite-plugin-csf/tests';
 import csfPlugin, { type CsfOptions } from '@chialab/vite-plugin-csf/vite';
 import llmsPlugin, { type LlmsOptions } from '@chialab/vite-plugin-csf-llms';
-import mdx from '@mdx-js/rollup';
-import type { Plugin } from 'vite';
+import { createProcessor, type ProcessorOptions } from '@mdx-js/mdx';
+import { normalizePath, type Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
 import indexerPlugin, { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import type { MdxOptions } from './options.ts';
@@ -106,6 +106,28 @@ function modulePlugin(name: string, id: string, file: string | undefined, fallba
 }
 
 /**
+ * Compile the MDX pages (`.mdx`) to JavaScript modules, with the compiler of MDX: development builds use the
+ * development JSX runtime.
+ */
+function mdxCompilePlugin(options: ProcessorOptions): Plugin {
+    let processor: ReturnType<typeof createProcessor> | undefined;
+    return {
+        name: 'workbench-mdx',
+        enforce: 'pre',
+        config(_config, env) {
+            processor = createProcessor({ ...options, development: env.mode === 'development' });
+        },
+        transform: {
+            filter: { id: /\.mdx$/ },
+            async handler(value, path) {
+                processor ??= createProcessor(options);
+                return { code: String(await processor.process({ path, value })), map: null };
+            },
+        },
+    };
+}
+
+/**
  * The MDX pages in the browser: compiled with their JSX runtime and the syntax of the docs (`remark-docs`: code groups,
  * alerts), and rendered by their renderer in the page of the docs (`docsPage`).
  */
@@ -127,15 +149,11 @@ function mdxPlugins(options: WorkbenchOptions): Plugin[] {
                 },
             },
         },
-        {
-            enforce: 'pre',
-            ...(mdx({
-                include: /\.mdx$/,
-                jsxImportSource,
-                ...(dna ? { elementAttributeNameCase: 'html' } : {}),
-                remarkPlugins: [remarkDocs],
-            }) as Plugin),
-        },
+        mdxCompilePlugin({
+            jsxImportSource,
+            ...(dna ? { elementAttributeNameCase: 'html' } : {}),
+            remarkPlugins: [remarkDocs],
+        }),
         modulePlugin('workbench-mdx-render', MDX_RENDER_ID, options.mdx?.render, `${APP_DIR}/docs/render`),
         modulePlugin('workbench-docs-page', DOCS_PAGE_ID, options.docsPage, `${APP_DIR}/docs/page`),
     ]);
@@ -189,7 +207,13 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         ...pagesPlugin({ title }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
-        ...(markdown ? [...markdown.plugins, llmsPlugin({ ...options.export, docs, title }), prerenderPlugin()] : []),
+        ...(markdown
+            ? [
+                  ...markdown.plugins,
+                  llmsPlugin({ ...options.export, docs, title }),
+                  prerenderPlugin({ order: options.config?.order, tags: options.config?.tags }),
+              ]
+            : []),
         ...(options.tests
             ? [
                   testsPlugin(
@@ -207,11 +231,22 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
             name: 'workbench-deps',
             config(config) {
                 // One DNA in the pages: the one of the project, when it has it; otherwise the one of the workbench.
-                const shared = hasProjectDna(resolve(config.root ?? process.cwd()));
+                const root = resolve(config.root ?? process.cwd());
+                const shared = hasProjectDna(root);
                 const dna = [DNA, `${DNA}/jsx-runtime`];
+                // The modules of the project that the pages import through virtual modules, which the dev server does
+                // not scan: their dependencies (the decorators of the annotations, the blocks of the docs page) would
+                // be found late, and the page reloaded. Packages are left out: they are not files to scan.
+                const entries = [options.project, options.docsPage, options.mdx?.render]
+                    .filter((file): file is string => !!file && (isAbsolute(file) || file.startsWith('.')))
+                    .map((file) => normalizePath(resolve(root, file)));
                 return {
                     resolve: shared ? { dedupe: [DNA] } : {},
                     optimizeDeps: {
+                        entries,
+                        // The pages of the workbench load its modules from the package: optimized, the blocks that the
+                        // project imports would be a second copy of them, which defines the elements again.
+                        exclude: ['@chialab/workbench'],
                         // Dependencies of the pages of the workbench, not of the project (`>`: resolved from the
                         // workbench): the dev server does not find them when it scans the pages of the project.
                         include: [

@@ -1,9 +1,9 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderPages } from '@chialab/vite-plugin-csf/markdown';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
+import { docsMarkdown, forgetDocs, takeDocsMarkdown } from './docs.js';
 import { indexOf, markdownPlugins, resolveConfig } from './options.js';
 
 /**
@@ -23,14 +23,15 @@ const PREVIEW_MAIN = normalizePath(fileURLToPath(new URL('./preview/main.js', im
 /**
  * The page of the frame of the stories.
  * @param {string} script
+ * @param {string} [style] The URL of its stylesheet.
  */
-const previewHtml = (script) => `<!doctype html>
+const previewHtml = (script, style) => `<!doctype html>
 <html lang="en">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Preview</title>
-        <script type="module" src="${script}"></script>
+${style ? `        <link rel="stylesheet" href="${style}">\n` : ''}        <script type="module" src="${script}"></script>
     </head>
     <body>
         <div id="vp-csf-preview"></div>
@@ -38,34 +39,58 @@ const previewHtml = (script) => `<!doctype html>
 </html>
 `;
 
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
-const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
+/** The stylesheet of the frame of the stories, in a build. */
+const PREVIEW_STYLE = '__csf/preview.css';
+
+/** The stylesheets that Vite writes in the CSS of the bundle: not the ones imported as strings or URLs. */
+const BUNDLED_CSS = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
+const NOT_BUNDLED_CSS = /[?&](?:inline|raw|url|direct)(?:[&=]|$)/;
+
+/** The placeholders of the assets in the CSS of Vite, before it renders the chunks. */
+const ASSET_URL = /__VITE_ASSET__([\w$]{22})(?:_[a-f\d]{24})?__/g;
+
+/** The rules that must come first in a stylesheet. */
+const LEADING_RULES = /@(?:charset|import)\s[^;{]*;/g;
 
 /**
- * The plain markdown of the docs pages (`docs/<id>.md`, for the "Copy as Markdown" button), by id: the markdown blocks
- * of `@chialab/vite-plugin-csf/markdown`, without the components of the site.
- * @param {ResolvedOptions} options
- * @param {string} [id] Only the page with this id.
- * @returns {Promise<Map<string, string>>}
+ * The CSS of the modules that a module imports, also later, in the order in which they run: the CSS of the frame of
+ * the stories. VitePress writes the CSS of the whole site in one file (no `cssCodeSplit`), with the styles of its
+ * theme, which the frame does not have; the chunks of the frame can be shared with the theme, its modules are not.
+ * @param {(id: string) => import('vite').Rollup.ModuleInfo | null} moduleInfo
+ * @param {string} entry
+ * @param {Map<string, string>} styles The CSS of the modules, by id.
  */
-async function docsMarkdown(options, id) {
-    const docs = indexOf(options).entries.filter((entry) => entry.type === 'docs' && (!id || entry.id === id));
-    if (!docs.length) {
-        return new Map();
+function moduleStyles(moduleInfo, entry, styles) {
+    /** @type {Set<string>} */
+    const visited = new Set();
+    /** @type {Set<string>} */
+    const later = new Set();
+    /** @type {string[]} */
+    const css = [];
+    /** @param {string} id */
+    const collect = (id) => {
+        const info = moduleInfo(id);
+        if (!info || visited.has(id)) {
+            return;
+        }
+        visited.add(id);
+        info.importedIds.forEach(collect);
+        for (const imported of info.dynamicallyImportedIds) {
+            later.add(imported);
+        }
+        const style = styles.get(id);
+        if (style !== undefined) {
+            css.push(style);
+        }
+    };
+    collect(entry);
+    for (const id of later) {
+        collect(id);
     }
-    const pages = await renderPages({
-        root: options.root,
-        input: Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)])),
-        blocks: options.blocks,
-        plugins: markdownPlugins(options),
-    });
-    return new Map(
-        docs.flatMap((entry) => {
-            const page = pages.get(normalizePath(resolve(options.root, entry.importPath.slice(1))));
-            return page === undefined ? [] : [[entry.id, `${page.replace(FRONTMATTER, '').trim()}\n`]];
-        })
-    );
+    return css.join('\n');
 }
+
+const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
 
 /**
  * The source of `virtual:vitepress-plugin-csf/index`: the entries of the globs of the stories and of the docs (the
@@ -98,6 +123,10 @@ export default function (options) {
     const config = resolveConfig(options.config);
     /** @type {string | undefined} */
     let preview;
+    /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
+    const styles = new Map();
+    /** @type {Promise<Map<string, string>> | undefined} */
+    let markdown;
 
     return [
         ...markdownPlugins(options),
@@ -107,6 +136,11 @@ export default function (options) {
             config() {
                 // An alias and not a virtual module: CSS `@import` resolves it too.
                 return {
+                    ssr: {
+                        // The theme and the modules of the stories import virtual modules: VitePress renders the pages
+                        // with them, also when the packages are installed and not linked.
+                        noExternal: ['@chialab/vitepress-plugin-csf', '@chialab/vite-plugin-csf'],
+                    },
                     resolve: {
                         alias: [
                             {
@@ -116,6 +150,9 @@ export default function (options) {
                         ],
                     },
                     optimizeDeps: {
+                        // The project annotations are imported through a virtual module, which the dev server does not
+                        // scan: their dependencies (decorators, loaders) would be found late, and the page reloaded.
+                        entries: options.project ? [normalizePath(resolve(options.root, options.project))] : [],
                         // The theme and the frame import the modules of the plugins.
                         exclude: ['@chialab/vitepress-plugin-csf'],
                         // Dependencies of the theme and of the frame, not of the project; axe and Shiki are loaded on
@@ -141,7 +178,11 @@ export default function (options) {
                 filter: { id: [new RegExp(`^\0${CONFIG_ID}$`), new RegExp(`^\0${INDEX_ID}$`)] },
                 handler(id) {
                     if (id === `\0${INDEX_ID}`) {
-                        return indexModule(options);
+                        // The pages are rendered in Node with the entries only: the stories are imported in the
+                        // browser, and their modules (and the libraries of the components) stay out of the server.
+                        return this.environment.config.consumer === 'server'
+                            ? `export const entries = ${literal(indexOf(options).entries)};\nexport const importers = {};\n`
+                            : indexModule(options);
                     }
                     return Object.entries({ ...config, route: options.route, tests: !!options.tests })
                         .map(
@@ -175,7 +216,7 @@ export default function (options) {
                             return;
                         }
                         const id = path.match(MARKDOWN_PAGE)?.[1];
-                        const markdown = id ? (await docsMarkdown(options, id)).get(id) : undefined;
+                        const markdown = id ? await docsMarkdown(options, id) : undefined;
                         if (markdown !== undefined) {
                             response.setHeader('Content-Type', 'text/plain; charset=utf-8');
                             response.end(markdown);
@@ -193,22 +234,60 @@ export default function (options) {
                 // VitePress builds the client and the server one at a time: only the client has the page of the frame.
                 if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
                     preview = this.emitFile({ type: 'chunk', id: PREVIEW_MAIN, name: 'csf-preview' });
+                    // The plain markdown of the docs pages comes from the render of the dynamic route, else from a
+                    // build of its own, alongside the client.
+                    markdown = takeDocsMarkdown(options);
+                    markdown.catch(() => {});
                 }
             },
 
-            async generateBundle() {
-                if (!preview) {
-                    return;
-                }
-                this.emitFile({
-                    type: 'asset',
-                    fileName: PREVIEW_PAGE,
-                    source: previewHtml(`${this.environment.config.base}${this.getFileName(preview)}`),
-                });
-                preview = undefined;
-                for (const [id, source] of await docsMarkdown(options)) {
-                    this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
-                }
+            transform: {
+                filter: { id: { include: BUNDLED_CSS, exclude: NOT_BUNDLED_CSS } },
+                handler(code, id) {
+                    // After the CSS plugin of Vite, which compiles them, before it moves them to the CSS of the bundle.
+                    if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
+                        styles.set(id, code);
+                    }
+                },
+            },
+
+            generateBundle: {
+                // After the styles of the bundle are written.
+                order: 'post',
+                async handler(_, bundle) {
+                    if (!preview) {
+                        return;
+                    }
+                    const { base } = this.environment.config;
+                    const fileName = this.getFileName(preview);
+                    const entry =
+                        /** @type {import('vite').Rollup.OutputChunk} */ (bundle[fileName]).facadeModuleId ??
+                        PREVIEW_MAIN;
+                    let css = moduleStyles((id) => this.getModuleInfo(id), entry, styles).replace(
+                        ASSET_URL,
+                        (_, referenceId) => `${base}${this.getFileName(referenceId)}`
+                    );
+                    const leading = css.match(LEADING_RULES) ?? [];
+                    css = [...new Set(leading), css.replace(LEADING_RULES, '')].join('\n');
+                    if (css.trim()) {
+                        this.emitFile({ type: 'asset', fileName: PREVIEW_STYLE, source: css });
+                    }
+                    this.emitFile({
+                        type: 'asset',
+                        fileName: PREVIEW_PAGE,
+                        source: previewHtml(`${base}${fileName}`, css.trim() ? `${base}${PREVIEW_STYLE}` : undefined),
+                    });
+                    preview = undefined;
+                    styles.clear();
+                    const pages = markdown;
+                    markdown = undefined;
+                    const plain = await (pages ?? takeDocsMarkdown(options));
+                    // The search of the client is indexed by now: the next build renders the pages again.
+                    forgetDocs(options);
+                    for (const [id, source] of plain) {
+                        this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
+                    }
+                },
             },
         },
         ...(options.tests

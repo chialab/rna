@@ -1,11 +1,11 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
-import { createBuilder, createServer } from 'vite';
-import { describe, expect, it } from 'vitest';
-import markdownPlugin, { MARKDOWN_ENVIRONMENT } from '../../lib/markdown/index.js';
+import { createBuilder, createServer, normalizePath } from 'vite';
+import { afterAll, describe, expect, it } from 'vitest';
+import markdownPlugin, { MARKDOWN_ENVIRONMENT, renderPageVariants } from '../../lib/markdown/index.js';
 import csfPlugin from '../../lib/plugin.js';
 
 const fixture = fileURLToPath(new URL('../fixture/markdown', import.meta.url));
@@ -94,6 +94,57 @@ describe('blocks of the project', async () => {
 
     it('keep the other blocks of the package', () => {
         expect(markdown).toContain('title: Button');
+    });
+});
+
+describe('variants of the blocks', () => {
+    // The pages are by their paths with `/`, on Windows too.
+    const page = normalizePath(join(fixture, 'button.mdx'));
+
+    // The cache of the Vite of `renderPageVariants`, in the root.
+    afterAll(() => rm(join(fixture, 'node_modules'), { recursive: true, force: true }));
+    const options = { components: './vitepress-blocks.js', variants: { plain: null }, blocks: ['fixture/blocks'] };
+
+    it('render every page with every set of blocks, from one build', async () => {
+        const pages = await renderPageVariants({
+            root: fixture,
+            input: { button: 'button.mdx' },
+            plugins: [csf()],
+            ...options,
+        });
+        expect([...pages.keys()]).toEqual(['', 'plain']);
+        const site = pages.get('')?.get(page);
+        const plain = pages.get('plain')?.get(page);
+        expect(site).toContain('<Story of="fixture-button--primary-action" />');
+        expect(site).toContain('::: code-group');
+        expect(plain).toContain('title: Button');
+        expect(plain).not.toContain('<Story');
+        expect(plain).not.toContain('::: code-group');
+        expect(plain).toBe(await build({ blocks: ['fixture/blocks'] }));
+    });
+
+    it('render a page with the blocks of a variant, in dev', async () => {
+        const plugin = markdownPlugin({ input: [], ...options });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: [...plugin.plugins, csf()],
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            const [site] = await plugin.api.render([page]);
+            const [plain] = await plugin.api.render([page], 'plain');
+            expect(site).toContain('<Story of="fixture-button--primary-action" />');
+            expect(plain).not.toContain('<Story');
+            expect(plain).toContain('title: Button');
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
     });
 });
 
@@ -314,6 +365,28 @@ describe('dev', () => {
             await rm(cacheDir, { recursive: true, force: true });
         }
     });
+    it('replaces the blocks of an installed package, that Node would import', async () => {
+        // An installed package is external in dev: Vite leaves its imports to Node, without resolving them.
+        const plugin = markdownPlugin({ input: [], blocks: ['tinyglobby'] });
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const server = await createServer({
+            root: fixture,
+            configFile: false,
+            cacheDir,
+            plugins: plugin.plugins,
+            publicDir: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+        });
+        try {
+            const [markdown] = await plugin.api.render([join(fixture, 'installed.mdx')]);
+            expect(markdown).toContain('title: Installed');
+            expect(markdown).toContain('# Blocks of an installed package');
+        } finally {
+            await server.close();
+            await rm(cacheDir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('dev, after a change', () => {
@@ -354,6 +427,24 @@ describe('dev, after a change', () => {
         } finally {
             Reflect.deleteProperty(globalThis, '__csfMarkdownRuns');
             await server.close();
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('a native addon', () => {
+    it('is left to Node in a build, required by its path', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        try {
+            // A module that loads its addon only when it is used, like the canvas of a PDF library.
+            await writeFile(join(root, 'native.cjs'), "exports.load = () => require('./lib/addon.node');\n");
+            await mkdir(join(root, 'lib'));
+            // Not text: the bundler cannot read it.
+            await writeFile(join(root, 'lib/addon.node'), Buffer.from([0xff, 0xfe, 0x00, 0xc3, 0x28]));
+            await writeFile(join(root, 'page.mdx'), "import { load } from './native.cjs';\n\nLoader: {typeof load}\n");
+            const pages = await renderPageVariants({ root, input: { page: 'page.mdx' } });
+            expect(pages.get('')?.get(normalizePath(join(root, 'page.mdx')))).toContain('Loader: function');
+        } finally {
             await rm(root, { recursive: true, force: true });
         }
     });

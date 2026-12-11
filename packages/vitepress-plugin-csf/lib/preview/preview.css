@@ -1,27 +1,32 @@
+/* The defaults of the frame come before the theme of the project, also the parts of it in cascade layers. */
+@layer vp-csf-preview-defaults;
+
 /* The document of the frame has no variables of its own: the ones of the document are the theme of the project. */
 @import 'virtual:vitepress-plugin-csf/theme.css';
 
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-}
+@layer vp-csf-preview-defaults {
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
 
-html {
-    height: 100%;
-}
+    html {
+        height: 100%;
+    }
 
-body {
-    min-height: 100%;
-    margin: 0;
-    background: #fff;
-    color: #3c3c43;
-    font-family: system-ui, sans-serif;
-}
+    body {
+        min-height: 100%;
+        margin: 0;
+        background: #fff;
+        color: #3c3c43;
+        font-family: system-ui, sans-serif;
+    }
 
-:root[data-theme='dark'] body {
-    background: #1b1b1f;
-    color: #dfdfd6;
+    :root[data-theme='dark'] body {
+        background: #1b1b1f;
+        color: #dfdfd6;
+    }
 }
 
 #vp-csf-preview {

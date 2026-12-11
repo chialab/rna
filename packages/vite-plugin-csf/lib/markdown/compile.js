@@ -52,7 +52,9 @@ const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.ur
 /**
  * Compile the MDX pages to modules whose default export is their markdown.
  * @param {string} blocks Module whose named exports are the components of the pages (MDX `components`): the ones a
- * page uses without importing them, written as React components that return markdown. It exports `loadArgTypes`.
+ * page uses without importing them, written as React components that return markdown. It exports `loadArgTypes`, and
+ * `__useBlocks(variant)` when the pages have variants: the page module exports `render(variant)`, its markdown with the
+ * blocks of a variant, and its markdown with the default blocks as its default export.
  * @param {string[]} [aliases] Modules imported by the pages that are replaced by the blocks.
  * @returns {Plugin}
  */
@@ -82,7 +84,18 @@ import * as __components from ${literal(blocks)};
 ${String(compiled.value).replace(/export\s+default\s+function\s+MDXContent\s*\(/, 'function MDXContent(')}
 
 await __components.loadArgTypes(${argTypes === true ? '' : literal(argTypes)});
-export default renderToString(MDXContent({ components: { ...__components } }));
+
+/** The markdown of the page, with the blocks of the given variant (the default ones without it). */
+export function render(variant) {
+    __components.__useBlocks?.(variant);
+    try {
+        return renderToString(MDXContent({ components: { ...__components } }));
+    } finally {
+        __components.__useBlocks?.();
+    }
+}
+
+export default render();
 `;
             },
         },

@@ -173,6 +173,26 @@ describe('buildDocsIndex', () => {
         }
     });
 
+    test('reads a page again once it changes, and its stories module too', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'csf-mdx-'));
+        try {
+            writeFileSync(join(dir, 'home.mdx'), '<Meta title="Home" />\n');
+            expect(buildDocsIndex(dir, ['*.mdx']).map((entry) => entry.title)).toEqual(['Home']);
+            writeFileSync(join(dir, 'home.mdx'), '<Meta title="Welcome" tags={["new"]} />\n');
+            const [entry] = buildDocsIndex(dir, ['*.mdx']);
+            expect(entry.title).toBe('Welcome');
+            expect(entry.tags).toEqual(['new']);
+            // The same page, with the title of the stories module it shows, which changes alone.
+            writeFileSync(join(dir, 'a.stories.js'), "export default { title: 'A' };\nexport const One = {};\n");
+            writeFileSync(join(dir, 'a.mdx'), "import * as Stories from './a.stories.js';\n\n<Meta of={Stories} />\n");
+            expect(buildDocsIndex(dir, ['a.mdx'])[0].title).toBe('A');
+            writeFileSync(join(dir, 'a.stories.js'), "export default { title: 'B' };\nexport const One = {};\n");
+            expect(buildDocsIndex(dir, ['a.mdx'])[0].title).toBe('B');
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     test('throws on a page that is not valid MDX, with its path', () => {
         const dir = mkdtempSync(join(tmpdir(), 'csf-mdx-'));
         try {

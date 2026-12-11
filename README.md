@@ -2,8 +2,6 @@
 
 Build tools for Web Components.
 
-[![NPM](https://img.shields.io/npm/v/@chialab/rna.svg)](https://www.npmjs.com/package/@chialab/rna)
-
 ## Features
 
 RNA is a collection of plugins and tools for web bundlers and dev servers, such as [vite](https://vite.dev/) and [esbuild](https://esbuild.github.io/). We distribute these plugins as open-source NPM packages, so they can be easily integrated into any JavaScript or TypeScript project.
@@ -49,11 +47,11 @@ pnpm add -D @chialab/vite-plugin-css-modules
 ## Usage
 
 ```ts
-import cssModules from '@chialab/vite-plugin-css-modules';
+import cssModulesPlugin from '@chialab/vite-plugin-css-modules';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-    plugins: [cssModules()],
+    plugins: [cssModulesPlugin()],
 });
 ```
 
@@ -96,7 +94,7 @@ Other plugins for esbuild, PostCSS and the Web Dev Server live in the [`packages
 
 ### Build
 
-Install the dependencies and run the `build` script:
+Install the dependencies and run the `build` and `types` scripts:
 
 ```
 pnpm install
@@ -104,6 +102,10 @@ pnpm install
 
 ```
 pnpm build
+```
+
+```
+pnpm types
 ```
 
 ### Test

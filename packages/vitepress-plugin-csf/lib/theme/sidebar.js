@@ -35,10 +35,10 @@ function componentText(component) {
 }
 
 /**
- * The folder of the pages of a component: `<title>/`.
+ * The folder of the pages of a component: `<section>/<component>/`.
  * @param {SidebarComponent} component
  */
-const folderOf = (component) => titlePage(component.entries[0]?.id ?? '');
+const folderOf = (component) => (component.entries[0] ? titlePage(component.entries[0]) : '');
 
 /**
  * The item of a component: a link to its first entry, or, when it is open, a group with its docs page and its stories.

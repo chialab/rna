@@ -107,7 +107,7 @@ describe('the render of the pages for the search', () => {
                     return '<h2>Stories</h2>';
                 },
             });
-            const env = () => ({ relativePath: 'components/fixture-button/danger.md' });
+            const env = () => ({ relativePath: 'components/fixture/button/danger.md' });
             const first = await render('', env(), md);
             const second = await render('', env(), md);
             expect(second).toBe(first);

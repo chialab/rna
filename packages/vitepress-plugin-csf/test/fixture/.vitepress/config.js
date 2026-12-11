@@ -1,4 +1,4 @@
-import csf, { searchRender } from '@chialab/vitepress-plugin-csf';
+import csf, { searchRender, storyFiles } from '@chialab/vitepress-plugin-csf';
 import { defineConfig } from 'vitepress';
 import llmstxt from 'vitepress-plugin-llms';
 import preview from '../preview.js';
@@ -12,5 +12,5 @@ export default defineConfig({
     title: 'Fixture',
     srcDir: 'docs',
     themeConfig: { search: { provider: 'local', options: { _render: searchRender(preview) } } },
-    vite: { plugins: [csf(preview), llmstxt({ ignoreFiles: ['components/*/!(index).md'] })] },
+    vite: { plugins: [csf(preview), llmstxt({ ignoreFiles: storyFiles(preview) })] },
 });

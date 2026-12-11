@@ -1,10 +1,10 @@
 import { isDev, renderDocs } from './docs.js';
-import { entryPage } from './links.js';
+import { entryLink, entryPage } from './links.js';
 import { absoluteGlob, indexOf, resolveOptions } from './options.js';
 import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
 
-export { entryLink } from './links.js';
+export { entryLink, entryPage } from './links.js';
 export { defineConfig, ROUTE, resolveOptions } from './options.js';
 export { searchRender } from './search.js';
 
@@ -57,6 +57,32 @@ export function paths(input) {
             }));
         },
     };
+}
+
+/**
+ * The links of the pages of the entries of a site, by the id of the entry (`entryLink`): to rewrite the links of a site
+ * that name the entries by their id. Read once: the entries added later are not in it.
+ * @param {PreviewOptions} input
+ * @returns {Map<string, string>}
+ */
+export function entryLinks(input) {
+    const options = resolveOptions(input);
+    return new Map(indexOf(options).entries.map((entry) => [entry.id, entryLink(options.route, entry)]));
+}
+
+/**
+ * The files of the pages of the stories, from the source folder of the site (`components/forms/button/primary.md`): the
+ * pages for `ignoreFiles` of `vitepress-plugin-llms`, which has the markdown of the docs pages only. Read once: the
+ * stories added later are not in it.
+ * @param {PreviewOptions} input
+ * @returns {string[]}
+ */
+export function storyFiles(input) {
+    const options = resolveOptions(input);
+    const route = options.route.replace(/^\//, '');
+    return indexOf(options)
+        .entries.filter((entry) => entry.type === 'story')
+        .map((entry) => `${route}${entryPage(entry)}.md`);
 }
 
 /**

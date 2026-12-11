@@ -115,8 +115,11 @@ export function togglePanel() {
 export function usePageUrl() {
     const { site } = useData();
     return (id) => {
-        const type = entries.find((entry) => entry.id === id)?.type ?? (id.endsWith('--docs') ? 'docs' : 'story');
-        return withBase(entryLink(route, { id, type }, site.value.cleanUrls ? '' : '.html'));
+        const entry = entries.find((item) => item.id === id) ?? {
+            id,
+            type: id.endsWith('--docs') ? 'docs' : 'story',
+        };
+        return withBase(entryLink(route, entry, site.value.cleanUrls ? '' : '.html'));
     };
 }
 

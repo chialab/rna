@@ -24,28 +24,28 @@ describe('the sidebar of the site', () => {
     );
 
     it('opens the component of the page only', () => {
-        const [forms] = sidebar['/components/forms-button/'] ?? [];
+        const [forms] = sidebar['/components/forms/button/'] ?? [];
         expect(forms?.items?.[0]).toEqual({
             text: 'Button <span class="VPBadge warning">Beta</span>',
             collapsed: false,
             items: [
-                { text: 'Docs', link: '/components/forms-button/' },
-                { text: 'Primary', link: '/components/forms-button/primary' },
+                { text: 'Docs', link: '/components/forms/button/' },
+                { text: 'Primary', link: '/components/forms/button/primary' },
             ],
         });
-        expect(forms?.items?.[1]).toEqual({ text: 'Button group', link: '/components/forms-button-group/' });
+        expect(forms?.items?.[1]).toEqual({ text: 'Button group', link: '/components/forms/button-group/' });
     });
 
     it('opens the component of the story in the pages of its stories', () => {
         // The pages of a component are in its folder: the sidebar of the folder is the one of its stories too.
-        const [forms] = sidebar['/components/forms-button-group/'] ?? [];
+        const [forms] = sidebar['/components/forms/button-group/'] ?? [];
         expect(forms?.items?.[0]).toEqual({
             text: 'Button <span class="VPBadge warning">Beta</span>',
-            link: '/components/forms-button/',
+            link: '/components/forms/button/',
         });
         expect(forms?.items?.[1]?.items?.[1]).toEqual({
             text: 'Default',
-            link: '/components/forms-button-group/default',
+            link: '/components/forms/button-group/default',
         });
     });
 
@@ -79,7 +79,7 @@ describe('the sidebar of the site', () => {
 
     it('lists the paths of the components before the ones that contain them', () => {
         const paths = Object.keys(sidebar);
-        expect(paths.indexOf('/components/forms-button/')).toBeLessThan(paths.indexOf('/components/'));
+        expect(paths.indexOf('/components/forms/button/')).toBeLessThan(paths.indexOf('/components/'));
         expect(paths.at(-1)).toBe('/');
     });
 });
@@ -90,7 +90,7 @@ describe('the sidebar the pages are rendered with', () => {
     );
 
     it('has the component of the page only, open', () => {
-        expect(sidebar['/components/forms-button-group/']).toEqual([
+        expect(sidebar['/components/forms/button-group/']).toEqual([
             {
                 text: 'Forms',
                 items: [
@@ -98,8 +98,8 @@ describe('the sidebar the pages are rendered with', () => {
                         text: 'Button group',
                         collapsed: false,
                         items: [
-                            { text: 'Docs', link: '/components/forms-button-group/' },
-                            { text: 'Default', link: '/components/forms-button-group/default' },
+                            { text: 'Docs', link: '/components/forms/button-group/' },
+                            { text: 'Default', link: '/components/forms/button-group/default' },
                         ],
                     },
                 ],
@@ -108,6 +108,6 @@ describe('the sidebar the pages are rendered with', () => {
     });
 
     it('has the sections alone in the other pages', () => {
-        expect(sidebar['/']).toEqual([{ text: 'Forms', link: '/components/forms-button/' }]);
+        expect(sidebar['/']).toEqual([{ text: 'Forms', link: '/components/forms/button/' }]);
     });
 });

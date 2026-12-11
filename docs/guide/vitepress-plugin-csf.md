@@ -2,7 +2,7 @@
 
 The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. The shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
 
-- A page for every story (`/components/<title>/<name>`): the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the query of the address), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress) and an [axe](https://github.com/dequelabs/axe-core) check.
+- A page for every story (`/components/<section>/<component>/<name>`): the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the query of the address), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress) and an [axe](https://github.com/dequelabs/axe-core) check.
 - A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md). In a build, the pages come from one build of the MDX pages, which runs while VitePress bundles the site; in the dev server, a page is rendered when it is opened, and rendered again only in the modules that changed.
 - The sidebar: sections, components and their entries, with the badges of the tags and the configured order. A section with a single page of the same name (`Home`) is that page. The footer of a docs page links the docs of the previous and of the next component, not the stories of the page: a page sets its own with `prev` and `next` in its front matter. The pages are built with the section of their component only, and the browser then shows the whole sidebar: the HTML of a page does not carry the links of the whole site.
 
@@ -47,7 +47,7 @@ export default defineConfig({
 ```
 
 ```ts[docs/.vitepress/config.ts]
-import csf from '@chialab/vitepress-plugin-csf';
+import csf, { storyFiles } from '@chialab/vitepress-plugin-csf';
 import { defineConfig } from 'vitepress';
 import stories from './stories';
 
@@ -76,7 +76,7 @@ export default paths(stories);
 
 The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), and the docs pages of the dynamic route. The title, the logo, the navigation and the search are the ones of the config of VitePress.
 
-`paths` is the dynamic route of the site: the pages of a component are in a folder of its own, with its docs page at `/components/<title>/` and a page for every story at `/components/<title>/<name>` (`/components/forms-button/` and `/components/forms-button/primary` for the ids `forms-button--docs` and `forms-button--primary`). The links of the sidebar, of the footer and of `<LinkTo>` go there; `entryLink(route, entry)` gives the link of an entry, to rewrite other links to the pages. The args of the controls are in the query of the address of a story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
+`paths` is the dynamic route of the site: the pages of a component are in a folder of its own, with its docs page at `/components/<title>/` and a page for every story at `/components/<title>/<name>` (`/components/forms-button/` and `/components/forms-button/primary` for the ids `forms-button--docs` and `forms-button--primary`). The links of the sidebar, of the footer and of `<LinkTo>` go there; `entryLink(route, entry)` gives the link of an entry, and `entryLinks(options)` the links of all the entries by their id, to rewrite other links to the pages. The args of the controls are in the query of the address of a story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
 
 The theme extends the default theme. To extend it further:
 
@@ -147,7 +147,7 @@ The modules the MDX pages import their blocks from. Default: `['@chialab/vitepre
 
 #### `route`
 
-The path of the pages of the entries. Default: `/components/`. With `route: '/docs/'`, the dynamic route is `docs/[id].md` and the pages are `/docs/<title>/` and `/docs/<title>/<name>`.
+The path of the pages of the entries. Default: `/components/`. With `route: '/docs/'`, the dynamic route is `docs/[id].md` and the pages are `/docs/<section>/<component>/` and `/docs/<section>/<component>/<name>`.
 
 #### `markdown`
 
@@ -173,21 +173,21 @@ The HTML of a page, for the clients without JavaScript and the crawlers, also ha
 
 ## Markdown for the machines
 
-The plugin publishes no markdown of its own: [`vitepress-plugin-llms`](https://github.com/okineadev/vitepress-plugin-llms) writes `llms.txt`, `llms-full.txt` and the markdown of every page, and gives the pages a "Copy page" button. Add it after the plugins of the stories, which fill the docs pages before it reads them, and leave the pages of the stories out (every page of the folder of a component but its `index.md`):
+The plugin publishes no markdown of its own: [`vitepress-plugin-llms`](https://github.com/okineadev/vitepress-plugin-llms) writes `llms.txt`, `llms-full.txt` and the markdown of every page, and gives the pages a "Copy page" button. Add it after the plugins of the stories, which fill the docs pages before it reads them, and leave the pages of the stories out (`storyFiles` gives their files):
 
 ```ts[docs/.vitepress/config.ts]
-import csf from '@chialab/vitepress-plugin-csf';
+import csf, { storyFiles } from '@chialab/vitepress-plugin-csf';
 import { defineConfig } from 'vitepress';
 import llmstxt, { copyOrDownloadAsMarkdownButtons } from 'vitepress-plugin-llms';
 import stories from './stories';
 
 export default defineConfig({
     markdown: { config: (md) => md.use(copyOrDownloadAsMarkdownButtons) },
-    vite: { plugins: [csf(stories), llmstxt({ ignoreFiles: ['components/*/!(index).md'] })] },
+    vite: { plugins: [csf(stories), llmstxt({ ignoreFiles: storyFiles(stories) })] },
 });
 ```
 
-The docs pages give it what only the browser renders: the API of the elements, and the name and the source of every story (`<llm-only>`, which the site leaves out). Without `vitepress-plugin-llms`, the pages leave that content out. Its markdown is written by the build; in the dev server, the plugin serves the markdown of a docs page (`/components/<title>.md`, as `vitepress-plugin-llms` writes it) when it is asked, rendered with its content for the machines, for its button.
+The docs pages give it what only the browser renders: the API of the elements, and the name and the source of every story (`<llm-only>`, which the site leaves out). Without `vitepress-plugin-llms`, the pages leave that content out. Its markdown is written by the build; in the dev server, the plugin serves the markdown of a docs page (`/components/<section>/<component>.md`, as `vitepress-plugin-llms` writes it) when it is asked, rendered with its content for the machines, for its button.
 
 ## Search
 

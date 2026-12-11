@@ -168,6 +168,18 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(errors).toEqual([]);
         });
 
+        it('leaves the headings of a disclosure out of the outline of the page', async () => {
+            const { tab, errors } = await page('/components/fixture-button--docs.html');
+            await tab.setViewportSize({ width: 1440, height: 900 });
+            const outline = tab.locator('.VPDocAsideOutline .outline-link');
+            await outline.filter({ hasText: 'Usage' }).waitFor({ timeout: 10_000 });
+            const links = await outline.allTextContents();
+            expect(links).toContain('Notes');
+            expect(links).not.toContain('A disclosed heading');
+            await expect(tab.locator('details h2').getAttribute('id')).resolves.toBe('a-disclosed-heading');
+            expect(errors).toEqual([]);
+        });
+
         it('shows the API of the elements', async () => {
             const { tab, errors } = await page('/components/fixture-button--docs.html');
             await tab.locator('.vp-csf-argtypes').getByText('variant', { exact: true }).waitFor({ timeout: 10_000 });
@@ -231,6 +243,20 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
                     .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
             ).resolves.toEqual(['Open in a new tab', 'Tools']);
             await expect(toggle.textContent()).resolves.toBe('');
+            // Square buttons, without the padding of a label: the icons have their room.
+            await expect(
+                header
+                    .locator('.vp-csf-story-actions > *')
+                    .evaluateAll((items) =>
+                        items.map((item) => [
+                            getComputedStyle(item).paddingInline,
+                            item.querySelector('svg')?.clientWidth,
+                        ])
+                    )
+            ).resolves.toEqual([
+                ['0px', 18],
+                ['0px', 18],
+            ]);
             await toggle.click();
             await expect(toggle.getAttribute('class')).resolves.toMatch(/\balt\b/);
             await expect(panel.isVisible()).resolves.toBe(false);

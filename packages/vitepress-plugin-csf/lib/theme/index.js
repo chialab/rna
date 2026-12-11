@@ -1,5 +1,5 @@
 import { entries } from 'virtual:csf/index';
-import { useRoute } from 'vitepress';
+import { onContentUpdated, useRoute } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import { defineComponent, h, onBeforeUnmount, onMounted, watch } from 'vue';
 import ArgTypes from './arg-types.js';
@@ -22,6 +22,16 @@ let site = /** @type {Ref<SiteData> | undefined} */ (undefined);
 
 /** Whether the site has the sidebar of the theme, and not one of its own. */
 let themeSidebar = false;
+
+/**
+ * The headings in a disclosure stay out of the outline of the page (`ignore-header` of VitePress): they are hidden
+ * while it is closed. Before the outline reads them: the layout registers its callback before the outline does.
+ */
+const hideDisclosedHeadings = () => {
+    for (const heading of document.querySelectorAll('.VPDoc details :is(h1, h2, h3, h4, h5, h6)')) {
+        heading.classList.add('ignore-header');
+    }
+};
 
 import 'virtual:vitepress-plugin-csf/theme.css';
 import './style.css';
@@ -51,6 +61,7 @@ const Layout = defineComponent({
             }
         };
         watch(story, showSidebar);
+        onContentUpdated(hideDisclosedHeadings);
 
         onMounted(() => {
             showSidebar();

@@ -59,9 +59,20 @@ describe('renderToString', () => {
     });
 
     it('escapes the text and the attributes of the raw HTML', async () => {
-        const markdown = await render('<details title={\'say "hi"\'}><summary>a < b</summary>{"<b>&</b>"}</details>');
+        const markdown = await render(
+            '<table title={\'say "hi"\'}><tr><td>a < b</td><td>{"<b>&</b>"}</td></tr></table>'
+        );
         expect(markdown).toBe(
-            '<details title="say &quot;hi&quot;">\n    <summary>a &lt; b</summary>\n    &lt;b&gt;&amp;&lt;/b&gt;\n</details>\n'
+            '<table title="say &quot;hi&quot;">\n    <tr>\n        <td>a &lt; b</td>\n        <td>&lt;b&gt;&amp;&lt;/b&gt;</td>\n    </tr>\n</table>\n'
+        );
+    });
+
+    it('writes the content of a disclosure as markdown, between blank lines', async () => {
+        const markdown = await render(
+            '<details className="notes" title={\'say "hi"\'}>\n<summary><strong>Notes</strong> a < b</summary>\n\n<div>\n\n#### Objective\n\nSome `code`:\n\n```ts\nconst a = 1;\n```\n\n</div>\n</details>'
+        );
+        expect(markdown).toBe(
+            '<details class="notes" title="say &quot;hi&quot;">\n<summary><strong>Notes</strong> a &lt; b</summary>\n\n### Objective\n\nSome `code`:\n\n```ts\nconst a = 1;\n```\n\n</details>\n'
         );
     });
 

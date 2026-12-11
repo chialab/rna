@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
+import { postcssIsolateStyles } from 'vitepress';
 import { docsPage, forgetDocs, isDev, machineMarkdown } from './docs.js';
 import { csfPlugins, resolveConfig } from './options.js';
 import { withPager } from './pager.js';
@@ -96,6 +97,38 @@ const DOCS_PLACEHOLDER = /<!-- @csf-docs (\{.*?\}) -->/;
 
 /** The content of a page for the machines only: `vitepress-plugin-llms` writes it in the markdown of the page. */
 const LLM_ONLY = /\n?<llm-only>[\s\S]*?<\/llm-only>\n?/g;
+
+/** The config files of PostCSS that Vite loads when `css.postcss` is not given inline. */
+const POSTCSS_CONFIGS = [
+    'postcss.config.js',
+    'postcss.config.cjs',
+    'postcss.config.mjs',
+    'postcss.config.ts',
+    'postcss.config.cts',
+    'postcss.config.mts',
+    '.postcssrc',
+    '.postcssrc.json',
+    '.postcssrc.js',
+    '.postcssrc.cjs',
+    '.postcssrc.mjs',
+    '.postcssrc.ts',
+];
+
+/**
+ * The PostCSS options that keep the styles of the docs of VitePress out of the stories rendered in the page (the
+ * `vp-raw` class), unless the project has a config of PostCSS of its own: then the plugin is left to it.
+ * @param {import('vite').UserConfig} config
+ * @param {string} root
+ * @returns {import('vite').CSSOptions['postcss']}
+ */
+function isolateStyles(config, root) {
+    const postcss = config.css?.postcss;
+    if (typeof postcss === 'string' || (!postcss && POSTCSS_CONFIGS.some((file) => existsSync(resolve(root, file))))) {
+        return undefined;
+    }
+    // A cast: VitePress and Vite can have their own copies of the types of PostCSS.
+    return { plugins: [/** @type {any} */ (postcssIsolateStyles())] };
+}
 
 /** The name of the plugin of `vitepress-plugin-llms`, which reads the pages after this one. */
 const LLMS_PLUGIN = 'vitepress-plugin-llms';
@@ -191,9 +224,10 @@ export default function (options) {
         {
             name: 'vitepress-plugin-csf',
 
-            config() {
+            config(config = {}) {
                 // An alias and not a virtual module: CSS `@import` resolves it too.
                 return {
+                    css: { postcss: isolateStyles(config, config.root ? resolve(config.root) : options.root) },
                     ssr: {
                         // The theme and the modules of the stories import virtual modules: VitePress renders the pages
                         // with them, also when the packages are installed and not linked.

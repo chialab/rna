@@ -155,7 +155,7 @@ defineConfig({
 
 The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the globals of the site, once they get near the viewport; a story with `parameters.docs.story.inline: false` is rendered in a frame, as tall as the story, or as `parameters.docs.story.iframeHeight`. Their `play` functions run only with `parameters.docs.story.autoplay: true`. The source of a story is not in the docs page: its page shows it, with the args, and the markdown of the page for the machines has it (see [Markdown for the machines](#markdown-for-the-machines)).
 
-The styles of the docs of VitePress apply to the stories rendered in the page: the stories have the `vp-raw` class, so the [`postcssIsolateStyles`](https://vitepress.dev/guide/markdown#raw) plugin of VitePress keeps them out.
+The styles of the docs of VitePress do not apply to the stories rendered in the page: the stories have the `vp-raw` class, and the plugin adds the [`postcssIsolateStyles`](https://vitepress.dev/guide/markdown#raw) plugin of VitePress to the PostCSS options of the site. A project with a PostCSS config file of its own (or `css.postcss` as a path) adds `postcssIsolateStyles()` to it.
 
 The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of the theme; alerts and code groups are the ones of VitePress.
 

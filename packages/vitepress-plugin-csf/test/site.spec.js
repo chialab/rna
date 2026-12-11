@@ -114,6 +114,12 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(style).toContain('--fixture-primary');
     });
 
+    it('keeps the styles of the docs of VitePress out of the stories rendered in the page', async () => {
+        const style = await siteStyle();
+        expect(style).toMatch(/\.vp-doc table:not\(:where\(\.vp-raw,\s*\.vp-raw \*\)\)/);
+        expect(style).not.toMatch(/\.vp-doc table\s*\{/);
+    });
+
     /** The stylesheet of the site. */
     async function siteStyle() {
         const index = await output('index.html');

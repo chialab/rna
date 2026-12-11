@@ -401,8 +401,22 @@ function toMdast(vnode, markdown = false) {
         }
         // Elements without a faithful Markdown equivalent: keep the raw HTML.
         case 'table':
-        case 'details':
             return [{ type: 'html', value: renderToHtml(vnode) }];
+        // The content of a disclosure is markdown, between blank lines (like GitHub reads it): only its tags and its
+        // summary are HTML.
+        case 'details': {
+            const nodes = childrenOf(props.children);
+            const summary = nodes.find((child) => isElement(child) && child.type === 'summary');
+            const { children: _, ...attributes } = props;
+            return [
+                {
+                    type: 'html',
+                    value: `<details${formatAttributes(attributes)}>${summary ? `\n${renderToHtml(summary)}` : ''}`,
+                },
+                ...toFlow(toMdast(nodes.filter((child) => child !== summary))),
+                { type: 'html', value: '</details>' },
+            ];
+        }
         default:
             return children();
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchMarkdown } from '../lib/search.js';
+import { searchMarkdown, sourceMarkdown } from '../lib/search.js';
 
 describe('the markdown of a docs page to search', () => {
     const site =
@@ -41,5 +41,36 @@ describe('the markdown of a docs page to search', () => {
 
     it('leaves the code blocks as they are', () => {
         expect(searchMarkdown(plain, site)).toContain('```sh\nnpm install button\n# not a heading\n```');
+    });
+});
+
+describe('the markdown of a docs page to search in the dev server', () => {
+    it('is the MDX source without its imports, exports, blocks and comments', () => {
+        const source = [
+            "import { Meta, Canvas } from '@storybook/blocks';",
+            "import * as Stories from './button.stories';",
+            '',
+            '<Meta of={Stories} />',
+            '',
+            '# Button',
+            '',
+            '{/* A comment */}',
+            '',
+            '## Usage',
+            '',
+            'The <strong>button</strong> of the forms.',
+            '',
+            '<Canvas of={Stories.Primary} />',
+            '',
+            '<Story of={Stories.Danger}>',
+            '</Story>',
+            '',
+            'export const meta = 1;',
+        ].join('\n');
+        const markdown = sourceMarkdown(source);
+        expect(markdown).toContain('# Button');
+        expect(markdown).toContain('## Usage');
+        expect(markdown).toContain('The <strong>button</strong> of the forms.');
+        expect(markdown).not.toMatch(/import|export|Canvas|Meta|Story|comment/);
     });
 });

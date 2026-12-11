@@ -1,4 +1,6 @@
-import { lastDocs } from './docs.js';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { isDev, lastDocs } from './docs.js';
 import { STORY_PAGE } from './links.js';
 import { indexOf, resolveOptions } from './options.js';
 
@@ -71,10 +73,24 @@ export function searchMarkdown(plain, site) {
     return eachHeading(plain, (line, text) => (texts.has(text) ? line : `**${text}**`)).markdown;
 }
 
+/** The lines of the modules of an MDX page: its imports and its exports. */
+const MODULE_LINE = /^(import|export)\s.*$/gm;
+/** The blocks of an MDX page, `<Canvas of={Primary} />`, and its comments, `{/* … *\/}`. */
+const MDX_NODE = /<[A-Z][\w.]*(?:\s[^>]*)?\/>|<\/?[A-Z][\w.]*(?:\s[^>]*)?>|\{\/\*[\s\S]*?\*\/\}/g;
+
+/**
+ * The markdown of a docs page to search in the dev server: its MDX source without its imports, its exports and its
+ * blocks. The render of every page, with the sources of the stories and the API of the elements, would keep the index,
+ * and the search with it, waiting for seconds.
+ * @param {string} source
+ */
+export const sourceMarkdown = (source) => source.replace(MODULE_LINE, '').replace(MDX_NODE, '');
+
 /**
  * The render of the pages for the local search of VitePress (`themeConfig.search.options._render`): the pages of the
  * stories and of the docs are pages of a dynamic route, which the search does not read. The docs pages are searched in
- * their plain markdown, with the sources of the stories and the API of the elements (`searchMarkdown`); the page of
+ * their plain markdown, with the sources of the stories and the API of the elements (`searchMarkdown`), and in the dev
+ * server in their MDX source, which needs no render (`sourceMarkdown`); the page of
  * the stories has a section for every story, found by its name, the one of its component and its tags; the entries
  * with a hidden tag are left out.
  * The other pages are rendered by `render`, or as the search does.
@@ -115,9 +131,15 @@ export function searchRender(input, render) {
         if (hidden(entry) || entry.type !== 'docs') {
             return '';
         }
-        docs ??= lastDocs(options);
-        const rendered = await docs;
-        const markdown = searchMarkdown(rendered?.plain.get(entry.id) ?? '', rendered?.site.get(entry.id) ?? '');
+        /** @type {string} */
+        let markdown;
+        if (isDev()) {
+            markdown = sourceMarkdown(await readFile(resolve(options.root, entry.importPath.slice(1)), 'utf-8'));
+        } else {
+            docs ??= lastDocs(options);
+            const rendered = await docs;
+            markdown = searchMarkdown(rendered?.plain.get(entry.id) ?? '', rendered?.site.get(entry.id) ?? '');
+        }
         const html = await md.renderAsync(markdown, env);
         return env.frontmatter?.search === false ? '' : html;
     };

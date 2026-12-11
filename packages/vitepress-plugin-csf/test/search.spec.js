@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchMarkdown, sourceMarkdown } from '../lib/search.js';
+import { plainCode, searchMarkdown, searchRender, sourceMarkdown } from '../lib/search.js';
 
 describe('the markdown of a docs page to search', () => {
     const page = [
@@ -66,5 +66,52 @@ describe('the markdown of a docs page to search in the dev server', () => {
         expect(markdown).toContain('## Usage');
         expect(markdown).toContain('The <strong>button</strong> of the forms.');
         expect(markdown).not.toMatch(/import|export|Canvas|Meta|Story|comment/);
+    });
+});
+
+describe('the code blocks of a page to search', () => {
+    it('are HTML blocks of plain text, escaped', () => {
+        const markdown = plainCode(
+            ['# Title', '', '```tsx', '<button>Save & go</button>', '', '```', 'After.'].join('\n')
+        );
+        expect(markdown).toBe(
+            ['# Title', '', '<pre>&lt;button&gt;Save &amp; go&lt;/button&gt;\n</pre>', 'After.'].join('\n')
+        );
+    });
+
+    it('keep the fences of other marks, and the indent of the block', () => {
+        const markdown = plainCode(['- item', '', '  ````md', '  ```js', '  a', '  ```', '  ````'].join('\n'));
+        expect(markdown).toBe(['- item', '', '  <pre>  ```js\n  a\n  ```</pre>'].join('\n'));
+    });
+
+    it('end at the end of the document when they are not closed', () => {
+        expect(plainCode('```\na')).toBe('<pre>a</pre>');
+    });
+});
+
+describe('the render of the pages for the search', () => {
+    it('renders a page of the stories once in a build, for the client and the server', async () => {
+        const nodeEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+        try {
+            const render = searchRender({ root: import.meta.dirname, stories: [], docs: [] });
+            let renders = 0;
+            const md = /** @type {any} */ ({
+                renderAsync: async () => {
+                    renders++;
+                    return '<h2>Stories</h2>';
+                },
+            });
+            const env = () => ({ relativePath: 'components/missing--docs.md' });
+            const first = await render('', env(), md);
+            const second = await render('', env(), md);
+            expect(second).toBe(first);
+            expect(renders).toBe(1);
+            await render('', { relativePath: 'index.md' }, md);
+            await render('', { relativePath: 'index.md' }, md);
+            expect(renders).toBe(3);
+        } finally {
+            process.env.NODE_ENV = nodeEnv;
+        }
     });
 });

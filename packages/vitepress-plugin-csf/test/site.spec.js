@@ -74,6 +74,8 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(index).not.toContain('fixture-button--hidden');
         // The API of the elements, from the plain markdown, in the sections of the page.
         expect(index).toContain('["variant",');
+        // The sources of the stories, as text.
+        expect(index).toContain('["save",');
         expect(index).not.toMatch(/fixture-button--docs\.html#(properties|npm)/);
     });
 

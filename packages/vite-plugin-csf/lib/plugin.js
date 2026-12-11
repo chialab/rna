@@ -119,6 +119,9 @@ export default function csfPlugin(options = {}) {
         },
 
         resolveId: {
+            // Before the resolver of Vite, which would look for the specifier of the preview in the `imports` of the
+            // package of the story.
+            order: 'pre',
             filter: {
                 id: previewId
                     ? new RegExp(`^(?:virtual:csf\\/|${previewId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$)`)

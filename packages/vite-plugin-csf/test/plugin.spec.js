@@ -140,6 +140,8 @@ describe('project annotations', () => {
 describe('the specifier of the preview', () => {
     test('resolves to the module of the preview', async () => {
         const plugin = csfPlugin({ preview: '/root/preview.ts', previewId: '#stories/preview' });
+        // Before the resolver of Vite, which looks for `#` specifiers in the `imports` of the package.
+        expect(plugin.resolveId.order).toBe('pre');
         expect(plugin.resolveId.filter.id.test('#stories/preview')).toBe(true);
         expect(plugin.resolveId.filter.id.test('#stories/preview/other')).toBe(false);
         expect(plugin.resolveId.filter.id.test('virtual:csf/index')).toBe(true);

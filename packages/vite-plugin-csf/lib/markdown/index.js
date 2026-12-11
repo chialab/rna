@@ -1,8 +1,16 @@
+import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globSync } from 'tinyglobby';
-import { createBuilder, createRunnableDevEnvironment, createServerModuleRunner, normalizePath, parseAst } from 'vite';
+import {
+    createBuilder,
+    createRunnableDevEnvironment,
+    createServer,
+    createServerModuleRunner,
+    normalizePath,
+    parseAst,
+} from 'vite';
 import { literal } from '../plugin.js';
 import mdxPlugin from './compile.js';
 import { withPageGlobals } from './custom-elements.js';
@@ -641,6 +649,32 @@ export default function markdownPlugin(options) {
  */
 
 /**
+ * The markdown of the pages with every set of blocks: by variant (`''` for the default blocks, then the `variants` of
+ * the options), the markdown by the absolute path of the page; a page that failed is missing.
+ * @param {MarkdownApi} api
+ * @param {string[]} files
+ * @param {RenderPagesOptions['variants']} variants
+ * @returns {Promise<Map<string, Map<string, string>>>}
+ */
+async function renderVariants(api, files, variants) {
+    /** @type {Map<string, Map<string, string>>} */
+    const result = new Map();
+    for (const variant of ['', ...Object.keys(variants ?? {})]) {
+        const pages = await api.render(files, variant);
+        /** @type {Map<string, string>} */
+        const variantPages = new Map();
+        files.forEach((file, index) => {
+            const page = pages[index];
+            if (page !== undefined) {
+                variantPages.set(normalizePath(file), page);
+            }
+        });
+        result.set(variant, variantPages);
+    }
+    return result;
+}
+
+/**
  * The markdown of the MDX pages with every set of blocks, from one build of the markdown environment alone, outside of
  * the build of a site: by variant (`''` for the default blocks, then the `variants` of the options), the markdown by
  * the absolute path of the page; a page that failed is missing. The other plugins the blocks read
@@ -669,22 +703,7 @@ export async function renderPageVariants({ root = process.cwd(), ...options }) {
             process.env.NODE_ENV = nodeEnv;
         }
     }
-    const files = Object.values(pagesOf(resolve(root), options.input));
-    /** @type {Map<string, Map<string, string>>} */
-    const result = new Map();
-    for (const variant of ['', ...Object.keys(options.variants ?? {})]) {
-        const pages = await markdown.api.render(files, variant);
-        /** @type {Map<string, string>} */
-        const variantPages = new Map();
-        files.forEach((file, index) => {
-            const page = pages[index];
-            if (page !== undefined) {
-                variantPages.set(normalizePath(file), page);
-            }
-        });
-        result.set(variant, variantPages);
-    }
-    return result;
+    return renderVariants(markdown.api, Object.values(pagesOf(resolve(root), options.input)), options.variants);
 }
 
 /**
@@ -696,4 +715,68 @@ export async function renderPageVariants({ root = process.cwd(), ...options }) {
  */
 export async function renderPages(options) {
     return /** @type {Map<string, string>} */ ((await renderPageVariants(options)).get(''));
+}
+
+/**
+ * @typedef {Object} PageRenderer
+ * @property {(input: MarkdownOptions['input']) => Promise<Map<string, Map<string, string>>>} render The markdown of the
+ * given pages, as `renderPageVariants` gives it.
+ * @property {() => Promise<void>} close
+ */
+
+/** The modification time of a file, `undefined` when it does not exist. @param {string} file */
+const mtimeOf = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs;
+
+/**
+ * A renderer of the markdown of the MDX pages that stays, for a dev server that asks for the pages again after every
+ * change (the dynamic routes of VitePress): a dev server of the markdown environment alone, which evaluates the pages
+ * when asked, and again only the modules whose files changed since, and the pages that import them. It watches
+ * nothing: the changes are the files whose modification time changed, which the plugins of the server are told about
+ * (as by their watcher) before every render. The `input` of the options is the one of `render`.
+ * @param {Omit<RenderPagesOptions, 'input'>} options
+ * @returns {Promise<PageRenderer>}
+ */
+export async function createPageRenderer({ root = process.cwd(), ...options }) {
+    const markdown = markdownPlugin({ ...options, input: [] });
+    const server = await createServer({
+        root,
+        configFile: false,
+        publicDir: false,
+        logLevel: 'warn',
+        appType: 'custom',
+        plugins: markdown.plugins,
+        server: { middlewareMode: true, ws: false, watch: null },
+    });
+    const { moduleGraph } = server.environments[MARKDOWN_ENVIRONMENT] ?? server.environments.ssr;
+    /**
+     * The modification times of the files of the modules of the pages, when they were last rendered.
+     * @type {Map<string, number | undefined>}
+     */
+    const stamps = new Map();
+    return {
+        async render(input) {
+            for (const [file, stamp] of stamps) {
+                const mtime = mtimeOf(file);
+                if (mtime !== stamp) {
+                    stamps.delete(file);
+                    // Invalidated here and not by the watcher, which does it after awaiting the hooks of the plugins.
+                    moduleGraph.onFileChange(file);
+                    server.watcher.emit(mtime === undefined ? 'unlink' : 'change', file);
+                }
+            }
+            const pages = await renderVariants(
+                markdown.api,
+                Object.values(pagesOf(resolve(root), input)),
+                options.variants
+            );
+            for (const file of moduleGraph.fileToModulesMap.keys()) {
+                // The files of the project: not the virtual modules, nor the packages.
+                if (!stamps.has(file) && isAbsolute(file) && !file.includes('/node_modules/')) {
+                    stamps.set(file, mtimeOf(file));
+                }
+            }
+            return pages;
+        },
+        close: () => server.close(),
+    };
 }

@@ -283,6 +283,13 @@ pages.get('plain').get(button); // with the blocks of the package
 
 The blocks of a variant are functions (React components that return markdown): the pages call them through the blocks of the build.
 
+A process that renders the pages again and again (the dev server of a site) can keep one renderer instead: `createPageRenderer` takes the same options without `input` and starts a dev server of the markdown environment alone. `render(input)` gives the pages of every variant like `renderPageVariants`, and renders again only the modules whose files changed since the last render (a page, a story, a module they import). `close()` stops it.
+
+```js
+const renderer = await createPageRenderer({ root, components: './docs/.vitepress/blocks.ts', variants: { plain: null } });
+const pages = await renderer.render({ button: 'src/button.mdx' });
+```
+
 #### `noExternal`
 
 In dev, the packages loaded by the environment instead of Node, because they need its plugins (JSX, sub-imports, …) or a plugin replaces them. The packages of `blocks` always are. A build bundles every package with the pages, so the plugins apply to all of them; only native addons (`.node` files) are required from their path.

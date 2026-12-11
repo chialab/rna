@@ -15,7 +15,7 @@ vi.mock('@chialab/vite-plugin-csf/markdown', async (importOriginal) => {
     };
 });
 
-const { forgetDocs, lastDocs, renderDocs, takeDocsMarkdown } = await import('../lib/docs.js');
+const { docsMarkdown, forgetDocs, lastDocs, renderDocs, takeDocsMarkdown } = await import('../lib/docs.js');
 const { resolveOptions } = await import('../lib/options.js');
 const { default: preview } = await import('./fixture/preview.js');
 
@@ -61,5 +61,21 @@ describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
         expect(await lastDocs(options)).toBe(docs);
         expect(render.calls).toHaveLength(1);
         forgetDocs(options);
+    });
+
+    it('renders the same pages in dev from a renderer that stays, without a build', async () => {
+        const built = await renderDocs(options);
+        forgetDocs(options);
+        render.calls.length = 0;
+        vi.stubEnv('NODE_ENV', 'development');
+        try {
+            const docs = await renderDocs(options);
+            expect(docs).toEqual(built);
+            expect(await docsMarkdown(options, 'fixture-button--docs')).toBe(built.plain.get('fixture-button--docs'));
+            expect(render.calls).toHaveLength(0);
+        } finally {
+            vi.unstubAllEnvs();
+            forgetDocs(options);
+        }
     });
 });

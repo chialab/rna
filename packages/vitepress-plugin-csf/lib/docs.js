@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderPageVariants } from '@chialab/vite-plugin-csf/markdown';
+import { createPageRenderer, renderPageVariants } from '@chialab/vite-plugin-csf/markdown';
 import { normalizePath } from 'vite';
 import { indexOf, renderOptions } from './options.js';
 
@@ -33,20 +33,54 @@ const CACHE = Symbol.for('@chialab/vitepress-plugin-csf/docs');
 const rendered = Reflect.get(globalThis, CACHE) ?? new Map();
 Reflect.set(globalThis, CACHE, rendered);
 
+/** The key of the renderers of the docs on `globalThis`. */
+const RENDERERS = Symbol.for('@chialab/vitepress-plugin-csf/renderers');
+
+/**
+ * The renderers of the docs of the sites in dev, by their options: a dev server of the markdown environment that stays,
+ * so that a save renders again only the modules it changed instead of building every page.
+ * @type {Map<string, ReturnType<typeof createPageRenderer>>}
+ */
+const renderers = Reflect.get(globalThis, RENDERERS) ?? new Map();
+Reflect.set(globalThis, RENDERERS, renderers);
+
 /**
  * The key of the docs of a site.
  * @param {ResolvedOptions} options
  */
 const keyOf = (options) => JSON.stringify([options.root, options.docs, options.stories]);
 
+/** Whether the docs are rendered for a dev server: a build of the site, and the tests, build them once. */
+const isDev = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+
+/**
+ * The markdown of the pages, with the blocks of the site and plain, from the renderer of the site.
+ * @param {ResolvedOptions} options
+ * @param {Record<string, string>} input
+ */
+function renderInDev(options, input) {
+    const key = keyOf(options);
+    let renderer = renderers.get(key);
+    if (!renderer) {
+        renderer = createPageRenderer({
+            ...renderOptions(options, {}),
+            components: BLOCKS,
+            variants: { plain: null },
+        });
+        renderers.set(key, renderer);
+        renderer.catch(() => renderers.delete(key));
+    }
+    return renderer.then((pages) => pages.render(input));
+}
+
 /**
  * The markdown of the docs pages, with the blocks of the site and plain, from one build of the pages.
  * @param {ResolvedOptions} options
  * @param {string} [id] Only the page with this id.
- * @param {boolean} [site] Render the pages with the blocks of the site too.
+ * @param {boolean} [withSite] Render the pages with the blocks of the site too.
  * @returns {Promise<DocsMarkdown>}
  */
-async function render(options, id, site = true) {
+async function render(options, id, withSite = true) {
     const docs = indexOf(options).entries.filter((entry) => entry.type === 'docs' && (!id || entry.id === id));
     /** @type {DocsMarkdown} */
     const result = { site: new Map(), plain: new Map() };
@@ -54,10 +88,15 @@ async function render(options, id, site = true) {
         return result;
     }
     const input = Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)]));
-    const pages = await renderPageVariants({
-        ...renderOptions(options, input),
-        ...(site ? { components: BLOCKS, variants: { plain: null } } : {}),
-    });
+    // In dev the renderer renders the blocks of the site too: they come from the same modules.
+    const dev = isDev();
+    const site = withSite || dev;
+    const pages = dev
+        ? await renderInDev(options, input)
+        : await renderPageVariants({
+              ...renderOptions(options, input),
+              ...(site ? { components: BLOCKS, variants: { plain: null } } : {}),
+          });
     for (const entry of docs) {
         const file = normalizePath(resolve(options.root, entry.importPath.slice(1)));
         const page = pages.get('')?.get(file);
@@ -120,7 +159,7 @@ export function forgetDocs(options) {
 }
 
 /**
- * The plain markdown of a docs page (dev: a page, when asked).
+ * The plain markdown of a docs page (dev: a page, when asked), from the renderer of the site.
  * @param {ResolvedOptions} options
  * @param {string} id
  * @returns {Promise<string | undefined>}

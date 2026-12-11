@@ -1,11 +1,15 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
 import { createBuilder, createServer, normalizePath } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
-import markdownPlugin, { MARKDOWN_ENVIRONMENT, renderPageVariants } from '../../lib/markdown/index.js';
+import markdownPlugin, {
+    createPageRenderer,
+    MARKDOWN_ENVIRONMENT,
+    renderPageVariants,
+} from '../../lib/markdown/index.js';
 import csfPlugin from '../../lib/plugin.js';
 
 const fixture = fileURLToPath(new URL('../fixture/markdown', import.meta.url));
@@ -427,6 +431,39 @@ describe('dev, after a change', () => {
         } finally {
             Reflect.deleteProperty(globalThis, '__csfMarkdownRuns');
             await server.close();
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('a renderer that stays', () => {
+    it('renders the pages again with the modules whose files changed, and the variants', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const renderer = await createPageRenderer({
+            root,
+            components: './site-blocks.js',
+            variants: { plain: null },
+        });
+        try {
+            const page = normalizePath(join(root, 'page.mdx'));
+            await writeFile(join(root, 'site-blocks.js'), 'export const LinkTo = () => "site link";\n');
+            await writeFile(join(root, 'value.js'), "export const value = 'one';\n");
+            await writeFile(
+                join(root, 'page.mdx'),
+                "import { value } from './value.js';\n\nValue: {value}\n\n<LinkTo>plain link</LinkTo>\n"
+            );
+            const first = await renderer.render({ page: 'page.mdx' });
+            expect(first.get('')?.get(page)).toContain('Value: one');
+            expect(first.get('')?.get(page)).toContain('site link');
+            expect(first.get('plain')?.get(page)).toContain('plain link');
+            // Another modification time, also on file systems that keep it in seconds.
+            await writeFile(join(root, 'value.js'), "export const value = 'two';\n");
+            await utimes(join(root, 'value.js'), new Date(), new Date(Date.now() + 5000));
+            const second = await renderer.render({ page: 'page.mdx' });
+            expect(second.get('')?.get(page)).toContain('Value: two');
+            expect(second.get('plain')?.get(page)).toContain('Value: two');
+        } finally {
+            await renderer.close();
             await rm(root, { recursive: true, force: true });
         }
     });

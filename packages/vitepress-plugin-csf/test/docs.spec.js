@@ -31,12 +31,12 @@ describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
         expect(plain.get('fixture-button--docs')).not.toContain('<Story');
     });
 
-    it('gives the stories their source, as HTML, and the API the markdown of the export, without its headings', async () => {
-        const { site } = await renderDocs(options);
+    it('leaves the source of the stories to the plain markdown, and gives the API the markdown of the export, without its headings', async () => {
+        const { site, plain } = await renderDocs(options);
         const page = site.get('fixture-button--docs');
-        expect(page).toContain(
-            '<Story of="fixture-button--primary-action">\n\n<pre v-pre class="vp-csf-canvas-source-code"><code>&lt;button&gt;Save&lt;/button&gt;</code></pre>\n\n</Story>'
-        );
+        expect(page).toContain('<Story of="fixture-button--primary-action" />');
+        expect(page).not.toContain('<button>Save</button>');
+        expect(plain.get('fixture-button--docs')).toContain('<button>Save</button>');
         expect(page).toContain('<ArgTypes of="fixture-button">\n\n**Element: `<fixture-button>`**');
         expect(page).toContain('**Properties**\n\n- **label** `string`');
         expect(page).not.toMatch(/^#+ (Element|Properties)/m);

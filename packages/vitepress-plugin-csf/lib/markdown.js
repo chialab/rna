@@ -64,24 +64,11 @@ const withContent = (name, attributes, markdown) =>
         : `\n<${name} ${attributes} />\n`;
 
 /**
- * The source of a story as HTML: not a code block of the markdown, which VitePress would highlight, for every story of
- * every page of the site. `v-pre`, for Vue not to read its `{{ }}`.
- * @param {string} source
- */
-const sourceHtml = (source) =>
-    `<pre v-pre class="vp-csf-canvas-source-code"><code>${source.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</code></pre>`;
-
-/**
- * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme), with its source.
+ * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme). Its source is only in the plain markdown
+ * of the page (`docs/<id>.md`): the story page shows it, with its args.
  * @param {{ of?: CanvasStory }} props
  */
-export const Canvas = ({ of }) => {
-    if (!of) {
-        return null;
-    }
-    const { id, source } = storyOf(of);
-    return withContent('Story', `of="${attribute(id)}"`, source ? sourceHtml(source) : null);
-};
+export const Canvas = ({ of }) => (of ? `\n<Story of="${attribute(storyOf(of).id)}" />\n` : null);
 
 /**
  * `<ArgTypes of="my-button" />`: the API of the element (`<ArgTypes>` of the theme), with its markdown until the theme

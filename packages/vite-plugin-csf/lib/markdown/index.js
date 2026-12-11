@@ -746,6 +746,8 @@ export async function createPageRenderer({ root = process.cwd(), ...options }) {
         appType: 'custom',
         plugins: markdown.plugins,
         server: { middlewareMode: true, ws: false, watch: null },
+        // The pages are rendered in Node: no scan of the HTML files of the project for the browser.
+        optimizeDeps: { noDiscovery: true, include: [] },
     });
     const { moduleGraph } = server.environments[MARKDOWN_ENVIRONMENT] ?? server.environments.ssr;
     /**

@@ -169,7 +169,7 @@ export default defineConfig({
 });
 ```
 
-The docs pages give it what only the browser renders: the API of the elements, and the name and the source of every story (`<llm-only>`, which the site leaves out). Without `vitepress-plugin-llms`, the pages leave that content out. Its markdown is written by the build: in the dev server, the button finds the markdown of the last build.
+The docs pages give it what only the browser renders: the API of the elements, and the name and the source of every story (`<llm-only>`, which the site leaves out). Without `vitepress-plugin-llms`, the pages leave that content out. Its markdown is written by the build; in the dev server, the plugin serves the markdown of a docs page (`/components/<id>.md`) when it is asked, rendered with its content for the machines, for its button.
 
 ## Search
 

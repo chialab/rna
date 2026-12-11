@@ -66,3 +66,32 @@ describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
         }
     });
 });
+
+describe('the markdown of a docs page for the machines', async () => {
+    const { machineMarkdown } = await import('../lib/docs.js');
+
+    it('keeps the content for the machines and leaves out the components of the theme, outside of the code', () => {
+        const page = [
+            '# Button',
+            '',
+            '<Story of="button--primary" />',
+            '',
+            '<llm-only>',
+            '',
+            '#### Primary',
+            '',
+            '```tsx',
+            '<Button />',
+            '```',
+            '',
+            '</llm-only>',
+            '',
+            '<ArgTypes of="x-button">',
+            '',
+            '**Properties**',
+            '',
+            '</ArgTypes>',
+        ].join('\n');
+        expect(machineMarkdown(page)).toBe('# Button\n\n#### Primary\n\n```tsx\n<Button />\n```\n\n**Properties**\n');
+    });
+});

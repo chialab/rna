@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { docsPage, forgetDocs } from './docs.js';
+import { docsPage, forgetDocs, isDev, machineMarkdown } from './docs.js';
 import { csfPlugins, resolveConfig } from './options.js';
 import { withPager } from './pager.js';
 
@@ -182,6 +182,8 @@ export default function (options) {
     let preview;
     /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
     const styles = new Map();
+    /** The markdown of a docs page in the dev server: `<route><id>.md`. */
+    const markdownPage = new RegExp(`^${options.route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^/]+)\\.md$`);
 
     return [
         ...csfPlugins(options, true),
@@ -262,6 +264,16 @@ export default function (options) {
                             response.end(
                                 await server.transformIndexHtml(request.url ?? '/', previewHtml(`/@fs${PREVIEW_MAIN}`))
                             );
+                            return;
+                        }
+                        // The markdown of a docs page (`<route><id>.md`), which `vitepress-plugin-llms` writes only in a
+                        // build: rendered when it is asked. Not when the client of VitePress imports the page as a module.
+                        const asModule = request.headers['sec-fetch-dest'] === 'script' || pathname !== request.url;
+                        const page = isDev() && !asModule ? `/${path}`.match(markdownPage)?.[1] : undefined;
+                        const markdown = page ? await docsPage(options, page) : undefined;
+                        if (markdown !== undefined) {
+                            response.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+                            response.end(machineMarkdown(markdown));
                             return;
                         }
                         next();

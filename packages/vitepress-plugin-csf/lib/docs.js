@@ -137,3 +137,30 @@ export function forgetDocs(options) {
 export async function docsPage(options, id) {
     return (await (isDev() ? render(options, id) : lastDocs(options))).get(id);
 }
+
+/** A line with a tag of a component of the theme (`<Story of="…" />`, `<ArgTypes>`) or of the content for the machines. */
+const COMPONENT_LINE = /^\s*<\/?(?:[A-Z][\w.]*|llm-only)(?:\s[^>]*)?\/?>\s*$/;
+/** The fence that opens or closes a code block. */
+const FENCE = /^\s*(`{3,}|~{3,})/;
+
+/**
+ * The markdown of a docs page for the machines, like the one that `vitepress-plugin-llms` writes in a build: with its
+ * content for the machines (`<llm-only>`), without the tags of the components of the theme. Outside of the code blocks.
+ * @param {string} page The markdown of the page of the site.
+ */
+export function machineMarkdown(page) {
+    /** @type {string | undefined} */
+    let fence;
+    return page
+        .split('\n')
+        .filter((line) => {
+            const open = line.match(FENCE)?.[1];
+            if (open && (!fence || (open[0] === fence[0] && open.length >= fence.length))) {
+                fence = fence ? undefined : open;
+                return true;
+            }
+            return fence !== undefined || !COMPONENT_LINE.test(line);
+        })
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n');
+}

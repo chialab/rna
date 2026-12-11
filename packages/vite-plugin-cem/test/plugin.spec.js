@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { build, createBuilder, createRunnableDevEnvironment, createServer, normalizePath } from 'vite';
 import { describe, expect, test } from 'vitest';
 import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib/index.js';
@@ -93,6 +94,15 @@ describe('elements modules', () => {
         const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}`));
         expect(code).toContain('export const keys = ["x-button","x-tab"];');
         expect(code).toContain(`"x-button": () => import("${ELEMENTS_ID}/x-button")`);
+    });
+
+    test('the module that registers an element imports its manifest and keeps it for `loaded`', async () => {
+        expect(hook(plugin, 'resolveId')(`${ELEMENTS_ID}/x-button?register`)).toBe(
+            `\0${ELEMENTS_ID}/x-button?register`
+        );
+        const code = /** @type {string} */ (await hook(plugin, 'load')(`\0${ELEMENTS_ID}/x-button?register`));
+        expect(code).toContain(`import manifest from "${ELEMENTS_ID}/x-button";`);
+        expect(code).toContain('register("x-button", manifest);');
     });
 
     test('the module of an element is the manifest of its module, with its declaration and definition only', async () => {
@@ -267,6 +277,83 @@ describe('dev', () => {
         } finally {
             await server.close();
         }
+    });
+
+    test('a server environment loads the manifests of the elements whose modules it imports', async () => {
+        const root = fixture();
+        writeFileSync(
+            join(root, 'page.js'),
+            `import './base/index.ts';\nimport { loaded } from '${ELEMENTS_ID}';\nexport default [loaded('x-button')?.modules[0]?.declarations?.[0]?.name, loaded('x-tab')];\n`
+        );
+        const plugin = cemPlugin({
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+            fileName: false,
+        });
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, ws: false },
+            plugins: [plugin],
+            environments: {
+                runner: {
+                    consumer: 'server',
+                    dev: { createEnvironment: (name, config) => createRunnableDevEnvironment(name, config) },
+                },
+            },
+        });
+        const globals = /** @type {Record<string, unknown>} */ (globalThis);
+        const saved = { HTMLElement: globals.HTMLElement, customElements: globals.customElements };
+        globals.HTMLElement ??= class {};
+        globals.customElements ??= { define: () => {} };
+        try {
+            const { runner } = /** @type {import('vite').RunnableDevEnvironment} */ (server.environments.runner);
+            // `x-tab` is not imported: its manifest is not loaded.
+            expect((await runner.import(join(root, 'page.js'))).default).toEqual(['Button', undefined]);
+        } finally {
+            Object.assign(globals, saved);
+            await server.close();
+        }
+        // The browser loads the manifests when it asks for them only.
+        const transform = /** @type {{ handler: (this: unknown, code: string, id: string) => Promise<unknown> }} */ (
+            plugin.transform
+        );
+        const code = readFileSync(join(root, 'base/index.ts'), 'utf8');
+        const client = { environment: { config: { consumer: 'client' } } };
+        expect(await transform.handler.call(client, code, join(root, 'base/index.ts'))).toBeNull();
+    });
+
+    test('a server build keeps the manifests of the elements of the modules imported for nothing but their definitions', async () => {
+        const root = fixture();
+        writeFileSync(
+            join(root, 'page.js'),
+            `import './base/index.ts';\nimport { loaded } from '${ELEMENTS_ID}';\nexport default () => loaded('x-button')?.modules[0]?.declarations?.[0]?.name;\n`
+        );
+        await build({
+            root,
+            logLevel: 'silent',
+            plugins: [
+                cemPlugin({
+                    sources: ['*/index.ts'],
+                    modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+                    fileName: false,
+                }),
+                {
+                    // The modules of the elements without side effects: the build leaves them out.
+                    name: 'no-side-effects',
+                    transform: {
+                        filter: { id: /\/base\// },
+                        handler: () => ({ code: undefined, moduleSideEffects: false }),
+                    },
+                },
+            ],
+            build: { ssr: 'page.js', outDir: 'dist', rolldownOptions: { output: { entryFileNames: 'page.js' } } },
+        });
+        const output = readFileSync(join(root, 'dist/page.js'), 'utf8');
+        expect(output).not.toContain('customElements.define');
+        const page = await import(pathToFileURL(join(root, 'dist/page.js')).href);
+        expect(page.default()).toBe('Button');
     });
 
     test('watches the sources outside the root, and matches the new and removed ones with the globs', async () => {

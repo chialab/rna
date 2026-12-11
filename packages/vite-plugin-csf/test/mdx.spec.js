@@ -14,7 +14,7 @@ const buildDocsIndex = (root, globs) => buildIndex(root, globs).entries.filter((
 describe('parseMdx', () => {
     test('reads Meta of namespace imports, on one or more lines', () => {
         const parsed = parseMdx(`
-import { Meta } from '@chialab/workbench/blocks';
+import { Meta } from '@chialab/vitepress-plugin-csf/blocks';
 import * as ButtonStories from './dna-button.stories';
 
 <Meta

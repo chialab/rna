@@ -55,6 +55,13 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         ]);
     });
 
+    it('renders the slots of the layout of the theme', async () => {
+        expect(await output('index.html')).toContain('<footer class="site-footer">Footer</footer>');
+        expect(await output('components/fixture-button--docs.html')).toContain(
+            '<footer class="site-footer">Footer</footer>'
+        );
+    });
+
     it('links the previous and the next component in the footer of a docs page, not its stories', async () => {
         const html = await output('components/fixture-button--docs.html');
         const footer = html.slice(html.indexOf('class="VPDocFooter'));
@@ -114,6 +121,12 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         expect(style).toContain('--fixture-primary');
     });
 
+    it('keeps the styles of the docs of VitePress out of the stories rendered in the page', async () => {
+        const style = await siteStyle();
+        expect(style).toMatch(/\.vp-doc table:not\(:where\(\.vp-raw,\s*\.vp-raw \*\)\)/);
+        expect(style).not.toMatch(/\.vp-doc table\s*\{/);
+    });
+
     /** The stylesheet of the site. */
     async function siteStyle() {
         const index = await output('index.html');
@@ -152,6 +165,18 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await tab.getByRole('link', { name: 'Open Primary Action' }).click();
             await tab.waitForURL('**/components/story.html#fixture-button--primary-action');
             await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
+            expect(errors).toEqual([]);
+        });
+
+        it('leaves the headings of a disclosure out of the outline of the page', async () => {
+            const { tab, errors } = await page('/components/fixture-button--docs.html');
+            await tab.setViewportSize({ width: 1440, height: 900 });
+            const outline = tab.locator('.VPDocAsideOutline .outline-link');
+            await outline.filter({ hasText: 'Usage' }).waitFor({ timeout: 10_000 });
+            const links = await outline.allTextContents();
+            expect(links).toContain('Notes');
+            expect(links).not.toContain('A disclosed heading');
+            await expect(tab.locator('details h2').getAttribute('id')).resolves.toBe('a-disclosed-heading');
             expect(errors).toEqual([]);
         });
 
@@ -205,7 +230,35 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await expect(panel.getByLabel('Motion').count()).resolves.toBe(0);
             const toggle = tab.getByRole('button', { name: 'Tools' });
             await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('true');
+            // The button of VitePress, `brand` while the tools are shown.
+            await expect(toggle.getAttribute('class')).resolves.toMatch(/\bVPButton\b.*\bbrand\b/);
+            // Before the toggle, the link to the preview in a new tab: icons only, named for assistive technologies.
+            const header = tab.locator('.vp-csf-story-header');
+            await expect(header.getByRole('link', { name: 'Open in a new tab' }).getAttribute('target')).resolves.toBe(
+                '_blank'
+            );
+            await expect(
+                header
+                    .locator('.vp-csf-story-actions > *')
+                    .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
+            ).resolves.toEqual(['Open in a new tab', 'Tools']);
+            await expect(toggle.textContent()).resolves.toBe('');
+            // Square buttons, without the padding of a label: the icons have their room.
+            await expect(
+                header
+                    .locator('.vp-csf-story-actions > *')
+                    .evaluateAll((items) =>
+                        items.map((item) => [
+                            getComputedStyle(item).paddingInline,
+                            item.querySelector('svg')?.clientWidth,
+                        ])
+                    )
+            ).resolves.toEqual([
+                ['0px', 18],
+                ['0px', 18],
+            ]);
             await toggle.click();
+            await expect(toggle.getAttribute('class')).resolves.toMatch(/\balt\b/);
             await expect(panel.isVisible()).resolves.toBe(false);
             // For every page.
             await tab.reload();
@@ -261,6 +314,23 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(await button.evaluate((element) => getComputedStyle(element).letterSpacing)).toBe('3px');
             // The theme wins over the defaults of the frame, also in a cascade layer.
             expect(await tab.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe('monospace');
+            expect(errors).toEqual([]);
+        });
+
+        it('keeps the plate of a color inside the rounded corners of its card', async () => {
+            const { tab, errors } = await page('/components/foundations-colors--docs.html');
+            const card = tab.locator('.vp-csf-token-background');
+            await card.waitFor({ timeout: 10_000 });
+            const [cardRadius, border, plateRadius] = await card.evaluate((element) => {
+                const style = getComputedStyle(element);
+                const plate = getComputedStyle(/** @type {Element} */ (element.querySelector('.vp-csf-token-plate')));
+                return [
+                    Number.parseFloat(style.borderBottomLeftRadius),
+                    Number.parseFloat(style.borderBottomWidth),
+                    [plate.borderBottomLeftRadius, plate.borderBottomRightRadius, plate.borderTopLeftRadius],
+                ];
+            });
+            expect(plateRadius).toEqual([`${cardRadius - border}px`, `${cardRadius - border}px`, '0px']);
             expect(errors).toEqual([]);
         });
 

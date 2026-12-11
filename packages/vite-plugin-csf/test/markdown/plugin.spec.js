@@ -154,7 +154,7 @@ describe('variants of the blocks', () => {
 
 describe('the build of the app', () => {
     /**
-     * Build the fixture with a client that reads the pages in `generateBundle`, like the export of the workbench.
+     * Build the fixture with a client that reads the pages in `generateBundle`, like a site that writes them.
      * @param {(builder: import('vite').ViteBuilder) => Promise<unknown>} run How the app is built.
      * @param {import('vite').BuilderOptions} [builderOptions]
      * @returns {Promise<(string | undefined)[]>} The pages read by the client.

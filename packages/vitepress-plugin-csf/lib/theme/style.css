@@ -18,19 +18,6 @@
     color: var(--vp-c-success-1);
 }
 
-.vp-csf-warning {
-    color: var(--vp-c-warning-1);
-}
-
-.vp-csf-visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
 .VPButton:focus-visible,
 .vp-csf-field:focus-visible,
 .vp-csf-switch:focus-visible,
@@ -115,40 +102,21 @@ select.vp-csf-field {
     border-bottom: 1px solid var(--vp-c-divider);
 }
 
-.vp-csf-tools-toggle {
-    display: inline-flex;
+.vp-csf-story-actions {
+    display: flex;
     flex: none;
-    align-items: center;
     gap: 0.5rem;
-    border: 1px solid var(--vp-button-alt-border);
-    border-radius: 20px;
-    padding: 0 1rem;
-    line-height: 38px;
-    background: var(--vp-button-alt-bg);
-    color: var(--vp-button-alt-text);
-    font-size: 0.875rem;
-    font-weight: 600;
-    transition:
-        color 0.25s,
-        border-color 0.25s,
-        background-color 0.25s;
 }
 
-.vp-csf-tools-toggle:hover {
-    border-color: var(--vp-button-alt-hover-border);
-    background: var(--vp-button-alt-hover-bg);
-    color: var(--vp-button-alt-hover-text);
+/* A button of VitePress with an icon only: square. More specific than the size of the button (`.VPButton.medium`,
+   scoped), which gives it the padding of a label. */
+.vp-csf-story-actions > .VPButton.vp-csf-icon-button {
+    width: 40px;
+    padding: 0;
 }
 
-.vp-csf-tools-toggle[aria-pressed='true'] {
-    border-color: var(--vp-c-brand-soft);
-    background: var(--vp-c-brand-soft);
-    color: var(--vp-c-brand-1);
-}
-
-.vp-csf-tools-toggle:focus-visible {
-    outline: 2px solid var(--vp-c-brand-1);
-    outline-offset: 2px;
+.vp-csf-icon-button > svg {
+    flex: none;
 }
 
 .vp-csf-story-title {
@@ -329,85 +297,6 @@ select.vp-csf-field {
     font-size: 0.75rem;
 }
 
-.vp-csf-dot {
-    display: inline-block;
-    flex: none;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: var(--vp-c-text-3);
-}
-
-.vp-csf-dot-running {
-    background: var(--vp-c-brand-1);
-}
-
-.vp-csf-dot-passed {
-    background: var(--vp-c-success-1);
-}
-
-.vp-csf-dot-failed {
-    background: var(--vp-c-danger-1);
-}
-
-.vp-csf-dot-skipped {
-    background: var(--vp-c-warning-1);
-}
-
-.vp-csf-tests ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.vp-csf-test-file {
-    padding-block: 0.25rem 0.5rem;
-}
-
-.vp-csf-test-file-name {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--vp-font-family-mono);
-    font-size: 0.8125rem;
-}
-
-.vp-csf-test {
-    display: flex;
-    gap: 0.5rem;
-    padding: 0.125rem 0 0.125rem 1rem;
-}
-
-.vp-csf-test-name {
-    flex: 1;
-}
-
-.vp-csf-test-passed {
-    color: var(--vp-c-success-1);
-}
-
-.vp-csf-test-failed {
-    color: var(--vp-c-danger-1);
-}
-
-.vp-csf-test-skipped,
-.vp-csf-test-idle,
-.vp-csf-test-running {
-    color: var(--vp-c-text-2);
-}
-
-.vp-csf-error {
-    overflow: auto;
-    margin: 0.25rem 0;
-    border-radius: 6px;
-    padding: 0.5rem;
-    background: var(--vp-c-danger-soft);
-    color: var(--vp-c-text-1);
-    font-family: var(--vp-font-family-mono);
-    font-size: 0.75rem;
-    white-space: pre-wrap;
-}
-
 @media (max-width: 959px) {
     /* The story takes the space that the header and the panel leave, also without the panel. */
     .vp-csf-story-page {
@@ -533,6 +422,8 @@ select.vp-csf-field {
 .vp-csf-token-plate {
     width: 100%;
     border-top: 1px solid var(--vp-c-divider);
+    /* The corners of the card, inside its border: the background of the plate does not cover them. */
+    border-radius: 0 0 7px 7px;
     padding: 0.5rem 0.75rem;
     background: var(--vp-c-bg);
 }
@@ -560,4 +451,30 @@ select.vp-csf-field {
 
 .vp-csf-token-copy:hover {
     background: var(--vp-c-default-soft);
+}
+
+/* A disclosure of a docs page (not a `::: details` container): framed, with the focus ring of VitePress. */
+.vp-doc details:not(.custom-block) {
+    margin: 16px 0;
+    padding: 0 16px;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+}
+
+.vp-doc details:not(.custom-block) > summary {
+    margin: 0 -16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vp-doc details:not(.custom-block)[open] > summary {
+    border-bottom: 1px solid var(--vp-c-divider);
+    border-radius: 8px 8px 0 0;
+}
+
+.vp-doc details:not(.custom-block) > summary:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: -2px;
 }

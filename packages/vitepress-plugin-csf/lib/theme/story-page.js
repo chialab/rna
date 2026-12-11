@@ -20,7 +20,6 @@ import {
     togglePanel,
     useStoryGlobals,
 } from './state.js';
-import { TestsPanel } from './tests.js';
 
 /**
  * @import { Args } from '@chialab/vite-plugin-csf'
@@ -51,32 +50,44 @@ const ToolRow = ({ label, value, options, onChange, after }) => {
     ]);
 };
 
-/** The icon of the tools: three sliders. */
-const ToolsIcon = () =>
+/**
+ * An icon of a button, of strokes: the button names it with its `aria-label`.
+ * @param {import('vue').VNode[]} children
+ */
+const Icon = (children) =>
     h(
         'svg',
         {
             viewBox: '0 0 24 24',
-            width: 16,
-            height: 16,
+            width: 18,
+            height: 18,
             fill: 'none',
             stroke: 'currentColor',
             'stroke-width': 2,
             'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
             'aria-hidden': 'true',
         },
-        [
-            h('path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }),
-            h('circle', { cx: 15, cy: 6, r: 2 }),
-            h('circle', { cx: 9, cy: 12, r: 2 }),
-            h('circle', { cx: 17, cy: 18, r: 2 }),
-        ]
+        children
     );
+
+/** The icon of the tools: three sliders. */
+const ToolsIcon = () =>
+    Icon([
+        h('path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }),
+        h('circle', { cx: 15, cy: 6, r: 2 }),
+        h('circle', { cx: 9, cy: 12, r: 2 }),
+        h('circle', { cx: 17, cy: 18, r: 2 }),
+    ]);
+
+/** The icon of a link to a new tab: an arrow out of a box. */
+const NewTabIcon = () =>
+    Icon([h('path', { d: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' })]);
 
 /**
  * The page of a story: the story in a frame (sized by the viewport, filtered by the color vision),
- * and the side panel with the preview tools and the globals, the controls, the source, the accessibility
- * check and the tests. The args set in the controls are in the address of the page; the globals are for every page.
+ * and the side panel with the preview tools and the globals, the controls, the source and the accessibility
+ * check. The args set in the controls are in the address of the page; the globals are for every page.
  * `<StoryPage />` in a page with the `page` layout shows the story of the hash of the address (`<route>story#<id>`), in
  * the browser only; `<StoryPage of="…" />` a given story.
  */
@@ -227,18 +238,35 @@ export default defineComponent({
                         h('span', { class: 'vp-csf-muted' }, `${current.title.split('/').join(' / ')} / `),
                         current.name,
                     ]),
-                    h(
-                        'button',
-                        {
-                            type: 'button',
-                            class: 'vp-csf-tools-toggle',
-                            'aria-pressed': collapsed ? 'false' : 'true',
-                            'aria-controls': 'vp-csf-panel',
-                            title: collapsed ? 'Show the tools' : 'Hide the tools',
-                            onClick: togglePanel,
-                        },
-                        [ToolsIcon(), 'Tools']
-                    ),
+                    h('div', { class: 'vp-csf-story-actions' }, [
+                        framePath.value &&
+                            h(
+                                VPButton,
+                                {
+                                    theme: 'alt',
+                                    class: 'vp-csf-icon-button',
+                                    href: framePath.value,
+                                    target: '_blank',
+                                    rel: 'noreferrer',
+                                    'aria-label': 'Open in a new tab',
+                                },
+                                () => NewTabIcon()
+                            ),
+                        // The button of VitePress: `brand` while the tools are shown.
+                        h(
+                            VPButton,
+                            {
+                                type: 'button',
+                                theme: collapsed ? 'alt' : 'brand',
+                                class: 'vp-csf-icon-button',
+                                'aria-label': 'Tools',
+                                'aria-pressed': collapsed ? 'false' : 'true',
+                                'aria-controls': 'vp-csf-panel',
+                                onClick: togglePanel,
+                            },
+                            () => ToolsIcon()
+                        ),
+                    ]),
                 ]),
                 h('div', { class: ['vp-csf-stage', fixed && 'vp-csf-stage-viewport'] }, [
                     frameSrc.value
@@ -266,18 +294,6 @@ export default defineComponent({
                         Section({
                             id: 'preview',
                             label: 'Preview',
-                            actions: framePath.value
-                                ? h(
-                                      VPButton,
-                                      {
-                                          theme: 'alt',
-                                          href: framePath.value,
-                                          target: '_blank',
-                                          rel: 'noreferrer',
-                                      },
-                                      () => 'Open in a new tab'
-                                  )
-                                : undefined,
                             children: h('div', { class: 'vp-csf-tools' }, [
                                 hasTool('viewport') &&
                                     ToolRow({
@@ -355,7 +371,6 @@ export default defineComponent({
                                 post({ type: 'csf:run-axe' });
                             },
                         }),
-                        TestsPanel({ entry: current }),
                     ]
                 ),
             ]);

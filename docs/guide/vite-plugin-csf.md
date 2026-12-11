@@ -187,13 +187,15 @@ const argTypes = manifest ? buildArgTypesIndex(manifest)['dna-button'] : undefin
 
 ## Markdown
 
-`@chialab/vite-plugin-csf/markdown` renders the MDX docs of the stories as static markdown: READMEs of the packages, a markdown copy of the docs, the docs for the machines ([vite-plugin-csf-llms](./vite-plugin-csf-llms)).
+`@chialab/vite-plugin-csf/markdown` renders the MDX docs of the stories as static markdown: READMEs of the packages, a markdown copy of the docs, the pages of a [VitePress](./vitepress-plugin-csf) site.
 
 The pages are compiled with markdown blocks (`<Meta>`, `<Canvas>`, `<ArgTypes>`, …) and executed in Node by the `markdown` environment of Vite. `<Canvas>` writes the source of a story with the adapter of the [project annotations](#project-annotations), `<ArgTypes>` the API of an element from the analysis of [vite-plugin-cem](./vite-plugin-cem). It needs `@mdx-js/mdx` and `react`, optional peer dependencies of the package:
 
 ```sh
 pnpm add -D @mdx-js/mdx react
 ```
+
+The headings keep their level, except in a page with a subtitle: a level 2 heading right after the title, without even an empty element (`<span></span>`) between them, as in the docs of Storybook. There, for a better preview in GitHub and VS Code, the subtitle and the other level 2 headings are bold text, and the rest of the headings go up a level. A table stays raw HTML; the content of a `<details>` is markdown, between its tags and its `<summary>`.
 
 ### Usage
 
@@ -317,7 +319,7 @@ const markdown = markdownPlugin({
 
 ### VitePress
 
-The pages of a [VitePress](https://vitepress.dev/) site: a page for every MDX page, with the stories mounted live, a page for every story, and a component that mounts them. For the whole workbench in a VitePress site (the page of a story with its controls, the accessibility check and the tests, the sidebar), use [`vitepress-plugin-csf`](./vitepress-plugin-csf.md).
+The pages of a [VitePress](https://vitepress.dev/) site: a page for every MDX page, with the stories mounted live, a page for every story, and a component that mounts them. For the page of a story with its controls and the accessibility check, and the sidebar, use [`vitepress-plugin-csf`](./vitepress-plugin-csf.md).
 
 `renderPages` renders the markdown of the pages without writing it: a build of the `markdown` environment alone, with the blocks of the site (see [`components`](#components)), for example a `Canvas` that writes `<Story of="…" />` and a link to the page of the story. Without `@chialab/vite-plugin-cem`, `<ArgTypes>` writes nothing. A dynamic route of the site has a page for every MDX page and for every story of its `<Meta of>` (`buildIndex` of `@chialab/vite-plugin-csf/vite`):
 
@@ -431,7 +433,7 @@ The blocks read the modules of the other plugins of the config, which apply to t
 
 ## Viewers
 
-The modules that a viewer of the stories (the pages that show them: [vitepress-plugin-csf](./vitepress-plugin-csf), [workbench](./workbench)) shares with the others:
+The modules that a viewer of the stories (the pages that show them, like [vitepress-plugin-csf](./vitepress-plugin-csf)) shares with the others:
 
 | Module | What |
 | --- | --- |
@@ -440,5 +442,3 @@ The modules that a viewer of the stories (the pages that show them: [vitepress-p
 | `@chialab/vite-plugin-csf/protocol` | The messages between the page of a viewer and the frame of a story (`csf:rendered`, `csf:axe-result`, `csf:resize`, `csf:update-args`, `csf:update-globals`, `csf:run-axe`), `isMessage`, `toCloneable`, and the URL of the frame (`previewUrl`, `withQuery`, `parseJsonObject`). |
 | `@chialab/vite-plugin-csf/preview` | In the frame: `applyGlobals` (theme, language, direction, reduced motion), and how the docs show a story (`docsHeight`, `docsInline`, `docsAutoplay`). |
 | `@chialab/vite-plugin-csf/elements` | The controls of the elements of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages) for the composition of the stories (`loadArgTypes`, `withElementArgTypes`): it needs its `virtual:custom-elements`. |
-| `@chialab/vite-plugin-csf/tests` | The Vitest runner of the dev server (`testsPlugin(options)`): the test files of the `vitest` field of the stories and of their meta of the index of the plugin, listed and run for the page over the websocket of Vite. It needs `vitest`, an optional peer dependency. |
-| `@chialab/vite-plugin-csf/tests/protocol` | The messages of the tests (`csf:tests:request`, `csf:tests:snapshot`) and their helpers (`summarize`, `testsOfEntry`). |

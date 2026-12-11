@@ -194,3 +194,17 @@ const declaration = manifest?.modules[0].declarations?.[0];
 ```
 
 :::
+
+### Loaded elements
+
+`loaded(tag)` gives at once the manifest of an element already loaded, `undefined` otherwise: for code that cannot await, such as a function that writes the source of a story. `load` keeps the manifests it loads.
+
+In the server environments (`consumer: 'server'`, for example the markdown of the docs), the modules load the manifests of their elements: a module that defines elements of the sources, or imports a module of the sources, imports the manifests of the elements of those modules (`virtual:custom-elements/<tag>?register`). Once a page imported an element, `loaded` gives its manifest. The importers load them too, so the manifests stay in a build that leaves out the module of an element imported only for its definition (for example a module without side effects). The browser loads a manifest only when it asks for it.
+
+```ts
+import { loaded } from 'virtual:custom-elements';
+import './my-button.ts';
+
+// In a server environment: the module of the element loaded its manifest.
+const manifest = loaded('my-button');
+```

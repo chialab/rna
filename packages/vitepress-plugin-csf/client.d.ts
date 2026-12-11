@@ -10,7 +10,6 @@ declare module 'virtual:vitepress-plugin-csf/config' {
     export const globalParams: SiteConfig['globalParams'];
     export const tools: SiteConfig['tools'];
     export const route: string;
-    export const tests: boolean;
 }
 
 /** The stylesheet of the stories (`theme` option of `@chialab/vitepress-plugin-csf`). */

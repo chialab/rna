@@ -78,6 +78,13 @@ const FLOW_NODES = new Set(['blockquote', 'code', 'heading', 'html', 'list', 'pa
 const MARKDOWN = new WeakSet();
 
 /**
+ * The places of the empty elements of a page (`<span></span>`): nothing in the markdown, but they separate the title
+ * from a level 2 heading, which is then not a subtitle (like in the docs of Storybook). Dropped once read.
+ * @type {WeakSet<Nodes>}
+ */
+const EMPTY = new WeakSet();
+
+/**
  * @param {string} value
  * @returns {Html}
  */
@@ -208,7 +215,11 @@ function toPhrasing(nodes) {
  * @returns {boolean}
  */
 const isFlow = (node) =>
-    node.type === 'html' && MARKDOWN.has(node) ? node.value.includes('\n') : FLOW_NODES.has(node.type);
+    EMPTY.has(node)
+        ? false
+        : node.type === 'html' && MARKDOWN.has(node)
+          ? node.value.includes('\n')
+          : FLOW_NODES.has(node.type);
 
 /**
  * Whether a node is white space or a line break.
@@ -229,8 +240,12 @@ function toFlow(nodes) {
     /** @type {PhrasingContent[]} */
     let run = [];
     const flush = () => {
-        const content = run.filter((node) => node.type !== 'text' || node.value);
+        let content = run.filter((node) => node.type !== 'text' || node.value);
         run = [];
+        // An empty element is a block of its own only when it is alone.
+        if (content.some((node) => !EMPTY.has(node) && !isBlank(node))) {
+            content = content.filter((node) => !EMPTY.has(node));
+        }
         // The white space and the line breaks around a paragraph are not part of it.
         while (content.length && isBlank(content[0])) {
             content.shift();
@@ -328,20 +343,16 @@ function toMdast(vnode, markdown = false) {
     const children = () => toMdast(props.children);
     const phrasing = () => toPhrasing(children());
     switch (vnode.type) {
+        // The headings keep their level here: `subtitled` changes them in a page with a subtitle.
         case 'h1':
-            return [{ type: 'heading', depth: 1, children: phrasing() }];
-        // Use a bold paragraph instead of a heading for a better Markdown preview in GitHub and VS Code.
-        // Then, downlevel the rest of the headings to avoid skipping heading levels.
         case 'h2':
-            return [{ type: 'paragraph', children: [{ type: 'strong', children: phrasing() }] }];
         case 'h3':
-            return [{ type: 'heading', depth: 2, children: phrasing() }];
         case 'h4':
-            return [{ type: 'heading', depth: 3, children: phrasing() }];
         case 'h5':
-            return [{ type: 'heading', depth: 4, children: phrasing() }];
         case 'h6':
-            return [{ type: 'heading', depth: 5, children: phrasing() }];
+            return [
+                { type: 'heading', depth: /** @type {1|2|3|4|5|6} */ (Number(vnode.type[1])), children: phrasing() },
+            ];
         case 'p':
             return [{ type: 'paragraph', children: phrasing() }];
         case 'strong':
@@ -401,10 +412,32 @@ function toMdast(vnode, markdown = false) {
         }
         // Elements without a faithful Markdown equivalent: keep the raw HTML.
         case 'table':
-        case 'details':
             return [{ type: 'html', value: renderToHtml(vnode) }];
-        default:
-            return children();
+        // The content of a disclosure is markdown, between blank lines (like GitHub reads it): only its tags and its
+        // summary are HTML.
+        case 'details': {
+            const nodes = childrenOf(props.children);
+            const summary = nodes.find((child) => isElement(child) && child.type === 'summary');
+            const { children: _, ...attributes } = props;
+            return [
+                {
+                    type: 'html',
+                    value: `<details${formatAttributes(attributes)}>${summary ? `\n${renderToHtml(summary)}` : ''}`,
+                },
+                ...toFlow(toMdast(nodes.filter((child) => child !== summary))),
+                { type: 'html', value: '</details>' },
+            ];
+        }
+        default: {
+            const nodes = children();
+            if (nodes.length || typeof vnode.type !== 'string' || VOID_ELEMENTS.has(vnode.type)) {
+                return nodes;
+            }
+            /** @type {Html} */
+            const empty = { type: 'html', value: '' };
+            EMPTY.add(empty);
+            return [empty];
+        }
     }
 }
 
@@ -436,6 +469,49 @@ const text = (node, parent, state, info) =>
         .replace(/(^|[^\\])((?:\\\\)*)\\&(?!#|[A-Za-z][A-Za-z0-9]*;)/g, '$1$2&');
 
 /**
+ * Drops the places of the empty elements.
+ * @param {Nodes} node
+ */
+function dropEmpty(node) {
+    if ('children' in node) {
+        node.children = /** @type {any} */ (node.children.filter((child) => !EMPTY.has(child)));
+        node.children.forEach(dropEmpty);
+    }
+}
+
+/**
+ * The headings of a page with a subtitle (a level 2 heading right after the title, without even an empty element between them): the subtitle, and every level 2
+ * heading, is a bold paragraph, for a better preview in GitHub and VS Code, and the rest of the headings go up a level,
+ * not to skip one. A page without a subtitle keeps its headings, sections of level 2 included.
+ * @param {Root} tree
+ */
+function subtitled(tree) {
+    const title = tree.children.findIndex((node) => node.type === 'heading' && node.depth === 1);
+    const next = tree.children[title + 1];
+    dropEmpty(tree);
+    if (title === -1 || next?.type !== 'heading' || next.depth !== 2) {
+        return;
+    }
+    /** @param {Nodes} node */
+    const visit = (node) => {
+        if (!('children' in node)) {
+            return;
+        }
+        node.children = node.children.map((child) => {
+            if (child.type !== 'heading' || child.depth === 1) {
+                visit(child);
+                return child;
+            }
+            if (child.depth === 2) {
+                return { type: 'paragraph', children: [{ type: 'strong', children: child.children }] };
+            }
+            return { ...child, depth: /** @type {1|2|3|4|5} */ (child.depth - 1) };
+        });
+    };
+    visit(tree);
+}
+
+/**
  * Convert a React virtual node to a Markdown string.
  * @param {ReactNode} vnode The React virtual node to convert.
  * @returns {string} The Markdown string representation of the virtual node.
@@ -443,6 +519,7 @@ const text = (node, parent, state, info) =>
 export function renderToString(vnode) {
     /** @type {Root} */
     const tree = { type: 'root', children: toFlow(toMdast(vnode)) };
+    subtitled(tree);
     trimBreaks(tree);
     return toMarkdown(tree, {
         bullet: '-',

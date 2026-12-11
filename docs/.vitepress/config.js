@@ -82,10 +82,6 @@ export default defineConfig({
                         link: '/guide/vite-plugin-csf',
                     },
                     {
-                        text: 'vite-plugin-csf-llms',
-                        link: '/guide/vite-plugin-csf-llms',
-                    },
-                    {
                         text: 'vite-plugin-css-modules',
                         link: '/guide/vite-plugin-css-modules',
                     },
@@ -116,10 +112,6 @@ export default defineConfig({
                     {
                         text: 'vitest-provider-browserstack',
                         link: '/guide/vitest-provider-browserstack',
-                    },
-                    {
-                        text: 'workbench',
-                        link: '/guide/workbench',
                     },
                 ],
             },

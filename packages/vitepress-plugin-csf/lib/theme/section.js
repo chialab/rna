@@ -7,7 +7,7 @@ import { readStored, writeStored } from './state.js';
  */
 
 /** The sections of the side panel closed by default. */
-const CLOSED = ['source', 'a11y', 'tests'];
+const CLOSED = ['source', 'a11y'];
 
 /** The sections of the side panel that are closed: remembered for every page. */
 export const closedSections = shallowRef(new Set(CLOSED));

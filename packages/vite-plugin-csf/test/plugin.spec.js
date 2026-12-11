@@ -13,7 +13,7 @@ async function setup() {
     const root = mkdtempSync(join(tmpdir(), 'csf-plugin-'));
     const file = join(root, 'button.stories.ts');
     writeFileSync(file, STORIES);
-    const plugin = csfPlugin();
+    const plugin = csfPlugin({ stories: ['*.stories.ts'] });
     plugin.configResolved({ root });
     const watcher = new EventEmitter();
     const moduleGraph = { getModuleById: () => ({}), invalidateModule: vi.fn() };
@@ -23,8 +23,8 @@ async function setup() {
         ws: { send: vi.fn() },
     };
     plugin.configureServer(server);
-    await plugin.load.handler.call({}, '\0virtual:csf/index?glob=*.stories.ts');
-    return { file, watcher, server, moduleGraph };
+    await plugin.load.handler.call({}, '\0virtual:csf/index');
+    return { file, watcher, server, moduleGraph, plugin };
 }
 
 describe('index in dev', () => {
@@ -42,6 +42,18 @@ describe('index in dev', () => {
         expect(moduleGraph.invalidateModule).toHaveBeenCalledTimes(2);
         expect(server.ws.send).toHaveBeenCalledWith({ type: 'full-reload' });
     });
+
+    test('the api builds the index once, until a stories module changes', async () => {
+        const { file, watcher, plugin } = await setup();
+        const index = plugin.api.index();
+        expect(index.entries.map((entry) => entry.id)).toEqual(['button--primary']);
+        expect(plugin.api.index()).toBe(index);
+        watcher.emit('change', file.replace('button.stories.ts', 'theme.css'));
+        expect(plugin.api.index()).toBe(index);
+        watcher.emit('change', file);
+        expect(plugin.api.index()).not.toBe(index);
+        expect(plugin.api.index()).toEqual(index);
+    });
 });
 
 describe('modules of the stories', () => {
@@ -50,19 +62,19 @@ describe('modules of the stories', () => {
         join(root, 'script.stories.ts'),
         "export default { title: 'A </script> tag' };\nexport const Primary = { render: () => '</script>' };\n"
     );
-    const plugin = csfPlugin();
+    const plugin = csfPlugin({ stories: ['*.stories.ts'], sources: true });
     plugin.configResolved({ root });
     const context = { addWatchFile: vi.fn() };
 
     test('the index escapes the characters that would close a script', async () => {
-        const code = await plugin.load.handler.call(context, '\0virtual:csf/index?glob=*.stories.ts');
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/index');
         expect(code).not.toContain('</script>');
         const json = code.match(/^export const entries = JSON\.parse\((.*)\);$/m)?.[1];
         expect(JSON.parse(new Function(`return ${json}`)())[0].title).toBe('A </script> tag');
     });
 
     test('the index imports the stories modules by their paths with `/`, on Windows too', async () => {
-        const code = await plugin.load.handler.call(context, '\0virtual:csf/index?glob=*.stories.ts');
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/index');
         expect(code).toContain(
             `"/script.stories.ts": () => import("${normalizePath(join(root, 'script.stories.ts'))}")`
         );
@@ -96,11 +108,10 @@ describe('project annotations', () => {
     });
 });
 
-describe('index of a glob', () => {
-    /** A root with two pages of docs, and a module that imports their index. */
-    /** @param {string} specifier */
-    function fixture(specifier) {
-        const root = mkdtempSync(join(tmpdir(), 'csf-tree-'));
+describe('index', () => {
+    /** A root with two pages of docs, and a module that imports the index. */
+    function fixture() {
+        const root = mkdtempSync(join(tmpdir(), 'csf-index-'));
         mkdirSync(join(root, 'src'));
         mkdirSync(join(root, 'site'));
         writeFileSync(
@@ -112,27 +123,9 @@ describe('index of a glob', () => {
             "import * as Stories from './button.stories.js';\n\n<Meta of={Stories} />\n\n# Button\n"
         );
         writeFileSync(join(root, 'src/intro.mdx'), '<Meta title="Intro" />\n\n# Intro\n');
-        writeFileSync(join(root, 'site/main.js'), `export * from ${specifier};\n`);
+        writeFileSync(join(root, 'site/main.js'), "export * from 'virtual:csf/index';\n");
         return root;
     }
-
-    const expected = [
-        {
-            text: 'Components',
-            items: [
-                {
-                    text: 'Button',
-                    collapsed: true,
-                    items: [
-                        { text: 'Docs', link: '/components/components-button--docs' },
-                        { text: 'Primary', link: '/components/components-button--primary' },
-                        { text: 'Second', link: '/components/components-button--secondary' },
-                    ],
-                },
-            ],
-        },
-        { text: 'Intro', collapsed: true, items: [{ text: 'Docs', link: '/components/intro--docs' }] },
-    ];
 
     const ids = [
         'components-button--docs',
@@ -141,63 +134,63 @@ describe('index of a glob', () => {
         'intro--docs',
     ];
 
-    test('is the import of the glob with `?csf`, in dev', async () => {
-        const root = fixture("'../src/*.mdx?csf'");
+    test('has the entries of the docs and of the stories, a story once, and no modules on the server', async () => {
+        const root = fixture();
         const server = await createServer({
             root: join(root, 'site'),
             configFile: false,
             logLevel: 'silent',
-            plugins: [csfPlugin({ route: '/components/' })],
+            plugins: [csfPlugin({ docs: ['../src/*.mdx'], stories: ['../src/*.stories.js'] })],
             server: { middlewareMode: true, ws: false },
         });
         try {
             const index = await server.ssrLoadModule('/main.js');
-            expect(index.tree).toEqual(expected);
+            expect(index.entries.map((/** @type {{ id: string }} */ entry) => entry.id)).toEqual(ids);
+            expect(index.importers).toEqual({});
+            expect(index.sources).toEqual({});
+        } finally {
+            await server.close();
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    test('imports the stories modules, the pages with `pages`, and the sources with `sources`, in a build', async () => {
+        const root = fixture();
+        try {
+            /** @param {import('./../lib/plugin.js').CsfOptions} options */
+            const code = async (options) => {
+                const result = /** @type {import('vite').Rolldown.RolldownOutput[]} */ (
+                    await build({
+                        root: join(root, 'site'),
+                        configFile: false,
+                        logLevel: 'silent',
+                        plugins: [
+                            csfPlugin({ docs: ['../src/*.mdx'], ...options }),
+                            // The pages, as a viewer that compiles them would have them.
+                            { name: 'mdx', transform: (_, id) => (id.endsWith('.mdx') ? 'export default 1;' : null) },
+                        ],
+                        build: { write: false, lib: { entry: 'main.js', formats: ['es'] }, minify: false },
+                    })
+                );
+                return /** @type {import('vite').Rolldown.OutputChunk[]} */ (
+                    [result].flat()[0]?.output.filter((item) => item.type === 'chunk') ?? []
+                );
+            };
+            const plain = await code({});
+            const main = plain.find((chunk) => chunk.isEntry)?.code ?? '';
+            const index = await import(`data:text/javascript,${encodeURIComponent(main)}`);
             expect(index.entries.map((/** @type {{ id: string }} */ entry) => entry.id)).toEqual(ids);
             expect(Object.keys(index.importers)).toEqual(['/../src/button.stories.js']);
-            expect(Object.keys(index.sources)).toEqual(['/../src/button.stories.js']);
-            expect((await index.loadStory('components-button--secondary'))?.name).toBe('Second');
-        } finally {
-            await server.close();
-            rmSync(root, { recursive: true, force: true });
-        }
-    });
-
-    test('indexes the stories modules of the glob, and a story once', async () => {
-        const root = fixture("'../src/*.{mdx,stories.js}?csf'");
-        const server = await createServer({
-            root: join(root, 'site'),
-            configFile: false,
-            logLevel: 'silent',
-            plugins: [csfPlugin()],
-            server: { middlewareMode: true, ws: false },
-        });
-        try {
-            const index = await server.ssrLoadModule('/main.js');
-            expect(index.entries.map((/** @type {{ id: string }} */ entry) => entry.id)).toEqual(ids);
-        } finally {
-            await server.close();
-            rmSync(root, { recursive: true, force: true });
-        }
-    });
-
-    test('is the import of the glob with `?csf`, in a build', async () => {
-        const root = fixture("'../src/*.mdx?csf'");
-        try {
-            const result = /** @type {import('vite').Rolldown.RolldownOutput[]} */ (
-                await build({
-                    root: join(root, 'site'),
-                    configFile: false,
-                    logLevel: 'silent',
-                    plugins: [csfPlugin({ route: '/components/' })],
-                    build: { write: false, lib: { entry: 'main.js', formats: ['es'] }, minify: false },
-                })
-            );
-            const chunk = [result].flat()[0]?.output.find((item) => item.type === 'chunk');
-            const url = `data:text/javascript,${encodeURIComponent(/** @type {any} */ (chunk).code)}`;
-            const index = await import(url);
-            expect(index.tree).toEqual(expected);
-            expect(index.entries.map((/** @type {{ id: string }} */ entry) => entry.id)).toEqual(ids);
+            expect(index.sources).toEqual({});
+            expect(plain).toHaveLength(2);
+            const all = await code({ pages: true, sources: true });
+            expect(all.map((chunk) => chunk.name).sort()).toEqual([
+                'button',
+                'button.stories',
+                'button.stories',
+                'intro',
+                'main',
+            ]);
         } finally {
             rmSync(root, { recursive: true, force: true });
         }

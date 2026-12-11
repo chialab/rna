@@ -125,7 +125,7 @@ describe('build', () => {
             '# Home\n\nThe home page of the fixture, with a [link](https://example.com/) and a note.\n'
         );
         const button = await read('docs/fixture-button--docs.md');
-        expect(button).toContain('```tsx [Primary]\n<fixture-button label="Save"></fixture-button>\n```');
+        expect(button).toContain('#### Primary\n\n```tsx\n<fixture-button label="Save"></fixture-button>\n```');
         expect(button).toContain("- **label** `string` (default: `'Save'`) — The label of the button.");
     });
 

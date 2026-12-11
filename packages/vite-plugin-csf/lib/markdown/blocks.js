@@ -174,7 +174,7 @@ export function storyOf(story) {
 }
 
 /**
- * A story as a block of code, labeled with its name.
+ * A story as a block of code, after a `####` heading with its name, like the tabs of a code group.
  * @type {FC<CanvasProps>}
  */
 export const Canvas = (props) => {
@@ -182,7 +182,7 @@ export const Canvas = (props) => {
         return null;
     }
     const { name, source } = storyOf(props.of);
-    return `\n${codeBlock(source, `tsx${name ? ` [${name}]` : ''}`)}\n`;
+    return `\n${name ? `#### ${name}\n\n` : ''}${codeBlock(source, 'tsx')}\n`;
 };
 
 const METHODS = new Set(['methods', 'static-methods']);

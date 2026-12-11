@@ -24,7 +24,7 @@ describe('the footer of the docs pages', () => {
     it('links the previous and the next component, not the stories of the page', () => {
         expect(pager.get('forms-button--docs')).toEqual({
             prev: { text: 'Home', link: '/components/home--docs' },
-            next: { text: 'Field', link: '/components/forms-field--default' },
+            next: { text: 'Field', link: '/components/story#forms-field--default' },
         });
         expect(pager.get('home--docs')?.prev).toBe(false);
         expect(pager.has('forms-hidden--docs')).toBe(false);
@@ -33,7 +33,7 @@ describe('the footer of the docs pages', () => {
     it('writes the links in the front matter of the page', () => {
         const page = withPager('---\ntitle: Button\n---\n\n# Button\n', pager.get('forms-button--docs'));
         expect(page).toBe(
-            '---\ntitle: Button\nprev: {"text":"Home","link":"/components/home--docs"}\nnext: {"text":"Field","link":"/components/forms-field--default"}\n---\n\n# Button\n'
+            '---\ntitle: Button\nprev: {"text":"Home","link":"/components/home--docs"}\nnext: {"text":"Field","link":"/components/story#forms-field--default"}\n---\n\n# Button\n'
         );
         expect(withPager('# Home\n', pager.get('home--docs'))).toBe(
             '---\nprev: false\nnext: {"text":"Button","link":"/components/forms-button--docs"}\n---\n# Home\n'

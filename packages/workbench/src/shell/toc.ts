@@ -1,85 +1,24 @@
 import { order, tags } from 'virtual:workbench/config';
 import type { IndexEntry } from '@chialab/vite-plugin-csf';
+import { buildToc as buildTocOf, type TocSection } from '@chialab/vite-plugin-csf/toc';
 import { fuzzyMatch } from '../core/fuzzy.ts';
-import { compareTitles } from '../core/order.ts';
 
-export interface TocComponent {
-    /** Full title, `Interaction/Button`. */
-    title: string;
-    label: string;
-    tags: string[];
-    stories: IndexEntry[];
-    /** Best fuzzy score of its entries while searching. */
-    score: number;
-}
+export type { TocComponent, TocSection } from '@chialab/vite-plugin-csf/toc';
 
-export interface TocSection {
-    label: string;
-    components: TocComponent[];
-    score: number;
-}
-
-/** Build the sidebar tree: sections (first title segment) → components (second segment) → stories. */
+/**
+ * The sidebar: sections (first title segment) → components (the rest of the title) → entries, in the configured
+ * order; while searching, only the entries that match every token of the query, the best matches first.
+ */
 export function buildToc(entries: IndexEntry[], query = ''): TocSection[] {
-    const searching = query.trim().length > 0;
-    const components = new Map<string, TocComponent>();
-
-    for (const entry of entries.filter((item) => !item.tags.some((tag) => tags[tag]?.hidden))) {
-        let score = 0;
-        if (searching) {
-            const match = fuzzyMatch(query, `${entry.title} ${entry.name}`);
-            if (!match) {
-                continue;
-            }
-            score = match.score;
-        }
-        let component = components.get(entry.title);
-        if (!component) {
-            const segments = entry.title.split('/').map((segment) => segment.trim());
-            component = {
-                title: entry.title,
-                label: segments.slice(1).join(' / ') || segments[0] || entry.title,
-                tags: [],
-                stories: [],
-                score: 0,
-            };
-            components.set(entry.title, component);
-        }
-        component.score = Math.max(component.score, score);
-        // The docs page comes first, then the stories.
-        if (entry.type === 'docs') {
-            component.stories.unshift(entry);
-        } else {
-            component.stories.push(entry);
-        }
-        component.tags = [...new Set([...component.tags, ...entry.tags])];
-    }
-
-    const sections = new Map<string, TocSection>();
-    for (const component of components.values()) {
-        const [sectionLabel = component.title] = component.title.split('/').map((segment) => segment.trim());
-        let section = sections.get(sectionLabel);
-        if (!section) {
-            section = { label: sectionLabel, components: [], score: 0 };
-            sections.set(sectionLabel, section);
-        }
-        section.components.push(component);
-        section.score = Math.max(section.score, component.score);
-    }
-
-    // While searching, the best matches come first; otherwise the configured order.
-    const result = [...sections.values()].sort((a, b) =>
-        searching ? b.score - a.score : compareTitles(order, a.label, b.label)
-    );
-    for (const section of result) {
-        section.components.sort((a, b) => (searching ? b.score - a.score : compareTitles(order, a.title, b.title)));
-    }
-    return result;
+    const score = query.trim()
+        ? (entry: IndexEntry) => fuzzyMatch(query, `${entry.title} ${entry.name}`)?.score
+        : undefined;
+    return buildTocOf(entries, { order, tags }, score);
 }
 
 /** The entries in the order of the sidebar, for the `[` and `]` shortcuts. */
 export const sidebarEntries = (entries: IndexEntry[]): IndexEntry[] =>
-    buildToc(entries).flatMap((section) => section.components.flatMap((component) => component.stories));
+    buildToc(entries).flatMap((section) => section.components.flatMap((component) => component.entries));
 
 /** The home page: the first entry of the sidebar. */
 export const home = (entries: IndexEntry[]): IndexEntry | undefined => sidebarEntries(entries)[0];

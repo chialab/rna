@@ -1,15 +1,25 @@
+import { entries } from 'virtual:csf/index';
 import { globalParams, globalTypes, viewports, visions } from 'virtual:vitepress-plugin-csf/config';
-import { entries } from 'virtual:vitepress-plugin-csf/index';
 import { resolveControls } from '@chialab/vite-plugin-csf';
 import { isMessage, parseJsonObject, previewUrl, withQuery } from '@chialab/vite-plugin-csf/protocol';
-import { withBase } from 'vitepress';
+import { useData, useRoute, withBase } from 'vitepress';
 import { VPButton } from 'vitepress/theme';
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { AccessibilityPanel } from './accessibility.js';
 import { CodeBlock } from './code-block.js';
 import { renderControls } from './controls.js';
 import { Section, SectionAction } from './section.js';
-import { globals, PREVIEW_PATH, setGlobal, useStoryGlobals } from './state.js';
+import {
+    globals,
+    hasTool,
+    loadPanel,
+    PREVIEW_PATH,
+    panelCollapsed,
+    setGlobal,
+    storyOfHash,
+    togglePanel,
+    useStoryGlobals,
+} from './state.js';
 import { TestsPanel } from './tests.js';
 
 /**
@@ -41,17 +51,45 @@ const ToolRow = ({ label, value, options, onChange, after }) => {
     ]);
 };
 
+/** The icon of the tools: three sliders. */
+const ToolsIcon = () =>
+    h(
+        'svg',
+        {
+            viewBox: '0 0 24 24',
+            width: 16,
+            height: 16,
+            fill: 'none',
+            stroke: 'currentColor',
+            'stroke-width': 2,
+            'stroke-linecap': 'round',
+            'aria-hidden': 'true',
+        },
+        [
+            h('path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }),
+            h('circle', { cx: 15, cy: 6, r: 2 }),
+            h('circle', { cx: 9, cy: 12, r: 2 }),
+            h('circle', { cx: 17, cy: 18, r: 2 }),
+        ]
+    );
+
 /**
  * The page of a story: the story in a frame (sized by the viewport, filtered by the color vision),
  * and the side panel with the preview tools and the globals, the controls, the source, the accessibility
  * check and the tests. The args set in the controls are in the address of the page; the globals are for every page.
- * `<StoryPage of="…" />` in a page with the `page` layout.
+ * `<StoryPage />` in a page with the `page` layout shows the story of the hash of the address (`<route>story#<id>`), in
+ * the browser only; `<StoryPage of="…" />` a given story.
  */
 export default defineComponent({
     name: 'StoryPage',
-    props: { of: { type: String, required: true } },
+    props: { of: { type: String, default: undefined } },
     setup(props) {
-        const entry = computed(() => entries.find((item) => item.id === props.of));
+        const route = useRoute();
+        const { site } = useData();
+        /** The hash of the address is not on the server: the story is shown once the page is mounted. */
+        const mounted = ref(false);
+        const id = computed(() => props.of ?? (mounted.value ? storyOfHash(route.hash) : ''));
+        const entry = computed(() => entries.find((item) => item.id === id.value));
         const storyGlobals = useStoryGlobals();
         /**
          * The address of the frame, without the base URL (the links of VitePress add it): set once the page is mounted,
@@ -80,7 +118,11 @@ export default defineComponent({
         const load = () => {
             info.value = undefined;
             axe.value = undefined;
-            framePath.value = previewUrl(PREVIEW_PATH, props.of, {
+            if (!entry.value) {
+                framePath.value = '';
+                return;
+            }
+            framePath.value = previewUrl(PREVIEW_PATH, id.value, {
                 args: overrides.value,
                 globals: storyGlobals.value,
                 globalTypes,
@@ -93,9 +135,9 @@ export default defineComponent({
             if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) {
                 return;
             }
-            if (isMessage(event.data, 'csf:rendered') && event.data.id === props.of) {
+            if (isMessage(event.data, 'csf:rendered') && event.data.id === id.value) {
                 info.value = event.data;
-            } else if (isMessage(event.data, 'csf:axe-result') && event.data.id === props.of) {
+            } else if (isMessage(event.data, 'csf:axe-result') && event.data.id === id.value) {
                 axe.value = event.data;
             }
         };
@@ -129,25 +171,36 @@ export default defineComponent({
             }
         });
 
-        watch(
-            () => props.of,
-            () => {
-                overrides.value = {};
-                load();
+        /** Show the story with the args of the address: the ones of the story, back in the history, or none. */
+        const show = () => {
+            overrides.value = parseJsonObject(new URLSearchParams(location.search).get('args'));
+            load();
+        };
+        watch(id, show);
+
+        // The title of the page of the stories is the one of its story: VitePress sets it only when the page changes.
+        watch(entry, (current) => {
+            if (current && !props.of) {
+                document.title = `${current.title.split('/').at(-1)?.trim()} / ${current.name} | ${site.value.title}`;
             }
-        );
+        });
 
         onMounted(() => {
-            overrides.value = parseJsonObject(new URLSearchParams(location.search).get('args'));
             addEventListener('message', onMessage);
-            load();
+            loadPanel();
+            mounted.value = true;
+            if (props.of) {
+                show();
+            }
         });
         onBeforeUnmount(() => removeEventListener('message', onMessage));
 
         return () => {
             const current = entry.value;
             if (!current) {
-                return h('p', { class: 'vp-csf-pad' }, `Unknown story: ${props.of}`);
+                return mounted.value
+                    ? h('p', { class: 'vp-csf-pad' }, id.value ? `Unknown story: ${id.value}` : 'No story selected.')
+                    : null;
             }
             const args = { ...info.value?.args, ...overrides.value };
             const specs = info.value ? resolveControls(info.value.argTypes, args) : [];
@@ -158,7 +211,8 @@ export default defineComponent({
             const height = fixed ? (rotated.value ? preset.width : preset.height) : undefined;
             const filter = visions.find((item) => item.id === vision.value);
 
-            return h('div', { class: 'vp-csf-story-page' }, [
+            const collapsed = panelCollapsed.value;
+            return h('div', { class: ['vp-csf-story-page', collapsed && 'vp-csf-story-page-collapsed'] }, [
                 h('svg', { width: 0, height: 0, 'aria-hidden': 'true', class: 'vp-csf-filters' }, [
                     ...visions
                         .filter((item) => item.matrix)
@@ -168,9 +222,23 @@ export default defineComponent({
                             ])
                         ),
                 ]),
-                h('h1', { class: 'vp-csf-story-title' }, [
-                    h('span', { class: 'vp-csf-muted' }, `${current.title.split('/').join(' / ')} / `),
-                    current.name,
+                h('div', { class: 'vp-csf-story-header' }, [
+                    h('h1', { class: 'vp-csf-story-title' }, [
+                        h('span', { class: 'vp-csf-muted' }, `${current.title.split('/').join(' / ')} / `),
+                        current.name,
+                    ]),
+                    h(
+                        'button',
+                        {
+                            type: 'button',
+                            class: 'vp-csf-tools-toggle',
+                            'aria-pressed': collapsed ? 'false' : 'true',
+                            'aria-controls': 'vp-csf-panel',
+                            title: collapsed ? 'Show the tools' : 'Hide the tools',
+                            onClick: togglePanel,
+                        },
+                        [ToolsIcon(), 'Tools']
+                    ),
                 ]),
                 h('div', { class: ['vp-csf-stage', fixed && 'vp-csf-stage-viewport'] }, [
                     frameSrc.value
@@ -191,97 +259,105 @@ export default defineComponent({
                           })
                         : null,
                 ]),
-                h('aside', { class: 'vp-csf-panel', 'aria-label': 'Story tools' }, [
-                    Section({
-                        id: 'preview',
-                        label: 'Preview',
-                        actions: framePath.value
-                            ? h(
-                                  VPButton,
-                                  {
-                                      theme: 'alt',
-                                      href: framePath.value,
-                                      target: '_blank',
-                                      rel: 'noreferrer',
-                                  },
-                                  () => 'Open in a new tab'
-                              )
-                            : undefined,
-                        children: h('div', { class: 'vp-csf-tools' }, [
-                            ToolRow({
-                                label: 'Viewport',
-                                value: viewport.value,
-                                options: viewports.map((item) => ({ value: item.id, label: item.label })),
-                                onChange: (value) => {
-                                    viewport.value = value;
-                                },
-                                after:
-                                    viewport.value === 'responsive'
-                                        ? null
-                                        : h(
-                                              VPButton,
-                                              {
-                                                  type: 'button',
-                                                  theme: 'alt',
-                                                  'aria-pressed': rotated.value ? 'true' : 'false',
-                                                  onClick: () => {
-                                                      rotated.value = !rotated.value;
-                                                  },
-                                              },
-                                              () => 'Rotate'
-                                          ),
-                            }),
-                            ToolRow({
-                                label: 'Vision',
-                                value: vision.value,
-                                options: visions.map((item) => ({ value: item.id, label: item.label })),
-                                onChange: (value) => {
-                                    vision.value = value;
-                                },
-                            }),
-                            ...globalTypes.map((type) =>
-                                ToolRow({
-                                    label: type.label,
-                                    value: globals.value[type.id],
-                                    options: type.options,
-                                    onChange: (value) => setGlobal(type.id, value),
-                                })
-                            ),
-                        ]),
-                    }),
-                    Section({
-                        id: 'controls',
-                        label: 'Controls',
-                        actions: specs.length
-                            ? SectionAction({
-                                  label: 'Reset',
-                                  run: () => {
-                                      overrides.value = {};
-                                      syncArgs();
-                                  },
+                h(
+                    'aside',
+                    { id: 'vp-csf-panel', class: 'vp-csf-panel', 'aria-label': 'Story tools', hidden: collapsed },
+                    [
+                        Section({
+                            id: 'preview',
+                            label: 'Preview',
+                            actions: framePath.value
+                                ? h(
+                                      VPButton,
+                                      {
+                                          theme: 'alt',
+                                          href: framePath.value,
+                                          target: '_blank',
+                                          rel: 'noreferrer',
+                                      },
+                                      () => 'Open in a new tab'
+                                  )
+                                : undefined,
+                            children: h('div', { class: 'vp-csf-tools' }, [
+                                hasTool('viewport') &&
+                                    ToolRow({
+                                        label: 'Viewport',
+                                        value: viewport.value,
+                                        options: viewports.map((item) => ({ value: item.id, label: item.label })),
+                                        onChange: (value) => {
+                                            viewport.value = value;
+                                        },
+                                        after:
+                                            viewport.value === 'responsive'
+                                                ? null
+                                                : h(
+                                                      VPButton,
+                                                      {
+                                                          type: 'button',
+                                                          theme: 'alt',
+                                                          'aria-pressed': rotated.value ? 'true' : 'false',
+                                                          onClick: () => {
+                                                              rotated.value = !rotated.value;
+                                                          },
+                                                      },
+                                                      () => 'Rotate'
+                                                  ),
+                                    }),
+                                hasTool('vision') &&
+                                    ToolRow({
+                                        label: 'Vision',
+                                        value: vision.value,
+                                        options: visions.map((item) => ({ value: item.id, label: item.label })),
+                                        onChange: (value) => {
+                                            vision.value = value;
+                                        },
+                                    }),
+                                ...globalTypes
+                                    .filter((type) => hasTool(type.id))
+                                    .map((type) =>
+                                        ToolRow({
+                                            label: type.label,
+                                            value: globals.value[type.id],
+                                            options: type.options,
+                                            onChange: (value) => setGlobal(type.id, value),
+                                        })
+                                    ),
+                            ]),
+                        }),
+                        Section({
+                            id: 'controls',
+                            label: 'Controls',
+                            actions: specs.length
+                                ? SectionAction({
+                                      label: 'Reset',
+                                      run: () => {
+                                          overrides.value = {};
+                                          syncArgs();
+                                      },
+                                  })
+                                : undefined,
+                            children: renderControls(specs, args, setArg),
+                        }),
+                        source
+                            ? Section({
+                                  id: 'source',
+                                  label: 'Source',
+                                  // The styles of the code blocks of VitePress are the ones of its docs.
+                                  children: h('div', { class: 'vp-csf-source vp-doc' }, [
+                                      h(CodeBlock, { code: source, lang: 'html' }),
+                                  ]),
                               })
-                            : undefined,
-                        children: renderControls(specs, args, setArg),
-                    }),
-                    source
-                        ? Section({
-                              id: 'source',
-                              label: 'Source',
-                              // The styles of the code blocks of VitePress are the ones of its docs.
-                              children: h('div', { class: 'vp-csf-source vp-doc' }, [
-                                  h(CodeBlock, { code: source, lang: 'html' }),
-                              ]),
-                          })
-                        : null,
-                    AccessibilityPanel({
-                        result: axe.value,
-                        onRun: () => {
-                            axe.value = 'running';
-                            post({ type: 'csf:run-axe' });
-                        },
-                    }),
-                    TestsPanel({ entry: current }),
-                ]),
+                            : null,
+                        AccessibilityPanel({
+                            result: axe.value,
+                            onRun: () => {
+                                axe.value = 'running';
+                                post({ type: 'csf:run-axe' });
+                            },
+                        }),
+                        TestsPanel({ entry: current }),
+                    ]
+                ),
             ]);
         };
     },

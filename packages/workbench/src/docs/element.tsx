@@ -1,6 +1,6 @@
+import { entries, importers } from 'virtual:csf/index';
 import { globalTypes, title } from 'virtual:workbench/config';
 import DocsPage from 'virtual:workbench/docs-page';
-import { entries, importers } from 'virtual:workbench/index';
 import renderMdx from 'virtual:workbench/mdx-render';
 import { Component, customElement, listen, observe, property, state, type Template } from '@chialab/dna';
 import { type GlobalValues, normalizeGlobals } from '@chialab/vite-plugin-csf';

@@ -1,5 +1,5 @@
+import { entries, sources } from 'virtual:csf/index';
 import { globalParams, globalTypes, layout, title, visions } from 'virtual:workbench/config';
-import { entries, sources } from 'virtual:workbench/index';
 import { customElement, state, type Template } from '@chialab/dna';
 import { focusTrapBehavior, keyboardNavigationBehavior } from '@chialab/loock';
 import { BrowserHistory, type Request, type Response, Route, App as RoutedApp } from '@chialab/synapse';
@@ -348,7 +348,7 @@ export class App extends RoutedApp {
      * the click only toggles.
      */
     private toggleComponent(component: TocComponent): void {
-        const first = component.stories[0];
+        const first = component.entries[0];
         if (first && this.selected?.title !== component.title) {
             this.open(first);
         } else if (!this.expanded.delete(component.title)) {

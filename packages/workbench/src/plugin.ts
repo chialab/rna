@@ -13,7 +13,6 @@ import llmsPlugin, { type LlmsOptions } from '@chialab/vite-plugin-csf-llms';
 import { createProcessor, type ProcessorOptions } from '@mdx-js/mdx';
 import { normalizePath, type Plugin } from 'vite';
 import configPlugin, { type ConfigPluginOptions } from './config-plugin.ts';
-import indexerPlugin, { INDEXER_PLUGIN, type IndexerApi } from './indexer.ts';
 import type { MdxOptions } from './options.ts';
 import pagesPlugin, { APP_DIR } from './pages.ts';
 import prerenderPlugin from './prerender.ts';
@@ -43,7 +42,7 @@ const DOCS_PAGE_ID = 'virtual:workbench/docs-page';
 /** A module of the workbench, which its dependencies are resolved from. */
 const WORKBENCH_MODULE = fileURLToPath(import.meta.url);
 
-export interface WorkbenchOptions extends ConfigPluginOptions, Omit<CsfOptions, 'route'> {
+export interface WorkbenchOptions extends ConfigPluginOptions, Pick<CsfOptions, 'project'> {
     /** Globs of the stories modules, relative to the Vite root. */
     stories: string[];
     /**
@@ -202,8 +201,8 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
         : undefined;
     return [
         configPlugin(options),
-        csfPlugin({ project: options.project }),
-        indexerPlugin(options.stories, docs),
+        // The MDX pages are compiled in the browser, and the shell shows the source of the stories.
+        csfPlugin({ project: options.project, stories: options.stories, docs, pages: true, sources: true }),
         ...pagesPlugin({ title }),
         cemPlugin({ fileName: false, ...options.cem, sources: options.cem?.sources ?? [] }),
         ...mdxPlugins(options),
@@ -214,19 +213,7 @@ export default function workbench(options: WorkbenchOptions): Plugin[] {
                   prerenderPlugin({ order: options.config?.order, tags: options.config?.tags }),
               ]
             : []),
-        ...(options.tests
-            ? [
-                  testsPlugin(
-                      options.tests === true ? {} : options.tests,
-                      (config) =>
-                          (
-                              config.plugins.find((plugin) => plugin.name === INDEXER_PLUGIN)?.api as
-                                  | IndexerApi
-                                  | undefined
-                          )?.storiesIndex().importPaths ?? []
-                  ),
-              ]
-            : []),
+        ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
         {
             name: 'workbench-deps',
             config(config) {

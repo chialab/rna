@@ -1,5 +1,6 @@
+import { buildToc } from '@chialab/vite-plugin-csf/toc';
+import { entryLink } from './links.js';
 import { resolveConfig } from './options.js';
-import { buildToc } from './toc.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
@@ -24,7 +25,7 @@ export function pagerOf(entries, options) {
     const linkOf = (index) => {
         const component = components[index];
         const [first] = component?.entries ?? [];
-        return component && first ? { text: component.label, link: `${options.route}${first.id}` } : false;
+        return component && first ? { text: component.label, link: entryLink(options.route, first) } : false;
     };
     return new Map(
         components.flatMap((component, index) =>

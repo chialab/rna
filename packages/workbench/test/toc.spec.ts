@@ -31,12 +31,12 @@ describe('buildToc', () => {
         const toc = buildToc(entries);
         expect(toc.map((section) => section.label)).toEqual(['Interaction', 'Forms', 'Charts', 'Alpha', 'Zeta']);
         expect(toc[0]?.components.map((component) => component.label)).toEqual(['Button']);
-        expect(toc[0]?.components[0]?.stories).toHaveLength(2);
+        expect(toc[0]?.components[0]?.entries).toHaveLength(2);
         expect(toc[0]?.components[0]?.tags).toEqual(['stable']);
     });
 
     test('filters by every search token, on title and story name', () => {
-        expect(buildToc(entries, 'button icon')[0]?.components[0]?.stories.map((story) => story.name)).toEqual([
+        expect(buildToc(entries, 'button icon')[0]?.components[0]?.entries.map((story) => story.name)).toEqual([
             'With icon',
         ]);
         expect(buildToc(entries, 'nothing')).toEqual([]);

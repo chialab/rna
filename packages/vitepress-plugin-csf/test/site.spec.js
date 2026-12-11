@@ -34,23 +34,25 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
     /** @param {string} file */
     const output = (file) => readFile(join(root, '.vitepress/dist', file), 'utf-8');
 
-    it('writes a page for every docs page and every story', async () => {
+    it('writes a page for every docs page and one for the stories', async () => {
         const docs = await output('components/fixture-button--docs.html');
         expect(docs).toContain('data-story="fixture-button--primary-action"');
-        expect(docs).toContain('href="/components/fixture-button--primary-action.html"');
-        // The source of the stories and the API of the element are in the HTML of the page, from its markdown.
-        expect(docs).toMatch(
-            /<details class="vp-csf-canvas-source">[\s\S]*<pre class="vp-csf-canvas-source-code"><code>&lt;button&gt;Save&lt;\/button&gt;<\/code><\/pre>[\s\S]*<\/details>/
-        );
-        // Not highlighted: the site builds without highlighting the source of every story.
+        expect(docs).toContain('href="/components/story.html#fixture-button--primary-action"');
+        // The source of the stories is not in the docs pages; the API of the element is in their HTML, from its markdown.
+        expect(docs).not.toContain('&lt;button&gt;Save&lt;/button&gt;');
         expect(docs).not.toContain('language-tsx');
         expect(docs).toMatch(/class="vp-csf-argtypes-markdown"[\s\S]*<strong>Properties<\/strong>[\s\S]*variant/);
         // Not in the outline of the page: the theme replaces the API once it runs.
         expect(docs).not.toMatch(/<h\d[^>]* id="properties"/);
-        const story = await output('components/fixture-button--danger.html');
-        expect(story).toContain('class="vp-csf-story-page"');
-        expect(story).toContain('aria-label="Story tools"');
+        // The story is the hash of the address: the page shows it in the browser.
+        const story = await output('components/story.html');
         expect(story).not.toContain('class="VPDoc');
+        const pages = await readdir(join(root, '.vitepress/dist/components'));
+        expect(pages.filter((name) => name.endsWith('.html')).sort()).toEqual([
+            'fixture-button--docs.html',
+            'foundations-colors--docs.html',
+            'story.html',
+        ]);
     });
 
     it('links the previous and the next component in the footer of a docs page, not its stories', async () => {
@@ -67,27 +69,37 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         const index = await output(`assets/chunks/${file}`);
         expect(index).toContain('"/components/fixture-button--docs.html#button"');
         expect(index).toContain('"title":"Button / Danger"');
-        expect(index).toContain('"/components/fixture-button--danger.html#');
+        expect(index).toContain('"/components/story.html#fixture-button--danger"');
         expect(index).toContain('["danger",');
         expect(index).not.toContain('fixture-button--hidden');
         // The API of the elements, from the plain markdown, in the sections of the page.
         expect(index).toContain('["variant",');
+        // The sources of the stories, as text.
+        expect(index).toContain('["save",');
         expect(index).not.toMatch(/fixture-button--docs\.html#(properties|npm)/);
     });
 
     it('writes the sidebar of the section of the page only, with the badges of its tags', async () => {
         const html = await output('components/fixture-button--docs.html');
         const sidebar = html.slice(html.indexOf('class="VPSidebar'));
-        expect(sidebar).toContain('href="/components/fixture-button--primary-action.html"');
+        expect(sidebar).toContain('href="/components/story.html#fixture-button--primary-action"');
         expect(sidebar).toContain('<span class="VPBadge warning">Beta</span>');
         expect(sidebar).not.toContain('Foundations');
         expect(sidebar).not.toContain('fixture-button--hidden');
     });
 
-    it('writes the markdown of every docs page, for the "Copy as Markdown" button', async () => {
-        const markdown = await output('docs/fixture-button--docs.md');
+    it('gives vitepress-plugin-llms the markdown of the docs pages, with the sources of the stories', async () => {
+        const markdown = await output('components/fixture-button--docs.md');
         expect(markdown).toContain('# Button');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n<button>Save</button>\n```');
+        expect(markdown).toContain('**Properties**');
         expect(markdown).not.toContain('<Story');
+        expect(await output('llms.txt')).toContain('[Button](/components/fixture-button--docs.md)');
+        await expect(output('components/story.md')).rejects.toThrow();
+        // The site leaves the content for the machines out.
+        const html = await output('components/fixture-button--docs.html');
+        expect(html).not.toContain('llm-only');
+        expect(html).not.toContain('&lt;button&gt;Save&lt;/button&gt;');
     });
 
     it('writes the frame of the stories, with the styles of the stories and without the ones of the site', async () => {
@@ -138,7 +150,8 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             const framed = tab.frameLocator('[data-story="fixture-button--framed"] iframe');
             await expect(framed.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Framed');
             await tab.getByRole('link', { name: 'Open Primary Action' }).click();
-            await tab.waitForURL('**/components/fixture-button--primary-action.html');
+            await tab.waitForURL('**/components/story.html#fixture-button--primary-action');
+            await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
             expect(errors).toEqual([]);
         });
 
@@ -151,7 +164,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         });
 
         it('shows a story in a frame, with its controls in the address of the page', async () => {
-            const { tab, errors } = await page('/components/fixture-button--danger.html');
+            const { tab, errors } = await page('/components/story.html#fixture-button--danger');
             const frame = tab.frameLocator('iframe.vp-csf-frame');
             await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Delete');
             const control = tab.getByLabel('label', { exact: true });
@@ -159,6 +172,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await control.fill('Remove');
             await frame.getByRole('button', { name: 'Remove' }).waitFor({ timeout: 10_000 });
             expect(JSON.parse(new URL(tab.url()).searchParams.get('args') ?? '')).toEqual({ label: 'Remove' });
+            expect(new URL(tab.url()).hash).toBe('#fixture-button--danger');
             // The source of the story rendered with the args, in a code block of VitePress.
             await tab.locator('.vp-csf-section', { hasText: 'Source' }).locator('summary').click();
             await expect(tab.locator('.vp-csf-source div.language-html code').textContent()).resolves.toBe(
@@ -166,15 +180,43 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             );
             // Highlighted by Shiki, with the colors of the light and of the dark theme of VitePress.
             await tab.locator('.vp-csf-source code span[style*="--shiki-dark"]').first().waitFor({ timeout: 10_000 });
-            // The styles of the site stay out of the frame.
+            // The frame has the fonts and the variables of VitePress, as its pages, but not the styles of the site.
             await expect(
                 frame.locator('body').evaluate((body) => getComputedStyle(body).getPropertyValue('--vp-c-bg'))
-            ).resolves.toBe('');
+            ).resolves.toBe('#fff');
+            await expect(
+                frame
+                    .locator('body')
+                    .evaluate(() =>
+                        [...document.styleSheets].some((sheet) =>
+                            [...sheet.cssRules].some((rule) => rule.cssText.includes('.vp-doc'))
+                        )
+                    )
+            ).resolves.toBe(false);
+            expect(errors).toEqual([]);
+        });
+
+        it('shows the tools of the configuration, in a panel that collapses', async () => {
+            const { tab, errors } = await page('/components/story.html#fixture-button--danger');
+            await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
+            const panel = tab.locator('#vp-csf-panel');
+            await expect(panel.getByLabel('Viewport').count()).resolves.toBe(1);
+            await expect(panel.getByLabel('Theme').count()).resolves.toBe(1);
+            await expect(panel.getByLabel('Motion').count()).resolves.toBe(0);
+            const toggle = tab.getByRole('button', { name: 'Tools' });
+            await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('true');
+            await toggle.click();
+            await expect(panel.isVisible()).resolves.toBe(false);
+            // For every page.
+            await tab.reload();
+            await expect(toggle.getAttribute('aria-pressed')).resolves.toBe('false');
+            await toggle.click();
+            await expect(panel.isVisible()).resolves.toBe(true);
             expect(errors).toEqual([]);
         });
 
         it('checks the accessibility of a story', async () => {
-            const { tab, errors } = await page('/components/fixture-button--danger.html');
+            const { tab, errors } = await page('/components/story.html#fixture-button--danger');
             await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
             // Closed by default: its actions are at the end of its content.
             const section = tab.locator('.vp-csf-section', { hasText: 'Accessibility' });
@@ -191,6 +233,24 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             const text = await sidebar.innerText();
             expect(text.indexOf('Foundations')).toBeLessThan(text.indexOf('Fixture'));
             await expect(sidebar.getByRole('link', { name: 'Primary Action' }).count()).resolves.toBe(1);
+            expect(errors).toEqual([]);
+        });
+
+        it('shows the story of the link of the sidebar in the same page, with its component open', async () => {
+            const { tab, errors } = await page('/components/story.html#fixture-button--danger');
+            const frame = tab.frameLocator('iframe.vp-csf-frame');
+            await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Delete');
+            const sidebar = tab.locator('.VPSidebar');
+            const active = sidebar.locator('.is-active > .item > a');
+            await expect(active.getAttribute('href')).resolves.toBe('/components/story.html#fixture-button--danger');
+            await sidebar.getByRole('link', { name: 'Primary Action' }).click();
+            await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Save');
+            await expect(active.getAttribute('href')).resolves.toBe(
+                '/components/story.html#fixture-button--primary-action'
+            );
+            await expect(tab.title()).resolves.toMatch(/^Button \/ Primary Action \|/);
+            await tab.goBack();
+            await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Delete');
             expect(errors).toEqual([]);
         });
 

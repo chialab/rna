@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { docsMarkdown, forgetDocs, takeDocsMarkdown } from './docs.js';
-import { indexOf, markdownPlugins, resolveConfig } from './options.js';
+import { docsPage, forgetDocs, isDev, machineMarkdown } from './docs.js';
+import { csfPlugins, resolveConfig } from './options.js';
+import { withPager } from './pager.js';
 
 /**
  * @import { Plugin } from 'vite'
@@ -15,7 +17,6 @@ import { indexOf, markdownPlugins, resolveConfig } from './options.js';
 export const PREVIEW_PAGE = '__csf/preview.html';
 
 const CONFIG_ID = 'virtual:vitepress-plugin-csf/config';
-const INDEX_ID = 'virtual:vitepress-plugin-csf/index';
 const THEME_ID = 'virtual:vitepress-plugin-csf/theme.css';
 const EMPTY_THEME = normalizePath(fileURLToPath(new URL('./preview/empty.css', import.meta.url)));
 const PREVIEW_MAIN = normalizePath(fileURLToPath(new URL('./preview/main.js', import.meta.url)));
@@ -90,32 +91,88 @@ function moduleStyles(moduleInfo, entry, styles) {
     return css.join('\n');
 }
 
-const MARKDOWN_PAGE = /^docs\/([^/]+)\.md$/;
+/** The placeholder of a docs page in the dynamic route (`docsPlaceholder` of `index.js`). */
+const DOCS_PLACEHOLDER = /<!-- @csf-docs (\{.*?\}) -->/;
+
+/** The content of a page for the machines only: `vitepress-plugin-llms` writes it in the markdown of the page. */
+const LLM_ONLY = /\n?<llm-only>[\s\S]*?<\/llm-only>\n?/g;
+
+/** The name of the plugin of `vitepress-plugin-llms`, which reads the pages after this one. */
+const LLMS_PLUGIN = 'vitepress-plugin-llms';
 
 /**
- * The source of `virtual:vitepress-plugin-csf/index`: the entries of the globs of the stories and of the docs (the
- * `?csf` imports of `@chialab/vite-plugin-csf`), every entry once.
+ * The docs pages of the dynamic route, filled when VitePress compiles them (after the plugin of its dynamic routes
+ * loads them, before its plugin compiles the markdown), and the assets of their markdown. Their content for the
+ * machines (`<llm-only>`) is left to `vitepress-plugin-llms`, after this plugin in the plugins of the site; without it,
+ * it is left out.
  * @param {ResolvedOptions} options
+ * @returns {Plugin}
  */
-function indexModule(options) {
-    const globs = [...options.docs, ...options.stories].map(
-        (glob) => `${normalizePath(resolve(options.root, glob))}?csf`
-    );
-    return `${globs.map((glob, i) => `import * as index${i} from ${literal(glob)};`).join('\n')}
+const pagesPlugin = (options) => {
+    let llms = false;
+    return {
+        name: 'vitepress-plugin-csf:pages',
 
-const indexes = [${globs.map((_, i) => `index${i}`).join(', ')}];
-export const entries = [...new Map(indexes.flatMap((index) => index.entries).map((entry) => [entry.id, entry])).values()];
-export const importers = Object.assign({}, ...indexes.map((index) => index.importers));
-`;
-}
+        enforce: 'pre',
+
+        configResolved(config) {
+            llms = config.plugins.some((plugin) => plugin.name === LLMS_PLUGIN);
+        },
+
+        resolveId: {
+            filter: { id: /^\/[^/@]/ },
+            handler(id, importer) {
+                // The markdown of a page, rendered from the root of the project, links its assets from there (the URLs of
+                // the dev server of the markdown): they are found there when the site does not have them.
+                if (!importer?.endsWith('.md')) {
+                    return;
+                }
+                const path = id.split(/[?#]/)[0] ?? id;
+                const { root, publicDir } = this.environment.config;
+                const file = resolve(options.root, path.slice(1));
+                if (
+                    existsSync(file) &&
+                    !existsSync(resolve(root, path.slice(1))) &&
+                    !(publicDir && existsSync(resolve(publicDir, path.slice(1))))
+                ) {
+                    return `${normalizePath(file)}${id.slice(path.length)}`;
+                }
+            },
+        },
+
+        transform: {
+            filter: { id: /\.md$/, code: '<!-- @csf-docs ' },
+            async handler(code) {
+                const match = code.match(DOCS_PLACEHOLDER);
+                if (!match) {
+                    return;
+                }
+                const { id, pager } = JSON.parse(/** @type {string} */ (match[1]));
+                const page = (await docsPage(options, id)) ?? '';
+                const markdown = withPager(llms ? page : page.replace(LLM_ONLY, '\n'), pager);
+                // The front matter of the page goes first, after the parameters that the plugin of the dynamic routes
+                // put in front of the content.
+                const start = code.indexOf('__VP_PARAMS_END__');
+                const head = start === -1 ? '' : code.slice(0, start + '__VP_PARAMS_END__'.length);
+                const rest = code.slice(head.length).replace(match[0], () => '');
+                const frontmatter = markdown.match(/^---\n[\s\S]*?\n---\n/)?.[0] ?? '';
+                return {
+                    code: `${head}${frontmatter}${rest.trim() ? `${rest}\n` : ''}${markdown.slice(frontmatter.length)}`,
+                    map: null,
+                };
+            },
+        },
+    };
+};
 
 /**
  * CSF and MDX in a VitePress site, as plugins of its Vite:
  * - `virtual:vitepress-plugin-csf/config`: the CSF configuration, with its defaults, and the route of the pages;
- * - `virtual:vitepress-plugin-csf/index`: the entries of the stories and of the docs;
  * - `virtual:vitepress-plugin-csf/theme.css`: the stylesheet of the stories;
- * - the page of the frame of the stories (`__csf/preview.html`) and the markdown of the docs pages (`docs/<id>.md`);
- * - the stories (`@chialab/vite-plugin-csf`), the analysis of the elements (`@chialab/vite-plugin-cem`) and the tests.
+ * - the page of the frame of the stories (`__csf/preview.html`);
+ * - the docs pages of the dynamic route, with their content for `vitepress-plugin-llms` (`<llm-only>`);
+ * - the stories and their index, `virtual:csf/index` (`@chialab/vite-plugin-csf`), the analysis of the elements
+ *   (`@chialab/vite-plugin-cem`) and the tests.
  * @param {ResolvedOptions} options
  * @returns {Plugin[]}
  */
@@ -125,11 +182,12 @@ export default function (options) {
     let preview;
     /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
     const styles = new Map();
-    /** @type {Promise<Map<string, string>> | undefined} */
-    let markdown;
+    /** The markdown of a docs page in the dev server: `<route><id>.md`. */
+    const markdownPage = new RegExp(`^${options.route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^/]+)\\.md$`);
 
     return [
-        ...markdownPlugins(options),
+        ...csfPlugins(options, true),
+        pagesPlugin(options),
         {
             name: 'vitepress-plugin-csf',
 
@@ -170,20 +228,13 @@ export default function (options) {
             },
 
             resolveId: {
-                filter: { id: [new RegExp(`^${CONFIG_ID}$`), new RegExp(`^${INDEX_ID}$`)] },
+                filter: { id: new RegExp(`^${CONFIG_ID}$`) },
                 handler: (id) => `\0${id}`,
             },
 
             load: {
-                filter: { id: [new RegExp(`^\0${CONFIG_ID}$`), new RegExp(`^\0${INDEX_ID}$`)] },
-                handler(id) {
-                    if (id === `\0${INDEX_ID}`) {
-                        // The pages are rendered in Node with the entries only: the stories are imported in the
-                        // browser, and their modules (and the libraries of the components) stay out of the server.
-                        return this.environment.config.consumer === 'server'
-                            ? `export const entries = ${literal(indexOf(options).entries)};\nexport const importers = {};\n`
-                            : indexModule(options);
-                    }
+                filter: { id: new RegExp(`^\0${CONFIG_ID}$`) },
+                handler() {
                     return Object.entries({ ...config, route: options.route, tests: !!options.tests })
                         .map(
                             ([key, value]) =>
@@ -197,6 +248,14 @@ export default function (options) {
                 // Before the middleware of VitePress, which answers every page with the ones of the site.
                 server.middlewares.use(async (request, response, next) => {
                     const { base } = server.config;
+                    if (request.url?.startsWith(`${base}@localSearchIndex`)) {
+                        // The local search of VitePress loads its index as `@localSearchIndex<locale>?v=<n>`, which Vite
+                        // caches for a year as a versioned dependency, and `n` starts again from 1 with every server:
+                        // the browser would keep the index of the first server it saw.
+                        const setHeader = response.setHeader.bind(response);
+                        response.setHeader = (name, value) =>
+                            setHeader(name, name.toLowerCase() === 'cache-control' ? 'no-cache' : value);
+                    }
                     /** @type {string} */
                     let pathname;
                     try {
@@ -215,14 +274,16 @@ export default function (options) {
                             );
                             return;
                         }
-                        const id = path.match(MARKDOWN_PAGE)?.[1];
-                        const markdown = id ? await docsMarkdown(options, id) : undefined;
+                        // The markdown of a docs page (`<route><id>.md`), which `vitepress-plugin-llms` writes only in a
+                        // build: rendered when it is asked. Not when the client of VitePress imports the page as a module.
+                        const asModule = request.headers['sec-fetch-dest'] === 'script' || pathname !== request.url;
+                        const page = isDev() && !asModule ? `/${path}`.match(markdownPage)?.[1] : undefined;
+                        const markdown = page ? await docsPage(options, page) : undefined;
                         if (markdown !== undefined) {
-                            response.setHeader('Content-Type', 'text/plain; charset=utf-8');
-                            response.end(markdown);
+                            response.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+                            response.end(machineMarkdown(markdown));
                             return;
                         }
-
                         next();
                     } catch (error) {
                         next(error);
@@ -234,10 +295,6 @@ export default function (options) {
                 // VitePress builds the client and the server one at a time: only the client has the page of the frame.
                 if (this.environment.config.consumer === 'client' && this.environment.mode === 'build') {
                     preview = this.emitFile({ type: 'chunk', id: PREVIEW_MAIN, name: 'csf-preview' });
-                    // The plain markdown of the docs pages comes from the render of the dynamic route, else from a
-                    // build of its own, alongside the client.
-                    markdown = takeDocsMarkdown(options);
-                    markdown.catch(() => {});
                 }
             },
 
@@ -255,6 +312,12 @@ export default function (options) {
                 // After the styles of the bundle are written.
                 order: 'post',
                 async handler(_, bundle) {
+                    if (this.environment.config.consumer === 'server' && this.environment.mode === 'build') {
+                        // The server, built after the client, has compiled its pages with the render too: the next
+                        // build renders them again.
+                        forgetDocs(options);
+                        return;
+                    }
                     if (!preview) {
                         return;
                     }
@@ -279,19 +342,9 @@ export default function (options) {
                     });
                     preview = undefined;
                     styles.clear();
-                    const pages = markdown;
-                    markdown = undefined;
-                    const plain = await (pages ?? takeDocsMarkdown(options));
-                    // The search of the client is indexed by now: the next build renders the pages again.
-                    forgetDocs(options);
-                    for (const [id, source] of plain) {
-                        this.emitFile({ type: 'asset', fileName: `docs/${id}.md`, source });
-                    }
                 },
             },
         },
-        ...(options.tests
-            ? [testsPlugin(options.tests === true ? {} : options.tests, () => indexOf(options).importPaths)]
-            : []),
+        ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
     ];
 }

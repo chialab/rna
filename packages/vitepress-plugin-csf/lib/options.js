@@ -19,8 +19,15 @@ import { normalizePath } from 'vite';
  */
 
 /**
+ * The tools of the preview of a story, by id: `viewport`, `vision` and the ids of the globals (`theme`, `direction`,
+ * `motion`…). A tool set to `false` is not shown; a global without its tool has its default value, so the `auto` theme
+ * follows the appearance of the site: `{ theme: false }` leaves the theme of the stories to the toggle of VitePress.
+ * @typedef {Record<string, boolean>} Tools
+ */
+
+/**
  * What the site shows of the stories.
- * @typedef {PreviewConfig<Tag>} SiteConfig
+ * @typedef {PreviewConfig<Tag> & { tools?: Tools }} SiteConfig
  */
 
 /**
@@ -78,7 +85,7 @@ export function resolveOptions(options) {
  * @returns {Required<SiteConfig>}
  */
 export const resolveConfig = (config = {}) =>
-    withDefaults(/** @type {Partial<Required<SiteConfig>>} */ (config), PREVIEW_DEFAULTS);
+    withDefaults(/** @type {Partial<Required<SiteConfig>>} */ (config), { ...PREVIEW_DEFAULTS, tools: {} });
 
 /**
  * A glob relative to `root` as an absolute one, also when it is a negation (`!` and the glob).
@@ -89,20 +96,52 @@ export const resolveConfig = (config = {}) =>
 export const absoluteGlob = (root, glob) =>
     glob.startsWith('!') ? `!${normalizePath(resolve(root, glob.slice(1)))}` : normalizePath(resolve(root, glob));
 
+/** The key of the plugins of the analysis of the elements on `globalThis`. */
+const CEM_PLUGINS = Symbol.for('@chialab/vitepress-plugin-csf/cem');
+
 /**
- * The plugins of the markdown of the pages: the stories, and the analysis of the elements for `<ArgTypes>`.
+ * The plugin of the analysis of the elements of every site, by its options: one for the markdown of the pages and for
+ * the site, which analyze the same sources once. On `globalThis`, for VitePress loads the config and the dynamic route
+ * as two modules.
+ * @type {Map<string, Plugin>}
+ */
+const cemPlugins = Reflect.get(globalThis, CEM_PLUGINS) ?? new Map();
+Reflect.set(globalThis, CEM_PLUGINS, cemPlugins);
+
+/**
+ * The plugin of the analysis of the elements of a site.
  * @param {ResolvedOptions} options
+ * @param {string[]} sources The absolute globs of the sources.
+ */
+function cemPluginOf(options, sources) {
+    // The functions of the options (the plugins of the analyzer, the module paths) are part of the key by their code.
+    const key = JSON.stringify([options.root, options.cem, sources], (_, value) =>
+        typeof value === 'function' ? String(value) : value
+    );
+    let plugin = cemPlugins.get(key);
+    if (!plugin) {
+        plugin = cemPlugin({ fileName: false, ...options.cem, sources });
+        cemPlugins.set(key, plugin);
+    }
+    return plugin;
+}
+
+/**
+ * The plugins of the stories (with the index of the site, with `index`) and of the analysis of the elements: of the
+ * site, and of the markdown of the pages (`<Canvas>`, `<ArgTypes>`). The analysis is the same for both.
+ * @param {ResolvedOptions} options
+ * @param {boolean} [index]
  * @returns {Plugin[]}
  */
-export function markdownPlugins(options) {
+export function csfPlugins(options, index = false) {
+    // Vite resolves the globs from its root: the source folder of the site.
+    const absolute = (/** @type {string[]} */ globs) => globs.map((glob) => absoluteGlob(options.root, glob));
     return [
-        csfPlugin({ project: options.project && resolve(options.root, options.project) }),
-        cemPlugin({
-            fileName: false,
-            ...options.cem,
-            // Vite resolves them from its root: the source folder of the site.
-            sources: (options.cem?.sources ?? []).map((glob) => absoluteGlob(options.root, glob)),
+        csfPlugin({
+            project: options.project && resolve(options.root, options.project),
+            ...(index ? { stories: absolute(options.stories), docs: absolute(options.docs) } : {}),
         }),
+        cemPluginOf(options, absolute(options.cem?.sources ?? [])),
     ];
 }
 
@@ -118,7 +157,7 @@ export const renderOptions = (options, input) => ({
     input,
     blocks: options.blocks,
     noExternal: options.markdown?.noExternal,
-    plugins: [...(options.markdown?.plugins ?? []), ...markdownPlugins(options)],
+    plugins: [...(options.markdown?.plugins ?? []), ...csfPlugins(options)],
 });
 
 /**

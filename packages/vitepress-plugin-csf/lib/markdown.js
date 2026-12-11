@@ -1,4 +1,8 @@
-import { ArgTypes as MarkdownArgTypes, storyOf } from '@chialab/vite-plugin-csf/markdown/blocks';
+import {
+    ArgTypes as MarkdownArgTypes,
+    Canvas as MarkdownCanvas,
+    storyOf,
+} from '@chialab/vite-plugin-csf/markdown/blocks';
 import { renderToString } from '@chialab/vite-plugin-csf/markdown/render';
 
 /**
@@ -64,23 +68,18 @@ const withContent = (name, attributes, markdown) =>
         : `\n<${name} ${attributes} />\n`;
 
 /**
- * The source of a story as HTML: not a code block of the markdown, which VitePress would highlight, for every story of
- * every page of the site. `v-pre`, for Vue not to read its `{{ }}`.
- * @param {string} source
- */
-const sourceHtml = (source) =>
-    `<pre v-pre class="vp-csf-canvas-source-code"><code>${source.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</code></pre>`;
-
-/**
- * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme), with its source.
+ * `<Canvas of={Stories.Primary} />`: the story live (`<Story>` of the theme). Its name and its source are for the
+ * machines only (`<llm-only>`, which `vitepress-plugin-llms` writes in the markdown of the page and the site leaves
+ * out): the page of the story shows them, with its args.
  * @param {{ of?: CanvasStory }} props
  */
 export const Canvas = ({ of }) => {
     if (!of) {
         return null;
     }
-    const { id, source } = storyOf(of);
-    return withContent('Story', `of="${attribute(id)}"`, source ? sourceHtml(source) : null);
+    const source = /** @type {string | null} */ (MarkdownCanvas({ of }))?.trim();
+    const story = `\n<Story of="${attribute(storyOf(of).id)}" />\n`;
+    return source ? `${story}\n<llm-only>\n\n${source}\n\n</llm-only>\n` : story;
 };
 
 /**

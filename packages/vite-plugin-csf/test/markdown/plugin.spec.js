@@ -1,11 +1,15 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
 import { createBuilder, createServer, normalizePath } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
-import markdownPlugin, { MARKDOWN_ENVIRONMENT, renderPageVariants } from '../../lib/markdown/index.js';
+import markdownPlugin, {
+    createPageRenderer,
+    MARKDOWN_ENVIRONMENT,
+    renderPageVariants,
+} from '../../lib/markdown/index.js';
 import csfPlugin from '../../lib/plugin.js';
 
 const fixture = fileURLToPath(new URL('../fixture/markdown', import.meta.url));
@@ -61,21 +65,21 @@ describe('markdown of the MDX docs', async () => {
         expect(markdown).toContain('<button>Save</button>');
     });
 
-    it('labels the source of a story with its name, or the name of its export', () => {
-        expect(markdown).toContain('```tsx [Primary Action]\n<button>Save</button>\n```');
-        expect(markdown).toContain('```tsx [Second button]\n<button>Cancel</button>\n```');
+    it('writes the name of a story, or the name of its export, as a heading before its source', () => {
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n<button>Save</button>\n```');
+        expect(markdown).toContain('#### Second button\n\n```tsx\n<button>Cancel</button>\n```');
     });
 
     it('renders a story without a render with the one of its meta', () => {
-        expect(markdown).toContain('```tsx [Danger]\n<button>Delete</button>\n```');
+        expect(markdown).toContain('#### Danger\n\n```tsx\n<button>Delete</button>\n```');
     });
 
     it('composes the story: its render reads the parameters, its decorators apply', () => {
-        expect(markdown).toContain('```tsx [With Parameters]\n<div><button>Parameter</button></div>\n```');
+        expect(markdown).toContain('#### With Parameters\n\n```tsx\n<div><button>Parameter</button></div>\n```');
     });
 
     it('writes a source with a code fence in a longer fence', () => {
-        expect(markdown).toContain('````tsx [Markdown]\n```js\nconsole.log(1);\n```\n````');
+        expect(markdown).toContain('#### Markdown\n\n````tsx\n```js\nconsole.log(1);\n```\n````');
     });
 
     it('writes a code group as a heading for every tab', () => {
@@ -197,7 +201,7 @@ describe('the build of the app', () => {
 
     it('builds the markdown with the other environments', async () => {
         const [markdown] = await buildApp((builder) => builder.buildApp());
-        expect(markdown).toContain('```tsx [Primary Action]');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx');
     });
 
     it('builds the markdown when a buildApp of the project does not', async () => {
@@ -210,7 +214,7 @@ describe('the build of the app', () => {
         });
         // The buildApp of the project is kept.
         expect(called).toBe(true);
-        expect(markdown).toContain('```tsx [Primary Action]');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx');
     });
 
     it('fails when the markdown environment is never built', async () => {
@@ -287,13 +291,13 @@ describe('front matter', () => {
 describe('without the project annotations', () => {
     it('writes the stories without their source', async () => {
         const markdown = await build({}, []);
-        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
 
     it('writes the stories without their source with vite-plugin-csf and no project option', async () => {
         const markdown = await build({}, [csfPlugin()]);
-        expect(markdown).toContain('```tsx [Primary Action]\n\n```');
+        expect(markdown).toContain('#### Primary Action\n\n```tsx\n\n```');
         expect(markdown).not.toContain('<button>Save</button>');
     });
 });
@@ -357,7 +361,7 @@ describe('dev', () => {
                 join(fixture, 'button.mdx'),
                 join(fixture, 'missing.mdx'),
             ]);
-            expect(markdown).toContain('```tsx [Primary Action]\n<button>Save</button>\n```');
+            expect(markdown).toContain('#### Primary Action\n\n```tsx\n<button>Save</button>\n```');
             expect(markdown).toContain('### Element: `<fixture-button>`');
             expect(missing).toBeUndefined();
         } finally {
@@ -427,6 +431,39 @@ describe('dev, after a change', () => {
         } finally {
             Reflect.deleteProperty(globalThis, '__csfMarkdownRuns');
             await server.close();
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('a renderer that stays', () => {
+    it('renders the pages again with the modules whose files changed, and the variants', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        const renderer = await createPageRenderer({
+            root,
+            components: './site-blocks.js',
+            variants: { plain: null },
+        });
+        try {
+            const page = normalizePath(join(root, 'page.mdx'));
+            await writeFile(join(root, 'site-blocks.js'), 'export const LinkTo = () => "site link";\n');
+            await writeFile(join(root, 'value.js'), "export const value = 'one';\n");
+            await writeFile(
+                join(root, 'page.mdx'),
+                "import { value } from './value.js';\n\nValue: {value}\n\n<LinkTo>plain link</LinkTo>\n"
+            );
+            const first = await renderer.render({ page: 'page.mdx' });
+            expect(first.get('')?.get(page)).toContain('Value: one');
+            expect(first.get('')?.get(page)).toContain('site link');
+            expect(first.get('plain')?.get(page)).toContain('plain link');
+            // Another modification time, also on file systems that keep it in seconds.
+            await writeFile(join(root, 'value.js'), "export const value = 'two';\n");
+            await utimes(join(root, 'value.js'), new Date(), new Date(Date.now() + 5000));
+            const second = await renderer.render({ page: 'page.mdx' });
+            expect(second.get('')?.get(page)).toContain('Value: two');
+            expect(second.get('plain')?.get(page)).toContain('Value: two');
+        } finally {
+            await renderer.close();
             await rm(root, { recursive: true, force: true });
         }
     });

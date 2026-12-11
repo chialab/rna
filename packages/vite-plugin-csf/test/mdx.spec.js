@@ -2,7 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { buildDocsIndex, parseMdx } from '../lib/mdx.js';
+import { buildIndex, parseMdx } from '../lib/mdx.js';
+
+/**
+ * The docs entries of the index of the globs.
+ * @param {string} root
+ * @param {string[]} globs
+ */
+const buildDocsIndex = (root, globs) => buildIndex(root, globs).entries.filter((entry) => entry.type === 'docs');
 
 describe('parseMdx', () => {
     test('reads Meta of namespace imports, on one or more lines', () => {
@@ -103,7 +110,7 @@ import * as Fake from './fake.stories';
     });
 });
 
-describe('buildDocsIndex', () => {
+describe('docs entries of buildIndex', () => {
     test('indexes the MDX pages, with the title of their stories and their related modules', () => {
         const dir = mkdtempSync(join(tmpdir(), 'csf-mdx-'));
         try {

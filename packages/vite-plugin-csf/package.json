@@ -59,6 +59,10 @@
       "types": "./types/tests/protocol.d.ts",
       "default": "./lib/tests/protocol.js"
     },
+    "./toc": {
+      "types": "./types/toc.d.ts",
+      "default": "./lib/toc.js"
+    },
     "./vite": {
       "types": "./types/plugin.d.ts",
       "default": "./lib/plugin.js"

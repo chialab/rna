@@ -417,7 +417,7 @@ export default {
 | Block           | Markdown                                                                          |
 | --------------- | --------------------------------------------------------------------------------- |
 | `<Meta>`        | The front matter: title and category (from the title of the stories), tags, …     |
-| `<Canvas>`      | The source of the story, labeled with its name                                    |
+| `<Canvas>`      | The source of the story, after a `####` heading with its name                     |
 | `<ArgTypes>`    | The API of the element: properties, attributes, methods, events, slots, CSS, …    |
 | Code groups     | `::: code-group` of VitePress: a `####` heading for every tab                     |
 | Alerts          | `> [!NOTE]`, as they are                                                          |

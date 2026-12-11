@@ -1,7 +1,7 @@
 {
   "name": "@chialab/storybook-dna-vite",
   "type": "module",
-  "version": "10.0.13",
+  "version": "10.0.14",
   "description": "Storybook for DNA and Vite.",
   "exports": {
     ".": {
@@ -35,7 +35,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@chialab/cem-analyzer": "^0.1.9",
+    "@chialab/cem-analyzer": "^0.2.0",
     "@chialab/storybook-dna": "^10.1.7",
     "@chialab/vite-plugin-hmr-dna": "^4.2.0",
     "@storybook/builder-vite": "^10.0.0",

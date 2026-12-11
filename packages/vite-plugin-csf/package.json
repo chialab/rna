@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vite-plugin-csf",
   "type": "module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Component Story Format for any renderer: the types and the composition of the stories, their static index and their project annotations as Vite modules.",
   "exports": {
     ".": {
@@ -112,7 +112,7 @@
     }
   },
   "devDependencies": {
-    "@chialab/vite-plugin-cem": "^0.1.4",
+    "@chialab/vite-plugin-cem": "^0.2.0",
     "@mdx-js/mdx": "^3.1.1",
     "@types/mdast": "^4.0.4",
     "@types/react": "^19.3.0",

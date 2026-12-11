@@ -1,5 +1,12 @@
 # @chialab/cem-analyzer
 
+## 0.2.0
+
+### Minor Changes
+
+- f931d4b: The DNA plugins use the `defaultValue` option of a property as the `default` of its field and of its attribute when the property has no initializer, as for a property declared on a getter and a setter. Before, such a property had no default in the manifest. The initializer, when there is one, is still the default: it is the value of a new element.
+- d5f29ff: The DNA plugins store the `toAttribute` function of a property in the `serialize` field of its attribute, as the source of a plain JavaScript function expression that can be restored with `new Function(`return ${serialize}`)()`. Only inline functions that are self-contained are serialized: types are stripped, and functions using `this`, imports, module-level bindings or non-standard globals are skipped. Properties declared with `@property` on getters and setters now produce an attribute too, as the ones declared on fields already did.
+
 ## 0.1.9
 
 ### Patch Changes

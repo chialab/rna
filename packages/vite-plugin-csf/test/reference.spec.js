@@ -77,7 +77,7 @@ describe('buildReferenceIndex', () => {
         expect(section('states')?.items).toEqual([
             { name: 'busy', type: 'boolean', default: 'false', description: 'The busy state.', attribute: ':busy' },
         ]);
-        expect(reference?.sections.map((item) => item.id).slice(0, 3)).toEqual(['properties', 'attributes', 'states']);
+        expect(reference?.sections.map((item) => item.id).slice(0, 3)).toEqual(['properties', 'states', 'attributes']);
     });
 
     it('leaves empty sections out', () => {

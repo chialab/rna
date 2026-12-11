@@ -446,7 +446,7 @@ export default {
 | --------------- | --------------------------------------------------------------------------------- |
 | `<Meta>`        | The front matter: title and category (from the title of the stories), tags, …     |
 | `<Canvas>`      | The source of the story, after a `####` heading with its name                     |
-| `<ArgTypes>`    | The API of the element: properties, attributes, states, methods, events, slots, … |
+| `<ArgTypes>`    | The API of the element: properties, states, attributes, methods, events, slots, … |
 | Code groups     | `::: code-group` of VitePress: a `####` heading for every tab                     |
 | Alerts          | `> [!NOTE]`, as they are                                                          |
 | `<LinkTo>`      | Its label                                                                         |

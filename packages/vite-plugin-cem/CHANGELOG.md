@@ -1,5 +1,18 @@
 # @chialab/vite-plugin-cem
 
+## 0.2.0
+
+### Minor Changes
+
+- 135561d: The plugin can analyze the sources on demand, in dev and in builds. Before, it only ran in builds and analyzed the files of the bundle. With the new `sources` option (globs of the source files), it analyzes one module at a time and once for all the environments, discards the analysis when a source changes in dev, and gives the manifest to other plugins through its `api` (`manifest()`) and to the pages one element at a time: `virtual:custom-elements` exports the tag names (`keys`) and `load(tag)`, which imports the manifest of an element (its module, with its declaration and definition only). The types of the modules are in `@chialab/vite-plugin-cem/client`. `entrypoint`, `filter` and `tagNames` tune the analysis of the sources, and `fileName: false` emits no manifest file. Without `sources`, the plugin works as before.
+- aeac443: With `sources`, `virtual:custom-elements` exports `loaded(tag)`: the manifest of an element already loaded, at once, without awaiting `load`. `load` keeps the manifests it loads for `loaded`. In the server environments (for example the markdown of the docs), a module that defines elements of the sources, or imports a module of the sources, also imports the manifests of the elements of those modules, so `loaded` gives the manifest of every element whose module the page imported. The importers load them too, because a build may leave out a module of elements imported only for the definitions of its elements. The browser is unchanged: it loads a manifest only when it asks for it.
+
+### Patch Changes
+
+- Updated dependencies [f931d4b]
+- Updated dependencies [d5f29ff]
+  - @chialab/cem-analyzer@0.2.0
+
 ## 0.1.4
 
 ### Patch Changes

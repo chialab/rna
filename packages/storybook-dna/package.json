@@ -48,7 +48,7 @@
     "ts-dedent": "^2.0.0"
   },
   "devDependencies": {
-    "@chialab/cem-analyzer": "^0.1.4",
+    "@chialab/cem-analyzer": "^0.2.0",
     "@chialab/dna": "^4.0.0",
     "@types/node": "^26.4.0",
     "@types/react": "^19.2.18",

@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vite-plugin-cem",
   "type": "module",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Generate a Custom Elements Manifest with Vite, in builds and in dev, and give it to the pages one element at a time.",
   "exports": {
     ".": {
@@ -38,7 +38,7 @@
     "client.d.ts"
   ],
   "dependencies": {
-    "@chialab/cem-analyzer": "^0.1.8",
+    "@chialab/cem-analyzer": "^0.2.0",
     "custom-elements-manifest": "^2.1.0",
     "picomatch": "^4.0.7",
     "tinyglobby": "^0.2.17"

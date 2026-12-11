@@ -111,6 +111,13 @@ export function referenceOf(declaration) {
                 .map((member) => item(member)),
         },
         {
+            id: 'states',
+            title: 'States',
+            items: fields
+                .filter((member) => !member.static && isStateAttribute(member.attribute))
+                .map((member) => item(member)),
+        },
+        {
             id: 'attributes',
             title: 'Attributes',
             items: named((declaration.attributes ?? []).filter((attribute) => !isStateAttribute(attribute.name))),

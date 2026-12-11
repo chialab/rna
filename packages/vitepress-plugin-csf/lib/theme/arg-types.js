@@ -68,6 +68,13 @@ export default defineComponent({
                                     h('tr', [
                                         h('td', [
                                             h('code', item.name),
+                                            section.id === 'states' && item.attribute && item.attribute !== item.name
+                                                ? h('span', { class: 'vp-csf-muted' }, [
+                                                      ' (',
+                                                      h('code', item.attribute),
+                                                      ')',
+                                                  ])
+                                                : null,
                                             item.deprecated ? h(VPBadge, { type: 'danger', text: 'deprecated' }) : null,
                                         ]),
                                         h(

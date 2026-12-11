@@ -446,7 +446,7 @@ export default {
 | --------------- | --------------------------------------------------------------------------------- |
 | `<Meta>`        | The front matter: title and category (from the title of the stories), tags, …     |
 | `<Canvas>`      | The source of the story, after a `####` heading with its name                     |
-| `<ArgTypes>`    | The API of the element: properties, attributes, methods, events, slots, CSS, …    |
+| `<ArgTypes>`    | The API of the element: properties, states, attributes, methods, events, slots, … |
 | Code groups     | `::: code-group` of VitePress: a `####` heading for every tab                     |
 | Alerts          | `> [!NOTE]`, as they are                                                          |
 | `<LinkTo>`      | Its label                                                                         |
@@ -455,6 +455,7 @@ export default {
 The blocks read the modules of the other plugins of the config, which apply to the `markdown` environment too:
 
 - `<Canvas>` writes the source of a story with the adapter of the project annotations of [project annotations](#project-annotations) (`virtual:csf/project`, the `project` option of the plugin). Without the plugin, the stories have no source.
+- `<ArgTypes>` lists the properties reflected to an attribute that starts with `:` (like `:loading`, as a state of DNA can be) in a States section of their own, with their attribute: ``- **loading** `boolean` (attribute: `:loading`, default: `false`)``. They are not in the properties and the attributes.
 - `<ArgTypes>` reads the elements from `virtual:custom-elements` of [vite-plugin-cem](./vite-plugin-cem#elements-in-the-pages), with its `sources` option. Without the plugin, the block writes nothing.
 
 ## Viewers

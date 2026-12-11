@@ -164,3 +164,13 @@ export const renderOptions = (options, input) => ({
  * @returns {{ entries: IndexEntry[]; importPaths: string[] }}
  */
 export const indexOf = (options) => buildIndex(options.root, [...options.docs, ...options.stories]);
+
+/**
+ * The options of the markdown of the pages (`@chialab/vite-plugin-csf/markdown`) for the given options of the site, to
+ * render other pages with the configuration of the site, the READMEs of the packages for example: its root, blocks,
+ * packages to bundle and plugins, with the ones of the stories and of the analysis of the elements.
+ * @param {PreviewOptions} options
+ * @param {Record<string, string>} input The pages, by their name in the output.
+ * @returns {RenderPagesOptions}
+ */
+export const markdownOptions = (options, input) => renderOptions(resolveOptions(options), input);

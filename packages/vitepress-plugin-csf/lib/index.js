@@ -5,7 +5,7 @@ import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
 
 export { entryLink, entryPage } from './links.js';
-export { defineConfig, ROUTE, resolveOptions } from './options.js';
+export { defineConfig, markdownOptions, ROUTE, resolveOptions } from './options.js';
 export { searchRender } from './search.js';
 
 /**

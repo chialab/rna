@@ -1,8 +1,0 @@
-/*
- * The docs page: the theme of the project, and the styles of the workbench (`tailwind.css`, compiled with the package,
- * with the `wb` prefix). These are in a layer of their own, after the layers of the project: the order of their layers
- * (`theme`, `base`, `utilities`) does not depend on the layers that the theme of the project declares, which may have
- * the same names in another order.
- */
-@import 'virtual:workbench/theme.css';
-@import './tailwind.css' layer(workbench);

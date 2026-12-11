@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import testsPlugin from '@chialab/vite-plugin-csf/tests';
 import { literal } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
 import { postcssIsolateStyles } from 'vitepress';
@@ -205,7 +204,7 @@ const pagesPlugin = (options) => {
  * - the page of the frame of the stories (`__csf/preview.html`);
  * - the docs pages of the dynamic route, with their content for `vitepress-plugin-llms` (`<llm-only>`);
  * - the stories and their index, `virtual:csf/index` (`@chialab/vite-plugin-csf`), the analysis of the elements
- *   (`@chialab/vite-plugin-cem`) and the tests.
+ *   (`@chialab/vite-plugin-cem`).
  * @param {ResolvedOptions} options
  * @returns {Plugin[]}
  */
@@ -269,7 +268,7 @@ export default function (options) {
             load: {
                 filter: { id: new RegExp(`^\0${CONFIG_ID}$`) },
                 handler() {
-                    return Object.entries({ ...config, route: options.route, tests: !!options.tests })
+                    return Object.entries({ ...config, route: options.route })
                         .map(
                             ([key, value]) =>
                                 `export const ${key} = ${value === undefined ? 'undefined' : literal(value)};`
@@ -379,6 +378,5 @@ export default function (options) {
                 },
             },
         },
-        ...(options.tests ? [testsPlugin(options.tests === true ? {} : options.tests)] : []),
     ];
 }

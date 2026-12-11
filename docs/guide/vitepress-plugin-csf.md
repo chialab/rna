@@ -1,8 +1,8 @@
 # vitepress-plugin-csf
 
-The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. It is independent from the [workbench](./workbench.md): the shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
+The [CSF](https://storybook.js.org/docs/api/csf) stories and the MDX docs of web components as pages of a [VitePress](https://vitepress.dev/) site, with its default theme. The shared parts come from [`vite-plugin-csf`](./vite-plugin-csf.md#viewers), the package has the theme (Vue components and styles) and the plugin that wires them to the site.
 
-- One page for the stories (`/components/story#<id>`), with the story of the hash of its address: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the query of the address), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress), an [axe](https://github.com/dequelabs/axe-core) check and the unit tests.
+- One page for the stories (`/components/story#<id>`), with the story of the hash of its address: the story in a frame, sized by a viewport and filtered by a color vision, and a side panel with the globals, the controls (the args are in the query of the address), the source rendered with the args (in a code block of VitePress, highlighted in the browser with [Shiki](https://shiki.style) and the default themes of VitePress) and an [axe](https://github.com/dequelabs/axe-core) check.
 - A page for every MDX page, rendered to markdown with [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown): the stories are live, the API of the elements comes from [`vite-plugin-cem`](./vite-plugin-cem.md). In a build, the pages come from one build of the MDX pages, which runs while VitePress bundles the site; in the dev server, a page is rendered when it is opened, and rendered again only in the modules that changed.
 - The sidebar: sections, components and their entries, with the badges of the tags and the configured order. A section with a single page of the same name (`Home`) is that page. The footer of a docs page links the docs of the previous and of the next component, not the stories of the page: a page sets its own with `prev` and `next` in its front matter. The pages are built with the section of their component only, and the browser then shows the whole sidebar: the HTML of a page does not carry the links of the whole site.
 
@@ -74,7 +74,7 @@ export default paths(stories);
 
 :::
 
-The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route and the tests. The title, the logo, the navigation and the search are the ones of the config of VitePress.
+The default export is the plugins of the site, for `vite.plugins`: the stories, the analysis of the elements, the frame of the stories (`__csf/preview.html`), and the docs pages of the dynamic route. The title, the logo, the navigation and the search are the ones of the config of VitePress.
 
 `paths` is the dynamic route of the site: a page for every MDX page, at `/components/<id>`, and one page for the stories, at `/components/story`, which shows the story of the hash of its address (`/components/story#<id>`): the links of the sidebar, of the footer and of `<LinkTo>` go there, and switching story does not load a page. The site does not build a page for every story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
 
@@ -149,10 +149,6 @@ The modules the MDX pages import their blocks from. Default: `['@chialab/vitepre
 
 The path of the pages of the entries. Default: `/components/`.
 
-#### `tests`
-
-The tests of the stories, with the [test runner](./vite-plugin-csf.md#viewers) of `vite-plugin-csf`: `true`, or its options (the Vitest config, projects and browser). The dev server runs the tests; a build has no tests. A story without tests (no `vitest` field, in the story or in its meta) has no tests panel.
-
 #### `markdown`
 
 How the MDX pages are rendered to markdown, in Node, for the pages of the site: the options `plugins` and `noExternal` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown). The markdown is rendered by a Vite of its own, without the plugins of `vite.plugins`: give it the ones that the modules of the pages need (aliases, sub-imports, JSX, …), and the packages to bundle with the pages because they need those plugins.
@@ -212,4 +208,4 @@ export default defineConfig({
 
 ## Globals
 
-The globals are set in the side panel of the page of the stories and kept for every page, as in the workbench; the panel collapses with the "Tools" toggle of its header, also for every page. The header also links to the preview of the story in a new tab. Both buttons show an icon only, and their labels are for assistive technologies (`aria-label`). The `auto` theme follows the appearance of the site.
+The globals are set in the side panel of the page of the stories and kept for every page; the panel collapses with the "Tools" toggle of its header, also for every page. The header also links to the preview of the story in a new tab. Both buttons show an icon only, and their labels are for assistive technologies (`aria-label`). The `auto` theme follows the appearance of the site.

@@ -9,7 +9,6 @@ import { normalizePath } from 'vite';
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
  * @import { MarkdownOptions, RenderPagesOptions } from '@chialab/vite-plugin-csf/markdown'
  * @import { PreviewConfig, TagOptions } from '@chialab/vite-plugin-csf/config'
- * @import { TestsOptions } from '@chialab/vite-plugin-csf/tests'
  * @import { Plugin } from 'vite'
  */
 
@@ -44,7 +43,6 @@ import { normalizePath } from 'vite';
  * @property {string[]} [blocks] Modules the MDX pages import their blocks from. Default:
  * `@chialab/vitepress-plugin-csf/blocks`.
  * @property {string} [route] The path of the pages of the stories and of the docs. Default: `/components/`.
- * @property {boolean | TestsOptions} [tests] The tests of the stories, run by the dev server.
  * @property {Pick<MarkdownOptions, 'noExternal' | 'plugins'>} [markdown] How the MDX pages are rendered to markdown, in
  * Node: the Vite plugins that their modules need (the ones of the project: JSX, aliases, sub-imports, …) and the
  * packages bundled with them, because they need those plugins.

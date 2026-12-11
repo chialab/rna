@@ -160,7 +160,7 @@ export default defineConfig({
 
 ### Stories of `vite-plugin-csf`
 
-With `project`, the stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), with no Storybook: every story is composed with its meta and the project annotations (`composeStory`), so it gets the args, decorators and parameters of its meta, and it is rendered by the adapter of the project, like in the preview of the [workbench](./workbench.md). A story without `render` is rendered by the `render` of its meta or of the adapter.
+With `project`, the stories are the ones of [`vite-plugin-csf`](./vite-plugin-csf.md), with no Storybook: every story is composed with its meta and the project annotations (`composeStory`), so it gets the args, decorators and parameters of its meta, and it is rendered by the adapter of the project, like in the frame of a [VitePress](./vitepress-plugin-csf.md) site. A story without `render` is rendered by the `render` of its meta or of the adapter.
 
 ::: code-group
 
@@ -170,8 +170,8 @@ import csfVisualRegressionPlugin from '@chialab/vitest-csf-visual-regression';
 export default defineConfig({
     plugins: [
         csfVisualRegressionPlugin({
-            project: './workbench/project.ts',
-            previewFile: './workbench/visual-preview.ts',
+            project: './stories/project.ts',
+            previewFile: './stories/visual-preview.ts',
             include: ['src/**/*.stories.ts'],
         }),
     ],

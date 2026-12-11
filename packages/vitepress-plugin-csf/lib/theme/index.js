@@ -9,7 +9,6 @@ import { buildInitialSidebar, buildSidebar } from './sidebar.js';
 import { loadGlobals, onStorage, STORY_PATH, storyOfHash } from './state.js';
 import Story from './story.js';
 import StoryPage from './story-page.js';
-import { connectTests } from './tests.js';
 import { DesignToken, TokenGrid } from './tokens.js';
 
 /**
@@ -67,7 +66,6 @@ const Layout = defineComponent({
             showSidebar();
             loadGlobals();
             loadClosedSections();
-            connectTests();
             addEventListener('storage', onStorage);
         });
         onBeforeUnmount(() => {

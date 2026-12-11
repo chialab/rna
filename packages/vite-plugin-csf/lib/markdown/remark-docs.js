@@ -6,7 +6,7 @@
  * - GitHub-flavored alerts: a blockquote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or
  *   `[!CAUTION]`. They become `<Alert type="note">…</Alert>`.
  *
- * `CodeGroup` and `Alert` are not imported: every renderer of the docs (the workbench, and the markdown export) passes
+ * `CodeGroup` and `Alert` are not imported: every renderer of the docs passes
  * them to the page as MDX `components`.
  */
 

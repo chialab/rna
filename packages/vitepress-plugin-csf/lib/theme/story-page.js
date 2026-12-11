@@ -20,7 +20,6 @@ import {
     togglePanel,
     useStoryGlobals,
 } from './state.js';
-import { TestsPanel } from './tests.js';
 
 /**
  * @import { Args } from '@chialab/vite-plugin-csf'
@@ -87,8 +86,8 @@ const NewTabIcon = () =>
 
 /**
  * The page of a story: the story in a frame (sized by the viewport, filtered by the color vision),
- * and the side panel with the preview tools and the globals, the controls, the source, the accessibility
- * check and the tests. The args set in the controls are in the address of the page; the globals are for every page.
+ * and the side panel with the preview tools and the globals, the controls, the source and the accessibility
+ * check. The args set in the controls are in the address of the page; the globals are for every page.
  * `<StoryPage />` in a page with the `page` layout shows the story of the hash of the address (`<route>story#<id>`), in
  * the browser only; `<StoryPage of="…" />` a given story.
  */
@@ -372,7 +371,6 @@ export default defineComponent({
                                 post({ type: 'csf:run-axe' });
                             },
                         }),
-                        TestsPanel({ entry: current }),
                     ]
                 ),
             ]);

@@ -156,13 +156,13 @@ export function storyOf(story) {
         // Without the project annotations, no source.
         return { id, name, source: '' };
     }
-    // Composed like the workbench composes it: the context of the render has the parameters, the args, the argTypes,
+    // Composed like the page of a story composes it: the context of the render has the parameters, the args, the argTypes,
     // the tags of the story, and the decorators apply.
     const composed = known?.composed ?? composeStory('', /** @type {StoryAnnotations} */ (story), {}, project);
     const rendered = composed.render({ viewMode: 'docs' });
     // Not mounted: what the decorators registered is released now.
     rendered.cleanup().catch(console.error);
-    // The source as the adapter of the project writes it, like the source panel of the workbench.
+    // The source as the adapter of the project writes it, like the source panel of the page of a story.
     const source = (rendered.source ?? '')
         // The paths of the modules: only their names.
         .replace(/file:\/\/\/?(?:[^/"']+\/)+/g, '')

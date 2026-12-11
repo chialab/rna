@@ -122,9 +122,6 @@
       "path": "./packages/vite-plugin-csf"
     },
     {
-      "path": "./packages/vite-plugin-csf-llms"
-    },
-    {
       "path": "./packages/vite-plugin-hmr-dna"
     },
     {
@@ -159,9 +156,6 @@
     },
     {
       "path": "./packages/wds-plugin-rna"
-    },
-    {
-      "path": "./packages/workbench"
     }
   ]
 }

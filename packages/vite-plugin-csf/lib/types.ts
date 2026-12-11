@@ -134,7 +134,7 @@ export interface GlobalType {
 export interface StoryExtensions {}
 
 /**
- * More fields of the meta, read by the tools of a project (the tests of the workbench, for example). Add them with a
+ * More fields of the meta, read by the tools of a project (the visual regression tests, for example). Add them with a
  * declaration of the project, as for {@link StoryExtensions}.
  */
 // biome-ignore lint/suspicious/noEmptyInterface: it is extended by the projects.

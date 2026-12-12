@@ -378,6 +378,8 @@ The blocks of a variant are functions (React components that return markdown): t
 
 A process that renders the pages again and again (the dev server of a site) can keep one renderer instead: `createPageRenderer` takes the same options without `input` and starts a dev server of the markdown environment alone. `render(input)` gives the pages of every variant like `renderPageVariants`, and renders again only the modules whose files changed since the last render (a page, a story, a module they import). `close()` stops it.
 
+`renderPageVariants`, `renderPages` and `createPageRenderer` run a Vite of their own, with no config file. With `configFile` (the path of a Vite config, as the option of Vite), the markdown environment also has the plugins and the options of that config: the aliases and the plugins that the modules of the pages need, from the Vite config of the project, instead of repeating them in `plugins`.
+
 ```js
 const renderer = await createPageRenderer({ root, components: './docs/.vitepress/blocks.ts', variants: { plain: null } });
 const pages = await renderer.render({ button: 'src/button.mdx' });

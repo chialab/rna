@@ -645,7 +645,10 @@ export default function markdownPlugin(options) {
 }
 
 /**
- * @typedef {Omit<MarkdownOptions, 'outDir'> & { root?: string }} RenderPagesOptions
+ * The options of the renders of the pages outside of the build of a site: the ones of the plugin, the root of Vite and
+ * its config file, whose plugins and options (aliases, the plugins of the project) the markdown environment has too.
+ * Default: no config file.
+ * @typedef {Omit<MarkdownOptions, 'outDir'> & { root?: string; configFile?: string | false }} RenderPagesOptions
  */
 
 /**
@@ -682,7 +685,7 @@ async function renderVariants(api, files, variants) {
  * @param {RenderPagesOptions} options
  * @returns {Promise<Map<string, Map<string, string>>>}
  */
-export async function renderPageVariants({ root = process.cwd(), ...options }) {
+export async function renderPageVariants({ root = process.cwd(), configFile = false, ...options }) {
     const markdown = markdownPlugin(options);
     // A build sets `NODE_ENV` to `production` when it is not set: a dev server of the same process (the one of
     // VitePress, whose dynamic routes call this) would then run as a production one.
@@ -690,7 +693,7 @@ export async function renderPageVariants({ root = process.cwd(), ...options }) {
     try {
         const builder = await createBuilder({
             root,
-            configFile: false,
+            configFile,
             publicDir: false,
             logLevel: 'warn',
             plugins: markdown.plugins,
@@ -736,11 +739,11 @@ const mtimeOf = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs;
  * @param {Omit<RenderPagesOptions, 'input'>} options
  * @returns {Promise<PageRenderer>}
  */
-export async function createPageRenderer({ root = process.cwd(), ...options }) {
+export async function createPageRenderer({ root = process.cwd(), configFile = false, ...options }) {
     const markdown = markdownPlugin({ ...options, input: [] });
     const server = await createServer({
         root,
-        configFile: false,
+        configFile,
         publicDir: false,
         logLevel: 'warn',
         appType: 'custom',

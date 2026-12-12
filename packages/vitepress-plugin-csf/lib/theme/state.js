@@ -109,18 +109,26 @@ export function togglePanel() {
 }
 
 /**
- * The URL of the page of an entry: its docs page or the page of its story (`entryLink`).
+ * The URL of the page of an entry, by its id: its docs page or the page of its story (`entryLink`). An entry that is not
+ * in the index is a docs page when its id ends with `--docs`, a story otherwise.
+ * @param {string} id
+ * @param {boolean} cleanUrls The clean URLs of VitePress: the pages without `.html`.
+ */
+export function pageUrlOf(id, cleanUrls) {
+    const entry = entries.find((item) => item.id === id) ?? {
+        id,
+        type: id.endsWith('--docs') ? 'docs' : 'story',
+    };
+    return withBase(entryLink(route, entry, cleanUrls ? '' : '.html'));
+}
+
+/**
+ * The URL of the page of an entry: its docs page or the page of its story (`pageUrlOf`).
  * @returns {(id: string) => string}
  */
 export function usePageUrl() {
     const { site } = useData();
-    return (id) => {
-        const entry = entries.find((item) => item.id === id) ?? {
-            id,
-            type: id.endsWith('--docs') ? 'docs' : 'story',
-        };
-        return withBase(entryLink(route, entry, site.value.cleanUrls ? '' : '.html'));
-    };
+    return (id) => pageUrlOf(id, site.value.cleanUrls ?? false);
 }
 
 /** The path of the page of the frame of the stories, without the base URL. */

@@ -1,12 +1,13 @@
 import { entries } from 'virtual:csf/index';
-import { onContentUpdated } from 'vitepress';
+import { inBrowser, onContentUpdated } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import { defineComponent, h, onBeforeUnmount, onMounted } from 'vue';
+import { storybookEntry } from '../links.js';
 import ArgTypes from './arg-types.js';
 import LinkTo from './link-to.js';
 import { loadClosedSections } from './section.js';
 import { buildInitialSidebar, buildSidebar } from './sidebar.js';
-import { loadGlobals, onStorage } from './state.js';
+import { loadGlobals, onStorage, pageUrlOf } from './state.js';
 import Story from './story.js';
 import StoryPage from './story-page.js';
 import { DesignToken, TokenGrid } from './tokens.js';
@@ -79,7 +80,7 @@ const Layout = defineComponent({
 export default {
     extends: DefaultTheme,
     Layout,
-    enhanceApp({ app, siteData }) {
+    enhanceApp({ app, router, siteData }) {
         // The data of the site is read-only: a copy with the sidebar replaces it. A sidebar of the site wins. The pages
         // are rendered, and then hydrated, with the sidebar of their section; the layout then shows the whole one.
         const { themeConfig } = siteData.value;
@@ -88,6 +89,19 @@ export default {
         siteData.value = {
             ...siteData.value,
             themeConfig: { ...themeConfig, sidebar: themeConfig.sidebar ?? buildInitialSidebar(entries) },
+        };
+        // The links of Storybook (`?path=/docs/<id>`, `?path=/story/<id>`) go to the page of their entry: the links of the
+        // docs written for Storybook, and the URLs of a site that was a Storybook, which open on any page of the site.
+        const beforeRouteChange = router.onBeforeRouteChange;
+        router.onBeforeRouteChange = async (to) => {
+            const id = inBrowser ? storybookEntry(to) : undefined;
+            if (id) {
+                // In place of the URL of Storybook when the site opens on it, after the page of the link otherwise.
+                const replace = storybookEntry(location.href) === id;
+                await router.go(pageUrlOf(id, siteData.value.cleanUrls ?? false), { replace });
+                return false;
+            }
+            return beforeRouteChange?.(to);
         };
         app.component('Story', Story);
         app.component('StoryPage', StoryPage);

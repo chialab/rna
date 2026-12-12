@@ -2,11 +2,21 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { defineStories, storiesOf, storiesPlugin } from '../lib/index.js';
 import { renderOptions, resolveOptions } from '../lib/options.js';
 
-const root = fileURLToPath(new URL('./fixture', import.meta.url));
+/**
+ * A copy of the fixture, in the folder of the tests for its dependencies: the builds of the markdown of its pages (the
+ * dynamic route renders them too) have their cache in its root, and the other tests build the pages of the fixture at
+ * the same time.
+ */
+const root = mkdtempSync(join(fileURLToPath(new URL('.', import.meta.url)), '.tmp-define-'));
+cpSync(fileURLToPath(new URL('./fixture', import.meta.url)), root, {
+    recursive: true,
+    filter: (source) => !source.includes('node_modules'),
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /** The options of the fixture site, with a preview and its specifier. */
 const input = {
@@ -70,21 +80,19 @@ describe('the stories of a project', () => {
         const stories = defineStories(input);
         const markdown = stories.markdown({ README: 'button.mdx' });
         expect(markdown).toMatchObject({ root, input: { README: 'button.mdx' } });
+        // No Vite config in the root of the fixture.
+        expect(markdown.configFile).toBe(false);
         expect(markdown.plugins?.map((plugin) => plugin.name)).toEqual(
             renderOptions(resolveOptions(input), {}).plugins?.map((plugin) => plugin.name)
         );
     });
 
     it('write the markdown of other pages with the configuration of the site', { timeout: 60_000 }, async () => {
-        // A copy of the fixture, in the folder of the tests for its dependencies: the cache of the build of the markdown
-        // is in its root, and the other tests build the pages of the fixture at the same time.
-        const copy = mkdtempSync(join(fileURLToPath(new URL('.', import.meta.url)), '.tmp-define-'));
-        cpSync(root, copy, { recursive: true, filter: (source) => !source.includes('node_modules') });
         const outDir = mkdtempSync(join(tmpdir(), 'csf-write-'));
         try {
-            await defineStories({ ...input, root: copy }).writeMarkdown({
+            await defineStories(input).writeMarkdown({
                 input: { 'button/README': 'button.mdx' },
-                outDir: relative(copy, outDir),
+                outDir: relative(root, outDir),
             });
             const readme = readFileSync(join(outDir, 'button/README.md'), 'utf-8');
             expect(readme).toContain('# Button');
@@ -93,11 +101,10 @@ describe('the stories of a project', () => {
             expect(process.env.NODE_ENV).toBe('test');
         } finally {
             rmSync(outDir, { recursive: true, force: true });
-            rmSync(copy, { recursive: true, force: true });
         }
     });
 
-    it('write the markdown of other pages with the plugins of the Vite config of the project', {
+    it('write the markdown of other pages with the plugins of the Vite config of their root', {
         timeout: 60_000,
     }, async () => {
         const project = mkdtempSync(join(tmpdir(), 'csf-config-'));
@@ -114,7 +121,7 @@ export default {
             resolveId: (id) => (id === 'virtual:greeting' ? '\\0virtual:greeting' : undefined),
             load: (id) => (id === '\\0virtual:greeting' ? 'export default "Hello from the config";' : undefined),
         },
-        storiesPlugin({ root: ${JSON.stringify(project)}, stories: [], configFile: 'vite.config.mjs' }),
+        storiesPlugin({ root: ${JSON.stringify(project)}, stories: [] }),
     ],
 };
 `
@@ -123,7 +130,8 @@ export default {
                 join(project, 'page.mdx'),
                 `import greeting from 'virtual:greeting';\n\n# Page\n\n{greeting}\n`
             );
-            const stories = defineStories({ root: project, stories: [], configFile: 'vite.config.mjs' });
+            // The config of the root, as Vite finds it.
+            const stories = defineStories({ root: project, stories: [] });
             expect(stories.markdown({}).configFile).toBe(resolve(project, 'vite.config.mjs'));
             await stories.writeMarkdown({ input: { README: 'page.mdx' } });
             expect(readFileSync(join(project, 'README.md'), 'utf-8')).toContain('Hello from the config');

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import cemPlugin from '@chialab/vite-plugin-cem';
 import { PREVIEW_DEFAULTS, resolveConfig as withDefaults } from '@chialab/vite-plugin-csf/config';
@@ -48,10 +49,6 @@ import { normalizePath } from 'vite';
  * @property {string[]} [blocks] Modules the MDX pages import their blocks from. Default:
  * `@chialab/vitepress-plugin-csf/blocks`.
  * @property {string} [route] The path of the pages of the stories and of the docs. Default: `/components/`.
- * @property {string | false} [configFile] The Vite config the MDX pages are rendered to markdown with, in Node (the
- * docs pages of the site, `writeMarkdown`): the markdown environment has its plugins and options, the ones that the
- * modules of the pages need (aliases, sub-imports, JSX…). A config that has the plugins of `storiesPlugin` keeps them
- * out of the markdown environment, which has its own. Relative to `root`. Default: none.
  * @property {Pick<MarkdownOptions, 'noExternal' | 'plugins'>} [markdown] How the MDX pages are rendered to markdown, in
  * Node: the Vite plugins that their modules need (the ones of the project: JSX, aliases, sub-imports, …) and the
  * packages bundled with them, because they need those plugins.
@@ -154,8 +151,28 @@ export function csfPlugins(options, index = false) {
     ];
 }
 
+/** The names of the config files that Vite looks for in its root, in its order. */
+const CONFIG_FILES = [
+    'vite.config.js',
+    'vite.config.mjs',
+    'vite.config.ts',
+    'vite.config.cjs',
+    'vite.config.mts',
+    'vite.config.cts',
+];
+
 /**
- * The options of `renderPages` for the given MDX pages: the Vite config, the blocks of the site, the plugins of the
+ * The Vite config of a root, as Vite finds it: the MDX pages are rendered to markdown with it, in Node (the docs pages
+ * of the site, `writeMarkdown`), so the markdown environment has the plugins and the options that the modules of the
+ * pages need (aliases, sub-imports, JSX…). Its plugins of the stories (`storiesPlugin`) stay out of the markdown
+ * environment, which has its own.
+ * @param {string} root
+ * @returns {string | undefined}
+ */
+export const configFileOf = (root) => CONFIG_FILES.map((file) => resolve(root, file)).find((file) => existsSync(file));
+
+/**
+ * The options of `renderPages` for the given MDX pages: the Vite config of the root, the blocks of the site, the plugins of the
  * stories and of the elements, and the ones of the `markdown` option.
  * @param {ResolvedOptions} options
  * @param {Record<string, string>} input
@@ -163,7 +180,7 @@ export function csfPlugins(options, index = false) {
  */
 export const renderOptions = (options, input) => ({
     root: options.root,
-    configFile: options.configFile ? resolve(options.root, options.configFile) : false,
+    configFile: configFileOf(options.root) ?? false,
     input,
     blocks: options.blocks,
     noExternal: options.markdown?.noExternal,

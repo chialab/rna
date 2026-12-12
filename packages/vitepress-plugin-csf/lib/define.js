@@ -60,7 +60,7 @@ const withStories = (plugin) => ({
  * ```ts
  * // vite.config.ts
  * export default defineConfig({
- *     plugins: [storiesPlugin({ root, configFile: 'vite.config.ts', stories: ['src/*.stories.ts'], preview: 'src/preview.ts' })],
+ *     plugins: [storiesPlugin({ root, stories: ['src/*.stories.ts'], preview: 'src/preview.ts' })],
  * });
  *
  * // docs/.vitepress/config.ts

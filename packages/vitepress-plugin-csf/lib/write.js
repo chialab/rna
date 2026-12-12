@@ -19,7 +19,7 @@ import { renderOptions } from './options.js';
 /**
  * Write the markdown of MDX pages with the configuration of the site, outside of it (the READMEs of the packages, for
  * example): one build of the markdown environment, so the modules that the pages share are bundled once. The Vite
- * config (`configFile`), the blocks, the plugins of the stories, of the preview and of the analysis of the elements,
+ * config of `root`, the blocks, the plugins of the stories, of the preview and of the analysis of the elements,
  * and the ones of the `markdown` option, are the ones of the pages of the site.
  * @param {ResolvedOptions} options
  * @param {WriteMarkdownOptions} write

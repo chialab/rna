@@ -38,7 +38,6 @@ export default defineConfig({
     plugins: [
         storiesPlugin({
             root: import.meta.dirname,
-            configFile: 'vite.config.ts',
             stories: ['src/**/*.stories.ts'],
             docs: ['src/**/*.mdx'],
             preview: './src/preview.ts',
@@ -134,7 +133,7 @@ The globs of the stories modules and of the MDX pages, relative to `root`.
 
 #### `root`
 
-The folder of the globs and of the modules of the options. Default: the working directory.
+The folder of the globs and of the modules of the options. Default: the working directory. The MDX pages are rendered to markdown, in Node (the docs pages of the site and `writeMarkdown`), with the Vite config of the root, as Vite finds it (`vite.config.ts`, `vite.config.js`, …): the markdown environment has its plugins and its options, the ones that the modules of the pages need (aliases, sub-imports, JSX, …). The plugins of `storiesPlugin` of that config stay out of the markdown environment, which has its own.
 
 #### `preview`
 
@@ -177,13 +176,9 @@ The modules the MDX pages import their blocks from. Default: `['@chialab/vitepre
 
 The path of the pages of the entries. Default: `/components/`. With `route: '/docs/'`, the dynamic route is `docs/[id].md` and the pages are `/docs/<section>/<component>/` and `/docs/<section>/<component>/<name>`.
 
-#### `configFile`
-
-The Vite config the MDX pages are rendered to markdown with, in Node, relative to `root`: the docs pages of the site and `writeMarkdown`. The markdown environment has its plugins and its options: the ones that the modules of the pages need (aliases, sub-imports, JSX, …), with no need to repeat them in `markdown.plugins`. It is usually the Vite config that has the plugins of `storiesPlugin`, which stay out of the markdown environment. Default: none.
-
 #### `markdown`
 
-How the MDX pages are rendered to markdown, in Node, for the pages of the site: the options `plugins` and `noExternal` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown). The markdown is rendered by a Vite of its own, without the plugins of `vite.plugins`, with the ones of the `configFile` if it is set: give it the ones that the modules of the pages need (aliases, sub-imports, JSX, …) that the config file does not have, and the packages to bundle with the pages because they need those plugins.
+How the MDX pages are rendered to markdown, in Node, for the pages of the site: the options `plugins` and `noExternal` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown). The markdown is rendered by a Vite of its own, without the plugins of `vite.plugins`, with the ones of the Vite config of the [`root`](#root): give it the ones that the modules of the pages need (aliases, sub-imports, JSX, …) that the config does not have, and the packages to bundle with the pages because they need those plugins.
 
 ```ts
 defineConfig({
@@ -194,7 +189,7 @@ defineConfig({
 
 ### Pages outside the site
 
-`writeMarkdown` writes the markdown of other MDX pages with the configuration of the site, the READMEs of the packages for example, in one build: the Vite config of `configFile`, the blocks, the plugins of the stories, of the preview and of the analysis of the elements, and the ones of the `markdown` option. The names of the pages are the paths of their markdown files in `outDir` (relative to `root`, the default), without the extension:
+`writeMarkdown` writes the markdown of other MDX pages with the configuration of the site, the READMEs of the packages for example, in one build: the Vite config of the `root`, the blocks, the plugins of the stories, of the preview and of the analysis of the elements, and the ones of the `markdown` option. The names of the pages are the paths of their markdown files in `outDir` (relative to `root`, the default), without the extension:
 
 ```ts[scripts/readme.ts]
 import { storiesOf } from '@chialab/vitepress-plugin-csf';

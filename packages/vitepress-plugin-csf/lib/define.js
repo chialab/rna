@@ -13,6 +13,11 @@ import { writeMarkdown } from './write.js';
  */
 
 /**
+ * What only the VitePress site needs of the stories, given to `site()` by the config of VitePress.
+ * @typedef {Pick<PreviewOptions, 'theme'>} SiteOptions
+ */
+
+/**
  * The stories of a project, configured once: the Vite config of the project has their plugins (`plugins()`), and the
  * site, its dynamic route, the markdown of other pages (the READMEs) and the tests that extend the config take their
  * configuration from it.
@@ -21,9 +26,9 @@ import { writeMarkdown } from './write.js';
  * @property {() => Plugin[]} plugins The plugins of the stories, for the Vite config of the project: the stories and
  * their index, the preview (`previewId`) and the analysis of the elements. They are left out of the builds of a library
  * (`build.lib`). `storiesOf` finds the stories in a config that has them.
- * @property {() => Plugin[]} site The plugins of the VitePress site only (the frame of the stories, the docs pages of
- * the dynamic route, the theme), for `vite.plugins` of the config of VitePress, which extends the Vite config of the
- * project.
+ * @property {(site?: SiteOptions) => Plugin[]} site The plugins of the VitePress site only (the frame of the stories,
+ * the docs pages of the dynamic route, the theme), for `vite.plugins` of the config of VitePress, which extends the
+ * Vite config of the project. They take what only the site needs, like the stylesheet of the stories (`theme`).
  * @property {() => ReturnType<typeof paths>} paths The dynamic route of the pages: the default export of
  * `<route>[id].paths.ts`.
  * @property {() => Map<string, string>} links The links of the pages of the entries, by the id of the entry.
@@ -82,7 +87,7 @@ export function defineStories(input) {
     const stories = {
         options,
         plugins: () => [{ name: STORIES_PLUGIN, api: { stories } }, ...csfPlugins(options, true).map(withStories)],
-        site: () => sitePlugins(options),
+        site: (site = {}) => sitePlugins({ ...options, ...site }),
         paths: () => paths(options),
         links: () => entryLinks(options),
         storyFiles: () => storyFiles(options),

@@ -41,7 +41,6 @@ export default defineConfig({
             stories: ['src/**/*.stories.ts'],
             docs: ['src/**/*.mdx'],
             preview: './src/preview.ts',
-            theme: './src/theme.css',
             cem: { sources: ['src/**/*.ts'] },
             config: {
                 tags: { beta: { label: 'Beta', type: 'warning' } },
@@ -61,7 +60,7 @@ const stories = storiesOf(viteConfig);
 
 export default defineConfig({
     title: 'Components',
-    vite: mergeConfig(viteConfig, { plugins: [stories.site()] }),
+    vite: mergeConfig(viteConfig, { plugins: [stories.site({ theme: './src/theme.css' })] }),
 });
 ```
 
@@ -88,7 +87,7 @@ The plugins of `storiesPlugin` are the stories and their index (`@chialab/vite-p
 
 - `options`: the options, with their defaults;
 - `plugins()`: the plugins of the stories, the ones of `storiesPlugin`;
-- `site()`: the plugins of the VitePress site only, for `vite.plugins` of a config that extends the Vite config: the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route, the theme;
+- `site()`: the plugins of the VitePress site only, for `vite.plugins` of a config that extends the Vite config: the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route, the theme. It takes what only the site needs: the stylesheet of the stories ([`theme`](#theme)), which the tests and the markdown do not load;
 - `paths()`: the dynamic route of the pages;
 - `links()`, `storyFiles()` and `searchRender()`: the links of the pages by the id of their entry, the files of the pages of the stories and the render of the local search (see [Search](#search));
 - `markdown(input)` and `writeMarkdown(options)`: the markdown of other pages with the configuration of the site (see [Pages outside the site](#pages-outside-the-site)).
@@ -149,7 +148,7 @@ The module of the project annotations of the stories of CSF 3, as in [`vite-plug
 
 #### `theme`
 
-The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It wins over the defaults of the frame, also from a cascade layer: the fonts, the variables and the text of the default theme of VitePress, as in its pages, and the box sizing. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`). With the dark theme the document of the frame has the `dark` class, as the site: a theme that maps its tokens on the variables of VitePress follows the theme of the site in the frame too.
+The stylesheet of the stories: the frame of the stories and the pages of the docs load it. It is for the site only, so it goes to `site()` in the config of VitePress (`stories.site({ theme: './src/theme.css' })`, resolved against `root`), or to the options of the default export. It wins over the defaults of the frame, also from a cascade layer: the fonts, the variables and the text of the default theme of VitePress, as in its pages, and the box sizing. In a build, the frame also has the CSS that the modules of the stories import (`import './style.css'`), without the styles of VitePress: VitePress writes the CSS of the whole site in one file, the frame has its own (`__csf/preview.css`). With the dark theme the document of the frame has the `dark` class, as the site: a theme that maps its tokens on the variables of VitePress follows the theme of the site in the frame too.
 
 #### `config`
 

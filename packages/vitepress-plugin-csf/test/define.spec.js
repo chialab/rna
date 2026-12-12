@@ -67,6 +67,17 @@ describe('the stories of a project', () => {
         expect(names).toEqual(['vitepress-plugin-csf:pages', 'vitepress-plugin-csf']);
     });
 
+    it('give the site the stylesheet of the stories', () => {
+        const stories = defineStories(input);
+        /** @param {import('vite').Plugin[]} plugins */
+        const themeOf = (plugins) => {
+            const plugin = /** @type {any} */ (plugins.find((plugin) => plugin.name === 'vitepress-plugin-csf'));
+            return plugin.config({}).resolve.alias[0].replacement;
+        };
+        expect(themeOf(stories.site({ theme: 'theme.css' }))).toBe(resolve(root, 'theme.css'));
+        expect(themeOf(stories.site())).not.toBe(resolve(root, 'theme.css'));
+    });
+
     it('give the links, the pages and the files of the stories of the site', async () => {
         const stories = defineStories(input);
         expect(stories.links().get('fixture-button--docs')).toBe('/components/fixture/button/');

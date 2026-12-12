@@ -8,7 +8,7 @@ The new `storiesOf(config)` finds the stories in a Vite config that has these pl
 
 - `options`;
 - `plugins()`: the plugins of `storiesPlugin`;
-- `site()`: the plugins of the VitePress site only (the frame of the stories, the docs pages of the dynamic route, the theme), for a config of VitePress that extends the Vite config;
+- `site({ theme })`: the plugins of the VitePress site only (the frame of the stories, the docs pages of the dynamic route, the theme), for a config of VitePress that extends the Vite config. It takes the stylesheet of the stories (`theme`), which only the site loads, so that it stays in the config of VitePress;
 - `paths()`: the dynamic route;
 - `links()`, `storyFiles()` and `searchRender()`;
 - `markdown(input)`: the options of `@chialab/vite-plugin-csf/markdown` for other pages;

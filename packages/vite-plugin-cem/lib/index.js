@@ -4,7 +4,7 @@
  * @import { Plugin, FilterPattern, RunnableDevEnvironment } from 'vite';
  */
 import { readFileSync } from 'node:fs';
-import { isAbsolute, posix, relative } from 'node:path';
+import { isAbsolute, posix, relative, resolve } from 'node:path';
 import { bundle } from '@chialab/cem-analyzer';
 import { applyInheritance } from '@chialab/cem-analyzer/helpers';
 import picomatch from 'picomatch';
@@ -80,7 +80,8 @@ async function createSourceFile(id, code) {
  * @property {ModulePath} [modulePath] - A function or mapping to determine the module path for each source file.
  * @property {ModuleReadme} [moduleReadme] - A function or string to determine the README content for each module.
  * @property {Package[]} [thirdPartyManifests] - An array of third-party Custom Elements Manifests to include in the final output.
- * @property {string[]} [sources] - Globs of the sources to analyze on demand, in dev and in builds, relative to the Vite root. They replace `include` and `exclude`.
+ * @property {string[]} [sources] - Globs of the sources to analyze on demand, in dev and in builds, relative to `root`. They replace `include` and `exclude`.
+ * @property {string} [root] - With `sources`: the folder of their globs. Default: the Vite root. Set it in a config that other configs extend with another root (the one of VitePress is its source folder).
  * @property {RegExp} [entrypoint] - With `sources`: the entrypoints of the modules, the first file of a module for the analyzer.
  * @property {(fileName: string, code: string) => boolean} [filter] - With `sources`: which of the files to analyze.
  * @property {(code: string) => string[]} [tagNames] - With `sources`: the tag names a source file defines, read from its text.
@@ -198,6 +199,7 @@ export default function cemPlugin({
     entrypoint = DEFAULT_ENTRYPOINT,
     filter: sourceFilter,
     tagNames = defaultTagNames,
+    root: sourceRoot,
 } = {}) {
     /**
      * The files of the build of every environment: the instance of the plugin is shared by the environments.
@@ -205,7 +207,7 @@ export default function cemPlugin({
      */
     const sourceFiles = new Map();
     const filter = createFilter(include, exclude);
-    let root = process.cwd();
+    let root = resolve(sourceRoot ?? process.cwd());
     let command = 'build';
 
     const toModulePath = modulePathOf(modulePath);
@@ -443,7 +445,9 @@ export default function cemPlugin({
         api: { manifest },
 
         configResolved(config) {
-            root = config.root;
+            if (!sourceRoot) {
+                root = config.root;
+            }
             command = config.command;
         },
 

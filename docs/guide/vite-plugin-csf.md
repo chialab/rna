@@ -194,21 +194,50 @@ In the environments that render the pages on the server (the SSR of VitePress), 
 
 A new file, or a change of the title or of the stories of a file, updates the index and reloads the pages in dev.
 
-The other plugins read the index with the `api` of the plugin: `csfApiOf(config)?.index()` (from `@chialab/vite-plugin-csf/vite`), built again only after a change of an MDX page or of a stories module. In Node, `buildIndex` gives the same for any globs: the dynamic routes of a site, for example. `literal` writes a value in the code of a module (`JSON.stringify`, safe in a `<script>`). `findStory` of the main export loads a story with a given index and project annotations; its `onImport` option is called with the stories module before its stories are composed, to load what the composition needs (the argTypes of the component of its meta, see `metaOf`), and its `transformProject` option changes the project annotations of every story.
+The other plugins read the index with the `api` of the plugin: `csfApiOf(config)?.index()` (from `@chialab/vite-plugin-csf/vite`), built again only after a change of an MDX page or of a stories module. The `api` also has the `root` of the globs (`root()`), the module of the project annotations (`project`) and the options as they were given (`options`), for the viewers that show the stories with `order`, `tags` and the globals. In Node, `buildIndex` gives the same for any globs: the dynamic routes of a site, for example. `literal` writes a value in the code of a module (`JSON.stringify`, safe in a `<script>`). `findStory` of the main export loads a story with a given index and project annotations; its `onImport` option is called with the stories module before its stories are composed, to load what the composition needs (the argTypes of the component of its meta, see `metaOf`), and its `transformProject` option changes the project annotations of every story.
 
 ### Options
+
+#### `root`
+
+Type: `string`
+
+The folder of the globs of `stories` and `docs`, and of the modules of `project` and `preview` given by a path. Default: the Vite root. Set it in a config that other configs extend with another root: the one of a [VitePress](./vitepress-plugin-csf.md) site is its source folder.
 
 #### `project`
 
 Type: `string`
 
-The module whose default export are the project annotations, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the stories of CSF 3: the stories of [CSF 4](#factories-csf-4) are composed with the ones of their own preview. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story of CSF 3 cannot be rendered without an adapter.
+The module whose default export are the project annotations, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the stories of CSF 3: the stories of [CSF 4](#factories-csf-4) are composed with the ones of their own preview. Without it, `virtual:csf/project` has empty annotations: the pages that only read the stories (the markdown of the docs) work, but a story of CSF 3 cannot be rendered without an adapter. Default: `preview`.
+
+#### `preview`
+
+Type: `string`
+
+The module whose default export is the preview of the project, created with `definePreview`: the stories of [CSF 4](#factories-csf-4) create their meta from it. It is the project annotations when `project` is not set.
+
+#### `previewId`
+
+Type: `string`
+
+A specifier that resolves to `preview`, for the stories that cannot import the preview by a path of their own package: in a monorepo, a preview at the root of the repository shared by the stories of every package.
+
+```ts
+csfPlugin({ preview: './stories/preview.ts', previewId: '#stories/preview' });
+```
+
+```ts
+// packages/button/src/button.stories.ts
+import preview from '#stories/preview';
+```
+
+Map it in the `paths` of the `tsconfig.json` too, for its types (`"#stories/preview": ["./stories/preview.ts"]`).
 
 #### `stories` and `docs`
 
 Type: `string[]`
 
-The globs of the stories modules and of the MDX pages of `virtual:csf/index`, relative to the Vite root.
+The globs of the stories modules and of the MDX pages of `virtual:csf/index`, relative to `root`.
 
 #### `pages`
 
@@ -221,6 +250,19 @@ Type: `boolean`
 Type: `boolean`
 
 `sources` imports the source code of the stories. Without it, `sources` is empty and the build emits no chunk for them.
+
+#### `order`, `tags`, `globalTypes`, `globalParams`
+
+What the index of the stories is for the viewers that show it (see [Viewers](#viewers)): the order of the sections and pages of the navigation, by title (`Section` or `Section/Page`); the tags (the label of their badge, whether their entries are listed, and the `type` of the badge for the viewers that have kinds of badges); the globals of the stories, and the ones also passed as URL parameters. The plugin does not read them: a viewer finds them in the `options` of the `api`.
+
+```ts
+csfPlugin({
+    stories: ['src/**/*.stories.ts'],
+    order: ['Home', 'Forms'],
+    tags: { beta: { label: 'Beta', type: 'warning' }, internal: { hidden: true } },
+    globalParams: { locale: 'lng' },
+});
+```
 
 ## Decorators
 
@@ -277,7 +319,6 @@ import { defineConfig } from 'vite';
 
 const markdown = markdownPlugin({
     input: { README: 'src/my-button.mdx' },
-    outDir: '.',
     blocks: ['@storybook/addon-docs/blocks'],
 });
 
@@ -292,7 +333,7 @@ export default defineConfig({
 });
 ```
 
-- In a build, the pages are the entries of the `markdown` environment, built by rolldown: `vite build` builds it with the client, in parallel. The markdown of every page is written to `outDir` (only when it changed) and given to the `api`.
+- In a build, the pages are the entries of the `markdown` environment, built by rolldown: `vite build` builds it with the client, in parallel. The markdown of every page is given to the `api`: `await markdown.api.render([file])` waits for the build. The plugin writes no file: a script, or another plugin, writes the markdown where it is needed.
 - In dev, a page is rendered by the module runner of the environment only when the `api` asks for it: `await markdown.api.render([file])`.
 
 To build the markdown alone, build its environment:
@@ -305,6 +346,18 @@ const builder = await createBuilder({ plugins: markdown.plugins });
 await builder.build(builder.environments[MARKDOWN_ENVIRONMENT]);
 ```
 
+Outside of the build of a site, `renderPages(options)` builds the markdown environment alone, and gives the markdown of the pages by their absolute path, without writing them: a script writes them, the READMEs of the packages for example. With `config`, the Vite config of the project as its config file exports it, the environment has its plugins (the stories and the analysis of the elements, the ones that the modules of the pages need), and the pages are found from its root; `configFile` loads a config file instead. `renderPageVariants` gives the markdown of every variant, and `createPageRenderer` a renderer that stays, for a dev server.
+
+```ts[scripts/readme.ts]
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { renderPages } from '@chialab/vite-plugin-csf/markdown';
+import viteConfig from '../vite.config.ts';
+
+const pages = await renderPages({ config: viteConfig, input: { README: 'src/my-button.mdx' } });
+await writeFile('README.md', pages.get(resolve('src/my-button.mdx')) ?? '');
+```
+
 Another plugin finds the `api` by the name of the plugin, `MARKDOWN_PLUGIN`.
 
 The other plugins of the config apply to the `markdown` environment too: keep the ones meant for the browser out of it (`applyToEnvironment`).
@@ -313,11 +366,7 @@ The other plugins of the config apply to the `markdown` environment too: keep th
 
 #### `input`
 
-The MDX pages: globs relative to the Vite root, or entries by name (`{ README: 'src/my-button.mdx' }`). A page is written to `<outDir>/<name>.md`; the name of a page found by a glob is its path relative to the root, without the extension.
-
-#### `outDir`
-
-Where the build writes the markdown of the pages, relative to the Vite root. Without it nothing is written: the markdown is read through the `api`.
+The MDX pages: globs relative to the Vite root, or entries by name (`{ README: 'src/my-button.mdx' }`), like the entries of a library build. The name of a page found by a glob is its path relative to the root, without the extension.
 
 #### `blocks`
 
@@ -354,6 +403,8 @@ pages.get('plain').get(button); // with the blocks of the package
 The blocks of a variant are functions (React components that return markdown): the pages call them through the blocks of the build.
 
 A process that renders the pages again and again (the dev server of a site) can keep one renderer instead: `createPageRenderer` takes the same options without `input` and starts a dev server of the markdown environment alone. `render(input)` gives the pages of every variant like `renderPageVariants`, and renders again only the modules whose files changed since the last render (a page, a story, a module they import). `close()` stops it.
+
+`renderPageVariants`, `renderPages` and `createPageRenderer` run a Vite of their own, with no config file. With `configFile` (the path of a Vite config, as the option of Vite), the markdown environment also has the plugins and the options of that config: the aliases and the plugins that the modules of the pages need, from the Vite config of the project, instead of repeating them in `plugins`.
 
 ```js
 const renderer = await createPageRenderer({ root, components: './docs/.vitepress/blocks.ts', variants: { plain: null } });
@@ -506,7 +557,7 @@ The modules that a viewer of the stories (the pages that show them, like [vitepr
 
 | Module | What |
 | --- | --- |
-| `@chialab/vite-plugin-csf/config` | The configuration of what a viewer shows (`PreviewConfig`: order and tags of the navigation, viewports, color vision simulations, globals), `PREVIEW_DEFAULTS`, `resolveConfig` and `defineConfig`. A viewer adds its own options, and how its tags look. |
+| `@chialab/vite-plugin-csf/config` | The configuration of what a viewer shows (`PreviewConfig`: order and tags of the navigation, viewports, color vision simulations, globals), `PREVIEW_DEFAULTS`, `resolveConfig` and `defineConfig`. The order, the tags and the globals are options of the plugin, shared by every viewer; a viewer adds its own options (its tools, the presets of the viewports and of the color visions), and how its tags look. |
 | `@chialab/vite-plugin-csf/toc` | The navigation of the entries (`buildToc`): sections, components and their entries, the docs page first, in the configured `order`, without the entries with a hidden tag, or the ones that a search scores, the best first; and `compareTitles`, the order of two titles. |
 | `@chialab/vite-plugin-csf/protocol` | The messages between the page of a viewer and the frame of a story (`csf:rendered`, `csf:axe-result`, `csf:resize`, `csf:update-args`, `csf:update-globals`, `csf:run-axe`), `isMessage`, `toCloneable`, and the URL of the frame (`previewUrl`, `withQuery`, `parseJsonObject`). |
 | `@chialab/vite-plugin-csf/preview` | In the frame: `applyGlobals` (theme, language, direction, reduced motion), and how the docs show a story (`docsHeight`, `docsInline`, `docsAutoplay`). |

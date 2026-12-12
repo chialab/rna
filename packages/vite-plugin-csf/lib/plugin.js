@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { normalizePath } from 'vite';
 import { extractSources } from './indexer.js';
@@ -10,21 +10,40 @@ export { buildIndex, parseMdx } from './mdx.js';
 
 /**
  * @import { Plugin } from 'vite'
+ * @import { PreviewConfig } from './config.js'
  * @import { IndexEntry } from './types.js'
  */
 
 /**
  * @typedef {Object} CsfOptions
+ * @property {string} [root] The folder of the globs of `stories` and `docs`, and of the modules of `project` and
+ * `preview` given by a path. Default: the Vite root. Set it in a config that other configs extend with another root
+ * (the one of VitePress is its source folder), so that they find the same stories.
  * @property {string} [project] Module whose default export are the project annotations (adapter, decorators, …) of the
  * stories, or a preview created with `definePreview` (its annotations are the ones used). They are the annotations of the
  * stories of CSF 3: the ones of CSF 4 are composed with the annotations of the preview they were created from.
  * Without it, `virtual:csf/project` has empty annotations: the stories of CSF 3 have no adapter to render them.
- * @property {string[]} [stories] Globs of the stories modules of `virtual:csf/index`, relative to the Vite root.
- * @property {string[]} [docs] Globs of the MDX pages of `virtual:csf/index`, relative to the Vite root.
+ * Default: `preview`.
+ * @property {string} [preview] Module whose default export is the preview of the project, created with `definePreview`:
+ * the stories of CSF 4 create their meta from it, and it is the project annotations when `project` is not set.
+ * @property {string} [previewId] The specifier the stories import the preview with (`#stories/preview`), resolved to
+ * `preview`: for a preview that the stories cannot import by a path of their package (it lives in another folder of a
+ * monorepo). The `paths` of the `tsconfig.json` type it.
+ * @property {string[]} [stories] Globs of the stories modules of `virtual:csf/index`, relative to `root`.
+ * @property {string[]} [docs] Globs of the MDX pages of `virtual:csf/index`, relative to `root`.
  * @property {boolean} [pages] `importers` also has a lazy `import()` of every MDX page, for the viewers that compile
  * them in the browser.
  * @property {boolean} [sources] `sources` has a lazy `import()` of the source code of the stories of every stories
  * module. Without it, `sources` is empty, and the build emits no chunk for them.
+ * @property {PreviewConfig['order']} [order] Order of the sections and pages of the index, by title (`Section` or
+ * `Section/Page`): the ones not listed come last, alphabetically. For the viewers, which list the entries in it.
+ * @property {PreviewConfig['tags']} [tags] What the tags of the entries mean for the viewers: the label of their
+ * badge, and whether the entries with the tag are listed.
+ * @property {PreviewConfig['globalTypes']} [globalTypes] Globals: toolbar-like settings applied to every story and
+ * passed to them in `context.globals`, for the viewers. `theme`, `locale`, `direction` and `motion` are applied by
+ * `applyGlobals`.
+ * @property {PreviewConfig['globalParams']} [globalParams] Globals also passed to the stories as URL parameters, by
+ * global id: `{ locale: 'lng' }`.
  */
 
 /**
@@ -32,6 +51,12 @@ export { buildIndex, parseMdx } from './mdx.js';
  * @typedef {Object} CsfApi
  * @property {() => { entries: IndexEntry[]; importPaths: string[] }} index The index of `virtual:csf/index`, as it is
  * now: built again only after a change of an MDX page or of a stories module.
+ * @property {string | undefined} project The module of the project annotations of `virtual:csf/project` (`project`,
+ * or `preview`), resolved against `root` when it is a path: for the plugins that optimize its dependencies.
+ * @property {() => string} root The folder of the globs and of the modules: the `root` option, or the Vite root once
+ * the config is resolved (the working directory before).
+ * @property {CsfOptions} options The options of the plugin, as they were given: for the viewers, which show the
+ * stories with `order`, `tags`, `globalTypes` and `globalParams`.
  */
 
 /**
@@ -73,12 +98,24 @@ const importsOf = (paths, specifier) =>
  *   pages (`entries`, read without running them), a lazy `import()` of each stories module (`importers`, and of each
  *   page with `pages`) and of the source code of its stories (`sources`, with `sources`). The modules are not imported
  *   in the environments that render the pages on the server (VitePress): there `importers` and `sources` are empty;
- * - `virtual:csf/project`: the project annotations (`export { default as project }`).
+ * - `virtual:csf/project`: the project annotations (`export { default as project }`);
+ * - `previewId`, when it is set: the module of the preview.
  * @param {CsfOptions} [options]
  * @returns {Plugin<CsfApi>}
  */
 export default function csfPlugin(options = {}) {
-    let root = process.cwd();
+    const previewId = options.preview ? options.previewId : undefined;
+    let root = resolve(options.root ?? process.cwd());
+    /**
+     * A module of the options, against the `root` option when it is a path that is there: without it, Vite resolves
+     * the paths against its root.
+     * @param {string | undefined} id
+     */
+    const moduleOf = (id) =>
+        id && options.root && (id.startsWith('.') || existsSync(resolve(root, id)))
+            ? normalizePath(resolve(root, id))
+            : id;
+    const project = () => moduleOf(options.project ?? options.preview);
     const globs = [...(options.docs ?? []), ...(options.stories ?? [])];
     /** @type {ReturnType<typeof buildIndex> | undefined} */
     let cached;
@@ -96,10 +133,20 @@ export default function csfPlugin(options = {}) {
     return {
         name: CSF_PLUGIN,
 
-        api: { index },
+        api: {
+            index,
+            get project() {
+                return project();
+            },
+            root: () => root,
+            options,
+        },
 
         configResolved(config) {
-            root = config.root;
+            if (!options.root) {
+                root = config.root;
+                cached = undefined;
+            }
         },
 
         buildStart() {
@@ -110,8 +157,22 @@ export default function csfPlugin(options = {}) {
         },
 
         resolveId: {
-            filter: { id: /^virtual:csf\// },
-            handler: (id) => `\0${id}`,
+            // Before the resolver of Vite, which would look for the specifier of the preview in the `imports` of the
+            // package of the story.
+            order: 'pre',
+            filter: {
+                id: previewId
+                    ? new RegExp(`^(?:virtual:csf\\/|${previewId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$)`)
+                    : /^virtual:csf\//,
+            },
+            handler(id) {
+                if (id === previewId && options.preview) {
+                    return this.resolve(/** @type {string} */ (moduleOf(options.preview)), undefined, {
+                        skipSelf: true,
+                    });
+                }
+                return `\0${id}`;
+            },
         },
 
         load: {
@@ -142,14 +203,15 @@ ${options.sources ? importsOf(importPaths, (path) => `${SOURCE_PREFIX}${path.sli
                     return `export default ${literal(extractSources(file, readFileSync(file, 'utf8')))};`;
                 }
                 if (id === `\0${PROJECT_ID}`) {
-                    if (!options.project) {
+                    const module = project();
+                    if (!module) {
                         // No project annotations: the pages that only read them (the markdown of the docs) still work;
                         // a story cannot be rendered without the adapter.
                         return 'export const project = {};\n';
                     }
-                    const resolved = await this.resolve(options.project);
+                    const resolved = await this.resolve(module);
                     if (!resolved) {
-                        throw new Error(`Cannot resolve the project annotations: ${options.project}`);
+                        throw new Error(`Cannot resolve the project annotations: ${module}`);
                     }
                     // The default export is the project annotations, or a preview (`definePreview`): its annotations.
                     return `import value from ${literal(resolved.id)};

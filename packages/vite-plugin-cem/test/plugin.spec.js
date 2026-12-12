@@ -146,6 +146,20 @@ describe('elements modules', () => {
     });
 });
 
+describe('root', () => {
+    test('is the folder of the globs of the sources, also when Vite has another root', async () => {
+        const root = fixture();
+        const plugin = cemPlugin({
+            root,
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+        });
+        hook(plugin, 'configResolved')({ root: join(root, 'site'), command: 'serve' });
+        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
+        expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);
+    });
+});
+
 describe('entrypoint', () => {
     test('is the first file of a module that matches it, in the order of the paths', async () => {
         const root = fixture();

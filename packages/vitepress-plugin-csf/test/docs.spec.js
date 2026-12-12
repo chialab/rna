@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 const render = vi.hoisted(() => ({ calls: /** @type {any[]} */ ([]) }));
@@ -17,10 +16,11 @@ vi.mock('@chialab/vite-plugin-csf/markdown', async (importOriginal) => {
 
 const { forgetDocs, lastDocs, renderDocs } = await import('../lib/docs.js');
 const { resolveOptions } = await import('../lib/options.js');
-const { default: preview } = await import('./fixture/preview.js');
+const { default: viteConfig } = await import('./fixture/vite.config.js');
+const { default: site } = await import('./fixture/site.js');
 
 describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
-    const options = resolveOptions({ ...preview, root: fileURLToPath(new URL('./fixture', import.meta.url)) });
+    const options = resolveOptions(viteConfig, site);
 
     it('renders the pages with the blocks of the site, in one build', async () => {
         render.calls.length = 0;

@@ -132,7 +132,7 @@ List of third-party packages to use to apply inheritance and mixins in the gener
 Type: `string[]`  
 Default: `undefined`
 
-Globs of the source files to analyze, relative to the Vite root. With `sources`, the plugin does not read the files of the build (`include` and `exclude` are ignored): it analyzes the sources on demand, in dev and in builds, one module at a time and once per plugin: every environment of the config shares the analysis, and the plugins that need the manifest read it from the `api` of this plugin. The data of an element comes from its module and from the modules it imports, so a dev server does not analyze all the sources when it starts. A change of a source in dev discards the analysis.
+Globs of the source files to analyze, relative to [`root`](#root). With `sources`, the plugin does not read the files of the build (`include` and `exclude` are ignored): it analyzes the sources on demand, in dev and in builds, one module at a time and once per plugin: every environment of the config shares the analysis, and the plugins that need the manifest read it from the `api` of this plugin. The data of an element comes from its module and from the modules it imports, so a dev server does not analyze all the sources when it starts. A change of a source in dev discards the analysis.
 
 The emitted manifest (see [`fileName`](#filename)) is the one of all the sources. Other plugins get it from the `api` of the plugin:
 
@@ -140,6 +140,13 @@ The emitted manifest (see [`fileName`](#filename)) is the one of all the sources
 const cem = config.plugins.find((plugin) => plugin.name === 'vite-plugin-cem');
 const manifest = await cem.api.manifest();
 ```
+
+### `root`
+
+Type: `string`  
+Default: the Vite root
+
+With `sources`, the folder of their globs. Set it in a config that other configs extend with another root: the one of a [VitePress](./vitepress-plugin-csf.md) site is its source folder.
 
 ### `entrypoint`
 

@@ -1,4 +1,5 @@
 import { paths } from '@chialab/vitepress-plugin-csf';
-import preview from '../../preview.js';
+import site from '../../site.js';
+import viteConfig from '../../vite.config.js';
 
-export default paths(preview);
+export default paths(viteConfig, site);

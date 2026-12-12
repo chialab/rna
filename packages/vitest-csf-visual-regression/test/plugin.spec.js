@@ -13,9 +13,16 @@ const screenshots = mkdtempSync(join(root, '.tmp-'));
  * Run the visual tests of the fixture in Chromium.
  * @param {boolean} update Write the reference screenshots.
  * @param {string[]} [include] The globs of the stories modules to run, instead of the ones of the fixture.
+ * @param {boolean} [project] The project annotations come from the `project` option, not from the plugin of
+ * `@chialab/vite-plugin-csf`.
  */
-async function run(update, include) {
+async function run(update, include, project = false) {
     process.env.CSF_VISUAL_REGRESSION_SCREENSHOTS = screenshots;
+    if (project) {
+        process.env.CSF_VISUAL_REGRESSION_PROJECT = '1';
+    } else {
+        delete process.env.CSF_VISUAL_REGRESSION_PROJECT;
+    }
     if (include) {
         process.env.CSF_VISUAL_REGRESSION_INCLUDE = include.join(',');
     } else {
@@ -78,8 +85,37 @@ describe('csfVisualRegressionPlugin with a project of @chialab/vite-plugin-csf',
         expect(second.tests.map((test) => test.state)).toEqual(Array(7).fill('passed'));
     }, 120000);
 
+    test('transforms only the stories modules of the index of the plugin of @chialab/vite-plugin-csf', async () => {
+        // A stories module out of the index: Vitest runs it, but it has no suite. With the default `include` it has one.
+        const { modules } = await run(false, ['outside/*.stories.js']);
+        expect(modules).toEqual([
+            {
+                name: 'outside.stories.js',
+                state: 'failed',
+                errors: [expect.stringContaining('No test suite found in file')],
+            },
+        ]);
+        const included = await run(true, ['outside/*.stories.js'], true);
+        expect(included.tests).toEqual([{ name: 'fixture-outside > Default', state: 'passed', errors: undefined }]);
+    }, 120000);
+
+    test('renders the same stories with the project annotations of the project option', async () => {
+        const { errors, tests } = await run(false, undefined, true);
+        expect(errors).toEqual([]);
+        expect(tests.map((test) => [test.name, test.state])).toEqual([
+            ['fixture-factory > Big', 'passed'],
+            ['fixture-factory > Custom label', 'passed'],
+            ['fixture-factory > Default', 'passed'],
+            ['fixture-factory > Variant', 'passed'],
+            ['fixture-label > Big', 'passed'],
+            ['fixture-label > Custom label', 'passed'],
+            ['fixture-label > Default', 'passed'],
+        ]);
+    }, 120000);
+
     test('fails the module of stories that are CSF 3 and CSF 4 at once, or that have no test', async () => {
-        const { modules, tests } = await run(false, ['broken/*.stories.js']);
+        // With the `project` option: the index of the plugin of `@chialab/vite-plugin-csf` leaves these modules out.
+        const { modules, tests } = await run(false, ['broken/*.stories.js'], true);
         expect(tests).toEqual([]);
         expect(modules).toEqual([
             {

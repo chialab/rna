@@ -5,13 +5,16 @@ import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
 
 export { entryLink, entryPage } from './links.js';
-export { defineConfig, ROUTE, resolveOptions } from './options.js';
+export { ROUTE, resolveOptions } from './options.js';
 export { searchRender } from './search.js';
 
 /**
- * @typedef {import('./options.js').PreviewOptions} PreviewOptions
- * @typedef {import('./options.js').SiteConfig} SiteConfig
+ * @typedef {import('./options.js').SiteOptions} SiteOptions
+ * @typedef {import('./options.js').ResolvedOptions} ResolvedOptions
  * @typedef {import('./options.js').Tag} Tag
+ * @typedef {import('./options.js').Tools} Tools
+ * @typedef {{ plugins?: import('vite').PluginOption[] }} StoriesConfig The Vite config that has the stories (the
+ * plugin of `@chialab/vite-plugin-csf`), which the config of VitePress extends.
  */
 
 /**
@@ -36,11 +39,12 @@ export const docsPlaceholder = (id, pager) => `<!-- @csf-docs ${JSON.stringify({
  * that the plugin of the site fills when VitePress compiles
  * them: in dev, a page is rendered only when it is opened; in a build, the render of all of them starts here and goes
  * on while VitePress bundles the site.
- * @param {PreviewOptions} input
+ * @param {StoriesConfig} config
+ * @param {SiteOptions} [site] The options of the plugin of the site.
  * @returns {{ watch: string[]; paths: () => Promise<{ params: { id: string; entry: string }; content: string }[]> }}
  */
-export function paths(input) {
-    const options = resolveOptions(input);
+export function paths(config, site) {
+    const options = resolveOptions(config, site);
     return {
         watch: [...options.docs, ...options.stories].map((glob) => absoluteGlob(options.root, glob)),
         async paths() {
@@ -62,11 +66,12 @@ export function paths(input) {
 /**
  * The links of the pages of the entries of a site, by the id of the entry (`entryLink`): to rewrite the links of a site
  * that name the entries by their id. Read once: the entries added later are not in it.
- * @param {PreviewOptions} input
+ * @param {StoriesConfig} config
+ * @param {SiteOptions} [site] The options of the plugin of the site.
  * @returns {Map<string, string>}
  */
-export function entryLinks(input) {
-    const options = resolveOptions(input);
+export function entryLinks(config, site) {
+    const options = resolveOptions(config, site);
     return new Map(indexOf(options).entries.map((entry) => [entry.id, entryLink(options.route, entry)]));
 }
 
@@ -74,11 +79,12 @@ export function entryLinks(input) {
  * The files of the pages of the stories, from the source folder of the site (`components/forms/button/primary.md`): the
  * pages for `ignoreFiles` of `vitepress-plugin-llms`, which has the markdown of the docs pages only. Read once: the
  * stories added later are not in it.
- * @param {PreviewOptions} input
+ * @param {StoriesConfig} config
+ * @param {SiteOptions} [site] The options of the plugin of the site.
  * @returns {string[]}
  */
-export function storyFiles(input) {
-    const options = resolveOptions(input);
+export function storyFiles(config, site) {
+    const options = resolveOptions(config, site);
     const route = options.route.replace(/^\//, '');
     return indexOf(options)
         .entries.filter((entry) => entry.type === 'story')
@@ -86,10 +92,11 @@ export function storyFiles(input) {
 }
 
 /**
- * The stories and the docs of a site, as plugins of its Vite (`vite.plugins` of the config of VitePress): the pages
- * show them with the theme of `@chialab/vitepress-plugin-csf/theme`, from the dynamic route of `paths`.
- * @param {PreviewOptions} options
+ * The stories and the docs of a site, as plugins of its Vite (`vite.plugins` of the config of VitePress, which extends
+ * the Vite config that has the plugin of `@chialab/vite-plugin-csf`): the pages show them with the theme of
+ * `@chialab/vitepress-plugin-csf/theme`, from the dynamic route of `paths`.
+ * @param {SiteOptions} [site]
  */
-export default function vitepressCsf(options) {
-    return plugin(resolveOptions(options));
+export default function vitepressCsf(site) {
+    return plugin(site);
 }

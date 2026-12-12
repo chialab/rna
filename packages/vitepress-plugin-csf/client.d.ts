@@ -1,14 +1,17 @@
-/** The configuration of the stories navigator, with its defaults (`config` option of `@chialab/vitepress-plugin-csf`). */
+/**
+ * What the site shows of the stories, with its defaults: the index and the globals of the plugin of
+ * `@chialab/vite-plugin-csf`, the tools and the presets of the plugin of the site.
+ */
 declare module 'virtual:vitepress-plugin-csf/config' {
-    type SiteConfig = Required<import('./lib/options').SiteConfig>;
+    type Options = import('./lib/options').ResolvedOptions;
 
-    export const order: SiteConfig['order'];
-    export const tags: SiteConfig['tags'];
-    export const viewports: SiteConfig['viewports'];
-    export const visions: SiteConfig['visions'];
-    export const globalTypes: SiteConfig['globalTypes'];
-    export const globalParams: SiteConfig['globalParams'];
-    export const tools: SiteConfig['tools'];
+    export const order: Options['order'];
+    export const tags: Options['tags'];
+    export const viewports: Options['viewports'];
+    export const visions: Options['visions'];
+    export const globalTypes: Options['globalTypes'];
+    export const globalParams: Options['globalParams'];
+    export const tools: Options['tools'];
     export const route: string;
 }
 

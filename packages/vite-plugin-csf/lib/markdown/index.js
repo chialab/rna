@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globSync } from 'tinyglobby';
 import {
@@ -8,6 +8,7 @@ import {
     createRunnableDevEnvironment,
     createServer,
     createServerModuleRunner,
+    mergeConfig,
     normalizePath,
     parseAst,
 } from 'vite';
@@ -18,7 +19,7 @@ import remarkDocs from './remark-docs.js';
 
 /**
  * @import { ModuleRunner } from 'vite/module-runner'
- * @import { BuildEnvironment, Plugin, RunnableDevEnvironment, ViteBuilder } from 'vite'
+ * @import { BuildEnvironment, InlineConfig, Plugin, RunnableDevEnvironment, UserConfig, ViteBuilder } from 'vite'
  */
 
 export { remarkDocs };
@@ -26,11 +27,8 @@ export { remarkDocs };
 /**
  * @typedef {Object} MarkdownOptions
  * @property {string[] | Record<string, string>} input The MDX pages: globs relative to the Vite root, or entries by name
- * (`{ README: 'src/my-button.mdx' }`), like the entries of a library build. A page is written to `<outDir>/<name>.md`;
- * the name of a page found by a glob is its path relative to the root, without the extension.
- * @property {string} [outDir] Where the build writes the markdown of the pages, relative to the Vite root. A file is
- * written only when its content changed. Without it nothing is written: the markdown is read through the `api` of the
- * plugin.
+ * (`{ README: 'src/my-button.mdx' }`), like the entries of a library build. The `api` gives their markdown, which the
+ * plugin does not write: the name of a page found by a glob is its path relative to the root, without the extension.
  * @property {string[]} [blocks] Modules the pages import the blocks from (`<Meta>`, `<Canvas>`, `<ArgTypes>`, …): in
  * the pages they are the markdown blocks of this package.
  * @property {string} [components] Module whose named exports replace or add markdown blocks: React components that
@@ -170,21 +168,6 @@ function pagesOf(root, input) {
 }
 
 /**
- * Write a file only when its content changed.
- * @param {string} file
- * @param {string} content
- * @returns {Promise<boolean>} Whether it was written.
- */
-async function writeIfChanged(file, content) {
-    if ((await readFile(file, 'utf8').catch(() => null)) === content) {
-        return false;
-    }
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, content);
-    return true;
-}
-
-/**
  * What `blocksModule` needs of the context of a plugin.
  * @typedef {Object} ModuleLoader
  * @property {(id: string) => Promise<{ id: string } | null>} resolve
@@ -318,14 +301,14 @@ function virtualPlugin(options) {
 }
 
 /**
- * The MDX docs of the stories as static markdown (READMEs, `llms.txt`, a markdown copy of the docs), rendered by the
+ * The MDX docs of the stories as static markdown (for READMEs, `llms.txt`, a markdown copy of the docs), rendered by the
  * `markdown` environment of Vite: the pages are compiled with the markdown blocks of this package (`<Meta>`,
  * `<Canvas>`, `<ArgTypes>`, code groups, alerts, …) and executed in Node. `<Canvas>` writes the source of a story with
  * the adapter of the project annotations of `@chialab/vite-plugin-csf`, `<ArgTypes>` the API of an element from the
  * analysis of `@chialab/vite-plugin-cem` (with `sources`), when the config has them.
  * - In a build, the pages are the entries of the environment (`input`), built by rolldown: `vite build` builds it
- *   with the client, in parallel. The bundle is imported once written, and the markdown of every page is written to
- *   `outDir` (when given) and given to the `api`.
+ *   with the client, in parallel. The bundle is imported once written, and the markdown of every page is given to the
+ *   `api`.
  * - In dev, a page is executed by the module runner of the environment only when the `api` asks for its markdown.
  * The other plugins of the config apply to this environment too: keep the ones meant for the browser out of it.
  * @param {MarkdownOptions} options
@@ -343,8 +326,6 @@ export default function markdownPlugin(options) {
     ];
     /** @type {'serve' | 'build'} */
     let command = 'serve';
-    /** @type {string | undefined} */
-    let outDir;
     /** @type {RunnableDevEnvironment | undefined} */
     let environment;
     /** The module runner of the pages, once a page was asked. */
@@ -486,7 +467,6 @@ export default function markdownPlugin(options) {
 
         configResolved(config) {
             command = config.command;
-            outDir = options.outDir ? resolve(config.root, options.outDir) : undefined;
         },
 
         configureServer(server) {
@@ -577,8 +557,6 @@ export default function markdownPlugin(options) {
                 const pages = new Map(
                     ['', ...Object.keys(options.variants ?? {})].map((variant) => [variant, new Map()])
                 );
-                /** @type {string[]} */
-                const written = [];
                 for (const chunk of Object.values(bundle)) {
                     if (chunk.type !== 'chunk' || !chunk.isEntry || !chunk.facadeModuleId) {
                         continue;
@@ -594,18 +572,9 @@ export default function markdownPlugin(options) {
                             return String(page.default);
                         });
                         pages.get('')?.set(file, markdown);
-                        if (outDir) {
-                            const output = resolve(outDir, `${chunk.name}.md`);
-                            if (await writeIfChanged(output, markdown)) {
-                                written.push(normalizePath(relative(config.root, output)));
-                            }
-                        }
                     } catch (error) {
                         this.warn(`Unable to render ${chunk.facadeModuleId} to markdown: ${error}`);
                     }
-                }
-                if (written.length) {
-                    this.info(`Updated ${written.join(', ')}`);
                 }
                 built.resolve(pages);
             } catch (error) {
@@ -645,7 +614,11 @@ export default function markdownPlugin(options) {
 }
 
 /**
- * @typedef {Omit<MarkdownOptions, 'outDir'> & { root?: string }} RenderPagesOptions
+ * The options of the renders of the pages outside of the build of a site: the ones of the plugin, the root of Vite, and
+ * the Vite config whose plugins and options (aliases, the plugins of the project) the markdown environment has too: a
+ * config file (`configFile`), or the config of the project as its config file exports it (`config`). Default: no config
+ * file. The root defaults to the one of `config`, then to the working directory.
+ * @typedef {MarkdownOptions & { root?: string; configFile?: string | false; config?: UserConfig }} RenderPagesOptions
  */
 
 /**
@@ -682,20 +655,42 @@ async function renderVariants(api, files, variants) {
  * @param {RenderPagesOptions} options
  * @returns {Promise<Map<string, Map<string, string>>>}
  */
-export async function renderPageVariants({ root = process.cwd(), ...options }) {
+export async function renderPageVariants({
+    config = {},
+    root = config.root ?? process.cwd(),
+    configFile = false,
+    ...options
+}) {
     const markdown = markdownPlugin(options);
+    await buildMarkdown({ ...config, root, configFile }, markdown.plugins);
+    return renderVariants(markdown.api, Object.values(pagesOf(resolve(root), options.input)), options.variants);
+}
+
+/**
+ * One build of the markdown environment alone, with the given config and the plugins of the markdown.
+ * @param {InlineConfig} config
+ * @param {Plugin[]} plugins
+ * @returns {Promise<void>}
+ */
+async function buildMarkdown(config, plugins) {
     // A build sets `NODE_ENV` to `production` when it is not set: a dev server of the same process (the one of
     // VitePress, whose dynamic routes call this) would then run as a production one.
     const nodeEnv = process.env.NODE_ENV;
     try {
-        const builder = await createBuilder({
-            root,
-            configFile: false,
-            publicDir: false,
-            logLevel: 'warn',
-            plugins: markdown.plugins,
-        });
-        await builder.build(/** @type {BuildEnvironment} */ (builder.environments[MARKDOWN_ENVIRONMENT]));
+        const builder = await createBuilder(
+            mergeConfig(config, {
+                publicDir: false,
+                logLevel: 'warn',
+                plugins,
+                // The markdown is a by-product: the time spent by the plugins is no news.
+                build: { rolldownOptions: { checks: { pluginTimings: false } } },
+            })
+        );
+        const environment = builder.environments[MARKDOWN_ENVIRONMENT];
+        if (!environment) {
+            throw new Error('No markdown environment.');
+        }
+        await builder.build(/** @type {BuildEnvironment} */ (environment));
     } finally {
         if (nodeEnv === undefined) {
             delete process.env.NODE_ENV;
@@ -703,13 +698,13 @@ export async function renderPageVariants({ root = process.cwd(), ...options }) {
             process.env.NODE_ENV = nodeEnv;
         }
     }
-    return renderVariants(markdown.api, Object.values(pagesOf(resolve(root), options.input)), options.variants);
 }
 
 /**
  * The markdown of the MDX pages, without writing them: a build of the markdown environment alone, outside of the build
- * of a site. For a site that asks for its pages at once (the dynamic routes of VitePress). The other plugins the blocks
- * read (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) go in `plugins`.
+ * of a site. For a site that asks for its pages at once (the dynamic routes of VitePress), or a script that writes them
+ * (the READMEs of the packages, with the Vite config of the project as `config`). The other plugins the blocks read
+ * (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) come from the config, or go in `plugins`.
  * @param {RenderPagesOptions} options
  * @returns {Promise<Map<string, string>>} The markdown by the absolute path of the page; a page that failed is missing.
  */
@@ -736,19 +731,27 @@ const mtimeOf = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs;
  * @param {Omit<RenderPagesOptions, 'input'>} options
  * @returns {Promise<PageRenderer>}
  */
-export async function createPageRenderer({ root = process.cwd(), ...options }) {
+export async function createPageRenderer({
+    config = {},
+    root = config.root ?? process.cwd(),
+    configFile = false,
+    ...options
+}) {
     const markdown = markdownPlugin({ ...options, input: [] });
-    const server = await createServer({
-        root,
-        configFile: false,
-        publicDir: false,
-        logLevel: 'warn',
-        appType: 'custom',
-        plugins: markdown.plugins,
-        server: { middlewareMode: true, ws: false, watch: null },
-        // The pages are rendered in Node: no scan of the HTML files of the project for the browser.
-        optimizeDeps: { noDiscovery: true, include: [] },
-    });
+    const server = await createServer(
+        mergeConfig(
+            { ...config, root, configFile },
+            {
+                publicDir: false,
+                logLevel: 'warn',
+                appType: 'custom',
+                plugins: markdown.plugins,
+                server: { middlewareMode: true, ws: false, watch: null },
+                // The pages are rendered in Node: no scan of the HTML files of the project for the browser.
+                optimizeDeps: { noDiscovery: true },
+            }
+        )
+    );
     const { moduleGraph } = server.environments[MARKDOWN_ENVIRONMENT] ?? server.environments.ssr;
     /**
      * The modification times of the files of the modules of the pages, when they were last rendered.

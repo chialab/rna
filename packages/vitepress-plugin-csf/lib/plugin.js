@@ -6,12 +6,12 @@ import { normalizePath } from 'vite';
 import { postcssIsolateStyles } from 'vitepress';
 import { docsPage, forgetDocs, isDev, machineMarkdown } from './docs.js';
 import { entryPage } from './links.js';
-import { csfPlugins, indexOf, resolveConfig } from './options.js';
+import { indexOf, ROUTE, resolveOptions } from './options.js';
 import { withPager } from './pager.js';
 
 /**
  * @import { Plugin } from 'vite'
- * @import { ResolvedOptions } from './options.js'
+ * @import { ResolvedOptions, SiteOptions } from './options.js'
  */
 
 /** The page of the frame of the stories, from the base URL. */
@@ -199,18 +199,22 @@ const pagesPlugin = (options) => {
 };
 
 /**
- * CSF and MDX in a VitePress site, as plugins of its Vite:
- * - `virtual:vitepress-plugin-csf/config`: the CSF configuration, with its defaults, and the route of the pages;
+ * CSF and MDX in a VitePress site, as plugins of its Vite. The stories, their index and their preview are the ones of
+ * the plugin of `@chialab/vite-plugin-csf` of the config (the Vite config of the project, which the config of VitePress
+ * extends), with the analysis of the elements of `@chialab/vite-plugin-cem`. They add:
+ * - `virtual:vitepress-plugin-csf/config`: what the site shows, with its defaults, and the route of the pages;
  * - `virtual:vitepress-plugin-csf/theme.css`: the stylesheet of the stories;
  * - the page of the frame of the stories (`__csf/preview.html`);
- * - the docs pages of the dynamic route, with their content for `vitepress-plugin-llms` (`<llm-only>`);
- * - the stories and their index, `virtual:csf/index` (`@chialab/vite-plugin-csf`), the analysis of the elements
- *   (`@chialab/vite-plugin-cem`).
- * @param {ResolvedOptions} options
+ * - the docs pages of the dynamic route, with their content for `vitepress-plugin-llms` (`<llm-only>`).
+ * @param {SiteOptions} [site]
  * @returns {Plugin[]}
  */
-export default function (options) {
-    const config = resolveConfig(options.config);
+export default function vitepressPlugins(site = {}) {
+    /**
+     * The options, with the ones of the stories once the config is known.
+     * @type {ResolvedOptions}
+     */
+    const options = /** @type {ResolvedOptions} */ ({ route: site.route ?? ROUTE });
     /** @type {string | undefined} */
     let preview;
     /** The CSS of the modules of the client, by id, in a build: for the stylesheet of the frame. @type {Map<string, string>} */
@@ -231,7 +235,17 @@ export default function (options) {
     };
 
     return [
-        ...csfPlugins(options, true),
+        {
+            name: 'vitepress-plugin-csf:options',
+
+            config: {
+                // Before the other hooks of the plugins of the site, which read the options.
+                order: 'pre',
+                handler(config) {
+                    Object.assign(options, resolveOptions(config, site));
+                },
+            },
+        },
         pagesPlugin(options),
         {
             name: 'vitepress-plugin-csf',
@@ -281,7 +295,8 @@ export default function (options) {
             load: {
                 filter: { id: new RegExp(`^\0${CONFIG_ID}$`) },
                 handler() {
-                    return Object.entries({ ...config, route: options.route })
+                    const { order, tags, viewports, visions, globalTypes, globalParams, tools, route } = options;
+                    return Object.entries({ order, tags, viewports, visions, globalTypes, globalParams, tools, route })
                         .map(
                             ([key, value]) =>
                                 `export const ${key} = ${value === undefined ? 'undefined' : literal(value)};`

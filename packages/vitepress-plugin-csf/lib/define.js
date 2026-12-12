@@ -1,34 +1,26 @@
 import { MARKDOWN_ENVIRONMENT } from '@chialab/vite-plugin-csf/markdown';
 import { entryLinks, paths, storyFiles } from './index.js';
-import { absoluteGlob, csfPlugins, renderOptions, resolveOptions } from './options.js';
+import { csfPlugins, renderOptions, resolveOptions } from './options.js';
 import { sitePlugins } from './plugin.js';
 import { searchRender } from './search.js';
 import { writeMarkdown } from './write.js';
 
 /**
- * @import { PluginOptions as VisualRegressionOptions } from '@chialab/vitest-csf-visual-regression'
  * @import { RenderPagesOptions } from '@chialab/vite-plugin-csf/markdown'
- * @import { Plugin, PluginOption, UserConfig } from 'vite'
+ * @import { Plugin, PluginOption } from 'vite'
  * @import { PreviewOptions, ResolvedOptions } from './options.js'
  * @import { WriteMarkdownOptions } from './write.js'
  */
 
 /**
- * The options of the visual regression tests of the stories: the ones of `@chialab/vitest-csf-visual-regression`,
- * whose `project` is the preview of the stories and whose `include` are their globs, and the name of the project of
- * Vitest that runs them.
- * @typedef {Omit<VisualRegressionOptions, 'project' | 'include' | 'framework'> & { project?: string }} VisualTestsOptions
- */
-
-/**
  * The stories of a project, configured once: the Vite config of the project has their plugins (`plugins()`), and the
- * site, its dynamic route, the markdown of other pages (the READMEs) and the visual regression tests take their
+ * site, its dynamic route, the markdown of other pages (the READMEs) and the tests that extend the config take their
  * configuration from it.
  * @typedef {Object} Stories
  * @property {ResolvedOptions} options The options, with their defaults.
  * @property {() => Plugin[]} plugins The plugins of the stories, for the Vite config of the project: the stories and
- * their index, the preview (`previewId`), the analysis of the elements and, in the Vitest project of the visual tests,
- * the visual regression tests of the stories. They are left out of the builds of a library (`build.lib`). `storiesOf` finds the stories in a config that has them.
+ * their index, the preview (`previewId`) and the analysis of the elements. They are left out of the builds of a library
+ * (`build.lib`). `storiesOf` finds the stories in a config that has them.
  * @property {() => Plugin[]} site The plugins of the VitePress site only (the frame of the stories, the docs pages of
  * the dynamic route, the theme), for `vite.plugins` of the config of VitePress, which extends the Vite config of the
  * project.
@@ -62,65 +54,13 @@ const withStories = (plugin) => ({
 });
 
 /**
- * The name of the Vitest project of a config.
- * @param {UserConfig} config
- * @returns {string | undefined}
- */
-function testProjectOf(config) {
-    const name = /** @type {{ test?: { name?: string | { label?: string } } }} */ (config).test?.name;
-    return typeof name === 'string' ? name : name?.label;
-}
-
-/**
- * The visual regression tests of the stories, with `@chialab/vitest-csf-visual-regression` (loaded only there): in the
- * Vitest project of the visual tests, which they add the stories to, and nowhere else.
- * @param {ResolvedOptions} options
- * @param {VisualTestsOptions} [visual]
- * @returns {Plugin}
- */
-function visualTestsPlugin(options, { project = 'visual', ...visual } = {}) {
-    /** @type {Plugin | undefined} */
-    let tests;
-    return {
-        name: 'vitepress-plugin-csf:visual-tests',
-        enforce: 'pre',
-        async config(config, { mode }) {
-            if (mode !== 'test' || testProjectOf(config) !== project) {
-                return;
-            }
-            const preview = options.preview ?? options.project;
-            if (!preview) {
-                throw new Error('The visual tests of the stories need their preview: set the `preview` option.');
-            }
-            const { default: csfVisualRegressionPlugin } = await import('@chialab/vitest-csf-visual-regression');
-            tests = csfVisualRegressionPlugin({
-                ...visual,
-                project: absoluteGlob(options.root, preview),
-                include: options.stories.map((glob) => absoluteGlob(options.root, glob)),
-            });
-            // It changes the config it is given: the commands of the browser, the dependencies to optimize.
-            await /** @type {(config: UserConfig) => unknown} */ (tests.config)(config);
-            return /** @type {UserConfig} */ ({ test: { dir: options.root, include: options.stories } });
-        },
-        transform(code, id) {
-            // The transform of the plugin of the visual tests is a function: it appends the tests to the stories.
-            const transform =
-                /** @type {((code: string, id: string) => { code: string; map: any } | null) | undefined} */ (
-                    tests?.transform
-                );
-            return transform?.(code, id) ?? null;
-        },
-    };
-}
-
-/**
  * Configure the stories of a project once. The Vite config of the project has their plugins, the configs of VitePress
  * and of Vitest extend it, and the other modules find the stories in it with `storiesOf`:
  *
  * ```ts
  * // vite.config.ts
  * export default defineConfig({
- *     plugins: [storiesPlugin({ root, configFile: import.meta.filename, stories: ['src/*.stories.ts'], preview: 'src/preview.ts' })],
+ *     plugins: [storiesPlugin({ root, configFile: 'vite.config.ts', stories: ['src/*.stories.ts'], preview: 'src/preview.ts' })],
  * });
  *
  * // docs/.vitepress/config.ts
@@ -130,8 +70,8 @@ function visualTestsPlugin(options, { project = 'visual', ...visual } = {}) {
  * // docs/components/[id].paths.ts
  * export default storiesOf(viteConfig).paths();
  *
- * // vitest.config.ts
- * export default mergeConfig(viteConfig, { test: { projects: [{ extends: true, test: { name: 'visual' } }] } });
+ * // scripts/readme.ts
+ * await storiesOf(viteConfig).writeMarkdown({ input: { README: 'src/button.mdx' } });
  * ```
  * @param {PreviewOptions} input
  * @returns {Stories}
@@ -141,11 +81,7 @@ export function defineStories(input) {
     /** @type {Stories} */
     const stories = {
         options,
-        plugins: () => [
-            { name: STORIES_PLUGIN, api: { stories } },
-            ...csfPlugins(options, true).map(withStories),
-            visualTestsPlugin(options, options.visual),
-        ],
+        plugins: () => [{ name: STORIES_PLUGIN, api: { stories } }, ...csfPlugins(options, true).map(withStories)],
         site: () => sitePlugins(options),
         paths: () => paths(options),
         links: () => entryLinks(options),

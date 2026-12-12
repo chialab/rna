@@ -1,8 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizePath } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { defineStories, storiesOf, storiesPlugin } from '../lib/index.js';
 import { renderOptions, resolveOptions } from '../lib/options.js';
@@ -32,7 +31,6 @@ describe('the stories of a project', () => {
             'vitepress-plugin-csf:stories',
             'vite-plugin-csf',
             'vite-plugin-cem',
-            'vitepress-plugin-csf:visual-tests',
         ]);
         const csf = plugins.find((plugin) => plugin.name === 'vite-plugin-csf');
         expect(csf?.resolveId.filter.id.test('#fixture/preview')).toBe(true);
@@ -78,11 +76,15 @@ describe('the stories of a project', () => {
     });
 
     it('write the markdown of other pages with the configuration of the site', { timeout: 60_000 }, async () => {
+        // A copy of the fixture, in the folder of the tests for its dependencies: the cache of the build of the markdown
+        // is in its root, and the other tests build the pages of the fixture at the same time.
+        const copy = mkdtempSync(join(fileURLToPath(new URL('.', import.meta.url)), '.tmp-define-'));
+        cpSync(root, copy, { recursive: true, filter: (source) => !source.includes('node_modules') });
         const outDir = mkdtempSync(join(tmpdir(), 'csf-write-'));
         try {
-            await defineStories(input).writeMarkdown({
+            await defineStories({ ...input, root: copy }).writeMarkdown({
                 input: { 'button/README': 'button.mdx' },
-                outDir: relative(root, outDir),
+                outDir: relative(copy, outDir),
             });
             const readme = readFileSync(join(outDir, 'button/README.md'), 'utf-8');
             expect(readme).toContain('# Button');
@@ -91,6 +93,7 @@ describe('the stories of a project', () => {
             expect(process.env.NODE_ENV).toBe('test');
         } finally {
             rmSync(outDir, { recursive: true, force: true });
+            rmSync(copy, { recursive: true, force: true });
         }
     });
 
@@ -127,56 +130,5 @@ export default {
         } finally {
             rmSync(project, { recursive: true, force: true });
         }
-    });
-
-    /**
-     * The plugin of the visual tests, configured as in the given project of Vitest.
-     * @param {object} options
-     * @param {string | undefined} project
-     * @param {string} [mode]
-     */
-    async function visualTests(options, project, mode = 'test') {
-        const plugin = defineStories(options)
-            .plugins()
-            .find((plugin) => plugin.name === 'vitepress-plugin-csf:visual-tests');
-        const config = { test: { name: project } };
-        const added = await plugin?.config?.(config, { mode, command: 'serve' });
-        return { plugin, config, added };
-    }
-
-    it('run the visual tests of the stories with their preview in the project of the visual tests', async () => {
-        const { plugin, config, added } = await visualTests(
-            { ...input, visual: { networkIdleTimeout: 1_000 } },
-            'visual'
-        );
-        expect(added).toEqual({ test: { dir: root, include: ['*.stories.js'] } });
-        // The commands of the plugin of the visual tests.
-        expect(Object.keys(config.test.browser.commands)).toContain('_csfVisualRegressionWaitLoad');
-        const transform = /** @type {(code: string, id: string) => { code: string } | null} */ (plugin?.transform);
-        const code = transform('export {};', normalizePath(resolve(root, 'button.stories.js')))?.code ?? '';
-        expect(code).toContain(JSON.stringify(normalizePath(resolve(root, 'project.js'))));
-        expect(code).toContain('timeout: 1000');
-        expect(transform('export {};', normalizePath(resolve(root, 'button-element.js')))).toBeNull();
-    });
-
-    it('leave the other projects and the other modes alone', async () => {
-        for (const [project, mode] of [
-            ['unit', 'test'],
-            [undefined, 'test'],
-            ['visual', 'development'],
-        ]) {
-            const { plugin, config, added } = await visualTests(input, project, mode);
-            expect(added).toBeUndefined();
-            expect(config.test).toEqual({ name: project });
-            expect(plugin?.transform?.('export {};', normalizePath(resolve(root, 'button.stories.js')))).toBeNull();
-        }
-        const named = await visualTests({ ...input, visual: { project: 'screenshots' } }, 'screenshots');
-        expect(named.added).toBeDefined();
-    });
-
-    it('need a preview for the visual tests', async () => {
-        const { preview: _preview, ...withoutPreview } = input;
-        await expect(visualTests(withoutPreview, 'visual')).rejects.toThrow('set the `preview` option');
-        expect((await visualTests({ ...withoutPreview, project: './project.js' }, 'visual')).added).toBeDefined();
     });
 });

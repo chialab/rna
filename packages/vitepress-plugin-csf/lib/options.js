@@ -37,10 +37,9 @@ import { normalizePath } from 'vite';
  * @property {string} [project] Module whose default export are the project annotations of the stories of CSF 3.
  * Default: `preview`.
  * @property {string} [preview] Module whose default export is the preview of the stories (`definePreview`): the stories
- * of CSF 4 create their meta from it, the visual tests render the stories with it, and it is the project annotations
- * when `project` is not set.
+ * of CSF 4 create their meta from it, and it is the project annotations when `project` is not set.
  * @property {string} [previewId] The specifier the stories import the preview with (`#stories/preview`), resolved to
- * `preview` in the site, in the markdown of the pages and in the tests.
+ * `preview` by the plugins of the stories: in the site, in the markdown of the pages and in the tests.
  * @property {string} [theme] Stylesheet of the stories (the design tokens of the project): the frame of the stories and
  * the pages of the docs load it.
  * @property {SiteConfig} [config] What the site shows of the stories.
@@ -53,9 +52,6 @@ import { normalizePath } from 'vite';
  * docs pages of the site, `writeMarkdown`): the markdown environment has its plugins and options, the ones that the
  * modules of the pages need (aliases, sub-imports, JSX…). A config that has the plugins of `storiesPlugin` keeps them
  * out of the markdown environment, which has its own. Relative to `root`. Default: none.
- * @property {import('./define.js').VisualTestsOptions} [visual] The visual regression tests of the stories
- * (`@chialab/vitest-csf-visual-regression`), in the Vitest project named `project` (default: `visual`), by the
- * plugins of `storiesPlugin`.
  * @property {Pick<MarkdownOptions, 'noExternal' | 'plugins'>} [markdown] How the MDX pages are rendered to markdown, in
  * Node: the Vite plugins that their modules need (the ones of the project: JSX, aliases, sub-imports, …) and the
  * packages bundled with them, because they need those plugins.

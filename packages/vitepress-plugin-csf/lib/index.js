@@ -14,7 +14,6 @@ export { searchRender } from './search.js';
  * @typedef {import('./options.js').SiteConfig} SiteConfig
  * @typedef {import('./options.js').Tag} Tag
  * @typedef {import('./define.js').Stories} Stories
- * @typedef {import('./define.js').VisualTestsOptions} VisualTestsOptions
  * @typedef {import('./write.js').WriteMarkdownOptions} WriteMarkdownOptions
  */
 

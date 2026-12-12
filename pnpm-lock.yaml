@@ -1111,9 +1111,6 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
-      '@chialab/vitest-csf-visual-regression':
-        specifier: ^4.2.0
-        version: link:../vitest-csf-visual-regression
       playwright:
         specifier: ^1.63.0
         version: 1.63.0

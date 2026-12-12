@@ -83,7 +83,7 @@ export default storiesOf(viteConfig).paths();
 
 :::
 
-The plugins of `storiesPlugin` are the stories and their index (`@chialab/vite-plugin-csf`, with the preview of `previewId`), the analysis of the elements (`@chialab/vite-plugin-cem`) and, in the Vitest project of the visual tests, the visual regression tests of the stories (see [Visual tests](#visual-tests)). They are left out of the builds of a library (`build.lib`), so the packages of the project can be built with the same Vite config, and out of the markdown environment, which has its own.
+The plugins of `storiesPlugin` are the stories and their index (`@chialab/vite-plugin-csf`, with the preview of `previewId`), and the analysis of the elements (`@chialab/vite-plugin-cem`). They are left out of the builds of a library (`build.lib`), so the packages of the project can be built with the same Vite config, and out of the markdown environment, which has its own.
 
 `storiesOf(config)` gives the stories of a Vite config that has the plugins of `storiesPlugin` (`defineStories(options)` gives the same object from the options):
 
@@ -138,7 +138,7 @@ The folder of the globs and of the modules of the options. Default: the working 
 
 #### `preview`
 
-The module of the preview of the stories, created with `definePreview` of [`vite-plugin-csf`](./vite-plugin-csf.md#factories-csf-4): the stories of CSF 4 create their meta from it, the [visual tests](#visual-tests) render the stories with it, and it is the project annotations of the stories of CSF 3 when `project` is not set.
+The module of the preview of the stories, created with `definePreview` of [`vite-plugin-csf`](./vite-plugin-csf.md#factories-csf-4): the stories of CSF 4 create their meta from it, and it is the project annotations of the stories of CSF 3 when `project` is not set.
 
 #### `previewId`
 
@@ -181,10 +181,6 @@ The path of the pages of the entries. Default: `/components/`. With `route: '/do
 
 The Vite config the MDX pages are rendered to markdown with, in Node, relative to `root`: the docs pages of the site and `writeMarkdown`. The markdown environment has its plugins and its options: the ones that the modules of the pages need (aliases, sub-imports, JSX, …), with no need to repeat them in `markdown.plugins`. It is usually the Vite config that has the plugins of `storiesPlugin`, which stay out of the markdown environment. Default: none.
 
-#### `visual`
-
-The visual regression tests of the stories, with [`vitest-csf-visual-regression`](./vitest-csf-visual-regression.md): its options, without `project` and `include`, and the name of the Vitest project that runs them (`project`, default: `visual`). See [Visual tests](#visual-tests).
-
 #### `markdown`
 
 How the MDX pages are rendered to markdown, in Node, for the pages of the site: the options `plugins` and `noExternal` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown). The markdown is rendered by a Vite of its own, without the plugins of `vite.plugins`, with the ones of the `configFile` if it is set: give it the ones that the modules of the pages need (aliases, sub-imports, JSX, …) that the config file does not have, and the packages to bundle with the pages because they need those plugins.
@@ -213,11 +209,15 @@ await storiesOf(viteConfig).writeMarkdown({
 
 ### Visual tests
 
-The plugins of `storiesPlugin` run the visual regression tests of the stories with [`vitest-csf-visual-regression`](./vitest-csf-visual-regression.md) (install it) in one project of Vitest, `visual` (the `project` of the `visual` option): the stories of the `stories` globs, rendered with the `preview` and with the controls of the analysis of the elements, as in the site. The project is declared by the config of Vitest, which extends the Vite config: the plugins add the stories to its `include`, and its other options (the timeout of the tests) are its own. In the other projects they do nothing. The options of the plugin of the visual tests are the `visual` option.
+The visual regression tests of the stories are the ones of [`vitest-csf-visual-regression`](./vitest-csf-visual-regression.md), whose plugin the config of Vitest declares. The config extends the Vite config, which has the plugins of `storiesPlugin`, so the stories are rendered with the project annotations of the plugin of `vite-plugin-csf` (`virtual:csf/project`, the `preview`), with the preview of `previewId` and with the controls of the analysis of the elements, as in the site: the plugin of the visual tests needs no `project`. Its `include`, and the one of the project of the tests, are the globs of the stories: keep them aligned with the `stories` option.
 
 ```ts[vitest.config.ts]
+import csfVisualRegressionPlugin from '@chialab/vitest-csf-visual-regression';
 import { defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config.ts';
+
+/** The stories, as in the `stories` option of `storiesPlugin` (`vite.config.ts`): keep them aligned. */
+const stories = ['src/**/*.stories.ts'];
 
 export default mergeConfig(
     viteConfig,
@@ -226,7 +226,11 @@ export default mergeConfig(
             browser: { enabled: true /* … */ },
             projects: [
                 { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
-                { extends: true, test: { name: 'visual', testTimeout: 30_000 } },
+                {
+                    extends: true,
+                    plugins: [csfVisualRegressionPlugin({ include: stories, networkIdleTimeout: 30_000 })],
+                    test: { name: 'visual', include: stories, testTimeout: 30_000 },
+                },
             ],
         },
     })

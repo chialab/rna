@@ -319,7 +319,6 @@ import { defineConfig } from 'vite';
 
 const markdown = markdownPlugin({
     input: { README: 'src/my-button.mdx' },
-    outDir: '.',
     blocks: ['@storybook/addon-docs/blocks'],
 });
 
@@ -334,7 +333,7 @@ export default defineConfig({
 });
 ```
 
-- In a build, the pages are the entries of the `markdown` environment, built by rolldown: `vite build` builds it with the client, in parallel. The markdown of every page is written to `outDir` (only when it changed) and given to the `api`.
+- In a build, the pages are the entries of the `markdown` environment, built by rolldown: `vite build` builds it with the client, in parallel. The markdown of every page is given to the `api`: `await markdown.api.render([file])` waits for the build. The plugin writes no file: a script, or another plugin, writes the markdown where it is needed.
 - In dev, a page is rendered by the module runner of the environment only when the `api` asks for it: `await markdown.api.render([file])`.
 
 To build the markdown alone, build its environment:
@@ -367,11 +366,7 @@ The other plugins of the config apply to the `markdown` environment too: keep th
 
 #### `input`
 
-The MDX pages: globs relative to the Vite root, or entries by name (`{ README: 'src/my-button.mdx' }`). A page is written to `<outDir>/<name>.md`; the name of a page found by a glob is its path relative to the root, without the extension.
-
-#### `outDir`
-
-Where the build writes the markdown of the pages, relative to the Vite root. Without it nothing is written: the markdown is read through the `api`.
+The MDX pages: globs relative to the Vite root, or entries by name (`{ README: 'src/my-button.mdx' }`), like the entries of a library build. The name of a page found by a glob is its path relative to the root, without the extension.
 
 #### `blocks`
 

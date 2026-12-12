@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +32,6 @@ async function build(options = {}, plugins = [csf()], page = 'button') {
     try {
         const plugin = markdownPlugin({
             input: { [page]: `${page}.mdx` },
-            outDir: join(tmp, 'out'),
             blocks: ['fixture/blocks'],
             ...options,
         });
@@ -48,7 +47,8 @@ async function build(options = {}, plugins = [csf()], page = 'button') {
         await builder.build(
             /** @type {import('vite').BuildEnvironment} */ (builder.environments[MARKDOWN_ENVIRONMENT])
         );
-        return await readFile(join(tmp, `out/${page}.md`), 'utf-8');
+        const [markdown] = await plugin.api.render([join(fixture, `${page}.mdx`)]);
+        return String(markdown);
     } finally {
         await rm(tmp, { recursive: true, force: true });
     }
@@ -57,7 +57,7 @@ async function build(options = {}, plugins = [csf()], page = 'button') {
 describe('markdown of the MDX docs', async () => {
     const markdown = await build();
 
-    it('writes the page to the output directory', () => {
+    it('renders the page', () => {
         expect(markdown).toContain('title: Button');
         expect(markdown).toContain('# Button');
     });

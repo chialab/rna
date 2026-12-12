@@ -13,3 +13,5 @@ The new `root` option is the folder of the globs of `stories` and `docs`, and of
 The plugin also takes what its index is for the viewers, as top-level options: `order`, `tags`, `globalTypes` and `globalParams`. The plugin does not read them, and a viewer finds them in the `api`. A tag can also have the `type` of its badge, for the viewers that have kinds of badges (`TagOptions`).
 
 The `api` of the plugin also has `root()`, the folder of the globs, and `options`, the options as they were given.
+
+The plugin of `@chialab/vite-plugin-csf/markdown` no longer writes the markdown of the pages: its `outDir` option is removed. It only renders the pages, and its `api` gives their markdown, as before. Before, a build with `outDir` also wrote every page to `<outDir>/<name>.md`. Now a script or another plugin writes the markdown: for example, a script calls `renderPages` with the Vite config of the project and writes the READMEs of the packages.

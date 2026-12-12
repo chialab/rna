@@ -209,7 +209,7 @@ await storiesOf(viteConfig).writeMarkdown({
 
 ### Visual tests
 
-The visual regression tests of the stories are the ones of [`vitest-csf-visual-regression`](./vitest-csf-visual-regression.md), whose plugin the config of Vitest declares. The config extends the Vite config, which has the plugins of `storiesPlugin`, so the stories are rendered with the project annotations of the plugin of `vite-plugin-csf` (`virtual:csf/project`, the `preview`), with the preview of `previewId` and with the controls of the analysis of the elements, as in the site: the plugin of the visual tests needs no `project`. Its `include`, and the one of the project of the tests, are the globs of the stories: keep them aligned with the `stories` option.
+The visual regression tests of the stories are the ones of [`vitest-csf-visual-regression`](./vitest-csf-visual-regression.md), whose plugin the config of Vitest declares. The config extends the Vite config, which has the plugins of `storiesPlugin`, so the stories are rendered with the project annotations of the plugin of `vite-plugin-csf` (`virtual:csf/project`, the `preview`), with the preview of `previewId` and with the controls of the analysis of the elements, as in the site: the plugin of the visual tests needs no `project`, and it transforms the stories modules of the `stories` option, which the plugin of `vite-plugin-csf` has: it needs no `include`. The `include` of the project of the tests are the stories that Vitest runs: keep them aligned with the `stories` option.
 
 ```ts[vitest.config.ts]
 import csfVisualRegressionPlugin from '@chialab/vitest-csf-visual-regression';
@@ -228,7 +228,7 @@ export default mergeConfig(
                 { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
                 {
                     extends: true,
-                    plugins: [csfVisualRegressionPlugin({ include: stories, networkIdleTimeout: 30_000 })],
+                    plugins: [csfVisualRegressionPlugin({ networkIdleTimeout: 30_000 })],
                     test: { name: 'visual', include: stories, testTimeout: 30_000 },
                 },
             ],

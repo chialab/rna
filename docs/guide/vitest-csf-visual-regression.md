@@ -162,7 +162,7 @@ export default defineConfig({
 
 When the config has the plugin of [`vite-plugin-csf`](./vite-plugin-csf.md), or with `project`, the stories are the ones of `vite-plugin-csf`, with no Storybook: every story is composed with its meta and the project annotations (`composeStory`), so it gets the args, decorators and parameters of its meta, and it is rendered by the adapter of the project, like in the frame of a [VitePress](./vitepress-plugin-csf.md) site. A story without `render` is rendered by the `render` of its meta or of the adapter.
 
-The project annotations are the ones of `virtual:csf/project`, the module of the plugin of `vite-plugin-csf` (its `project` or `preview` option), or the ones of the `project` module of this plugin, which wins. Stories of both formats can live in the same project, one format per module. The stories of a [CSF 4](./vite-plugin-csf.md#factories-csf-4) module are composed with the preview they were created from (`definePreview`), and the project annotations are only the fallback for the CSF 3 ones; the annotations of `previewFile` are applied on top of both. The `visualRegression` options are read from the input of the story and of its meta, and the tests keep the names of the exports, so the screenshots do not change when a module moves to CSF 4. A module with both a default export and stories created with `meta.story()` fails.
+The project annotations are the ones of `virtual:csf/project`, the module of the plugin of `vite-plugin-csf` (its `project` or `preview` option), or the ones of the `project` module of this plugin, which wins. The stories modules to transform are the ones of the index of the plugin of `vite-plugin-csf` (its `stories` globs), unless `include` is set: Vitest runs the ones of its `test.include`. Stories of both formats can live in the same project, one format per module. The stories of a [CSF 4](./vite-plugin-csf.md#factories-csf-4) module are composed with the preview they were created from (`definePreview`), and the project annotations are only the fallback for the CSF 3 ones; the annotations of `previewFile` are applied on top of both. The `visualRegression` options are read from the input of the story and of its meta, and the tests keep the names of the exports, so the screenshots do not change when a module moves to CSF 4. A module with both a default export and stories created with `meta.story()` fails.
 
 ::: code-group
 
@@ -172,14 +172,12 @@ import csfVisualRegressionPlugin from '@chialab/vitest-csf-visual-regression';
 
 export default defineConfig({
     plugins: [
-        // The project annotations of the stories: `virtual:csf/project`.
-        csfPlugin({ preview: './stories/preview.ts' }),
-        csfVisualRegressionPlugin({
-            previewFile: './stories/visual-preview.ts',
-            include: ['src/**/*.stories.ts'],
-        }),
+        // The project annotations of the stories (`virtual:csf/project`) and the stories modules to transform (its
+        // `stories`).
+        csfPlugin({ preview: './stories/preview.ts', stories: ['src/**/*.stories.ts'] }),
+        csfVisualRegressionPlugin({ previewFile: './stories/visual-preview.ts' }),
     ],
-    // test: { browser: … }, as above
+    // test: { include: ['src/**/*.stories.ts'], browser: … }, as above
 });
 ```
 
@@ -214,9 +212,9 @@ The Storybook framework to use, without `project` and without the plugin of `vit
 #### `include` and `exclude`
 
 Type: `string | string[]`  
-Default: `['**/*.stories.{js,jsx,ts,tsx}']` for `include`, `undefined` for `exclude`
+Default: the stories modules of the plugin of `vite-plugin-csf`, or `['**/*.stories.{js,jsx,ts,tsx}']`, for `include`; `undefined` for `exclude`
 
-Glob patterns to include or exclude specific story files for visual regression testing. By default, all files matching `**/*.stories.{js,jsx,ts,tsx}` are included.
+Glob patterns to include or exclude specific story files for visual regression testing. When the config has the plugin of [`vite-plugin-csf`](./vite-plugin-csf.md), the stories modules of its index (its `stories` globs) are included by default: the stories are configured once, in the plugin, and the plugin of the visual tests transforms the ones that Vitest runs (`test.include`). Without it, all files matching `**/*.stories.{js,jsx,ts,tsx}` are included.
 
 #### `previewFile`
 

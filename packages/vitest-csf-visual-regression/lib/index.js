@@ -2,8 +2,10 @@
 /// <reference lib="dom" />
 /// <reference types="vitest/config" />
 /// <reference types="@vitest/browser-playwright" />
+
+import { resolve } from 'node:path';
 import MagicString from 'magic-string';
-import { createFilter } from 'vite';
+import { createFilter, normalizePath } from 'vite';
 
 /**
  * @typedef {import('vite').FilterPattern} FilterPattern
@@ -50,12 +52,15 @@ import { createFilter } from 'vite';
  * @typedef {Object} PluginOptions
  * @property {string} [project] - The module of the project annotations of `@chialab/vite-plugin-csf` (its default export): the stories are composed with them and rendered by their adapter, without Storybook. `framework` is ignored. Without it, when the config has the plugin of `@chialab/vite-plugin-csf`, the project annotations are the ones of its `virtual:csf/project` module.
  * @property {string} [framework='@storybook/react'] - The Storybook framework to use, without `project` and without the plugin of `@chialab/vite-plugin-csf`
- * @property {FilterPattern} [include=['**\/*.stories.{js,jsx,ts,tsx}']] - Files to include
+ * @property {FilterPattern} [include] - Files to include. Default: the stories modules of the index of the plugin of `@chialab/vite-plugin-csf` of the config (its `stories` globs), or `['**\/*.stories.{js,jsx,ts,tsx}']` without it
  * @property {FilterPattern} [exclude] - Files to exclude
  * @property {string} [previewFile] - Preview file path: with `project`, more project annotations (its default export or its named exports), whose decorators come after the ones of the project
  * @property {number} [networkIdleTimeout=10000] - Network idle timeout in milliseconds
  * @property {string | number} [padding='10px'] - Default padding for canvas element
  */
+
+/** The stories modules to transform without the `include` option and without the plugin of `@chialab/vite-plugin-csf`. */
+const DEFAULT_INCLUDE = ['**/*.stories.{js,jsx,ts,tsx}'];
 
 /** The module of the project annotations of the plugin of `@chialab/vite-plugin-csf`. */
 const CSF_PROJECT = 'virtual:csf/project';
@@ -66,14 +71,14 @@ const CSF_PLUGIN = 'vite-plugin-csf';
 /**
  * The plugin of `@chialab/vite-plugin-csf` of a config, also in nested lists of plugins.
  * @param {import('vite').PluginOption[] | undefined} plugins
- * @returns {{ api?: { project?: string } } | undefined}
+ * @returns {{ api?: { project?: string; index?: () => { importPaths: string[] } } } | undefined}
  */
 function csfPluginOf(plugins = []) {
     for (const plugin of plugins) {
         const found = Array.isArray(plugin)
             ? csfPluginOf(plugin)
             : plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === CSF_PLUGIN
-              ? /** @type {{ api?: { project?: string } }} */ (plugin)
+              ? /** @type {{ api?: { project?: string; index?: () => { importPaths: string[] } } }} */ (plugin)
               : undefined;
         if (found) {
             return found;
@@ -90,13 +95,14 @@ function csfPluginOf(plugins = []) {
 export default function csfVisualRegressionPlugin({
     project,
     framework = '@storybook/react',
-    include = ['**/*.stories.{js,jsx,ts,tsx}'],
+    include,
     exclude,
     previewFile,
     networkIdleTimeout = 10_000,
     padding = '10px',
 }) {
-    const filter = createFilter(include, exclude);
+    /** The stories modules to transform: the `include` option, or the ones of the index of the plugin of the config. */
+    let filter = createFilter(include ?? DEFAULT_INCLUDE, exclude);
     /**
      * Where the stories of `@chialab/vite-plugin-csf` take their project annotations from: the `project` module, or
      * `virtual:csf/project` of the plugin of `@chialab/vite-plugin-csf` of the config. Without both, the stories are
@@ -110,12 +116,32 @@ export default function csfVisualRegressionPlugin({
         enforce: 'pre',
         apply: (config, { mode }) => mode === 'test',
         config(config) {
-            const csf = project ? undefined : csfPluginOf(config.plugins);
-            if (csf) {
+            const csf = csfPluginOf(config.plugins);
+            if (csf && !project) {
                 projectModule = CSF_PROJECT;
             }
+            const index = csf?.api?.index;
+            if (index && !include) {
+                // The stories modules of the index of the plugin of `@chialab/vite-plugin-csf`, from the root of Vite: the
+                // index is built again after a change of a stories module.
+                const excluded = createFilter(null, exclude);
+                const root = resolve(config.root ?? process.cwd());
+                /** @type {string[] | undefined} */
+                let importPaths;
+                /** @type {Set<string>} */
+                let files = new Set();
+                filter = (id) => {
+                    const current = index().importPaths;
+                    if (current !== importPaths) {
+                        importPaths = current;
+                        files = new Set(current.map((path) => normalizePath(resolve(root, path.slice(1)))));
+                    }
+                    const file = normalizePath(String(id).split('?')[0] ?? '');
+                    return files.has(file) && excluded(file);
+                };
+            }
             // The module of the project annotations of the plugin of the config, to optimize its dependencies.
-            const projectFile = project ?? csf?.api?.project;
+            const projectFile = project ?? (projectModule === CSF_PROJECT ? csf?.api?.project : undefined);
             config.optimizeDeps ??= {};
             config.optimizeDeps.include ??= [];
             config.optimizeDeps.include.push(

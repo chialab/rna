@@ -11,8 +11,8 @@ const screenshots = process.env.CSF_VISUAL_REGRESSION_SCREENSHOTS ?? join(root, 
 
 /**
  * The visual tests of the fixture, as a project of `@chialab/vite-plugin-csf` configures them: the project annotations
- * come from the plugin of `@chialab/vite-plugin-csf` (`virtual:csf/project`), or from the `project` option when
- * `CSF_VISUAL_REGRESSION_PROJECT` is set.
+ * and the stories modules come from the plugin of `@chialab/vite-plugin-csf` (`virtual:csf/project` and its index),
+ * or from the `project` option and the default `include` when `CSF_VISUAL_REGRESSION_PROJECT` is set.
  */
 export default defineConfig({
     cacheDir: join(screenshots, '.vite'),
@@ -24,7 +24,8 @@ export default defineConfig({
               }),
           ]
         : [
-              csfPlugin({ project: join(root, 'project-preview.js') }),
+              // The stories modules to transform: the ones of the index of the plugin.
+              csfPlugin({ project: join(root, 'project-preview.js'), stories: ['*.stories.js'] }),
               csfVisualRegressionPlugin({ previewFile: join(root, 'preview.js') }),
           ],
     test: {

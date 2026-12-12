@@ -520,6 +520,34 @@ describe('a renderer that stays', () => {
             await rm(root, { recursive: true, force: true });
         }
     });
+
+    it('watches no file, also with the config of a project', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        /** @type {unknown} */
+        let watch;
+        const renderer = await createPageRenderer({
+            config: {
+                root,
+                server: { host: true },
+                plugins: [
+                    {
+                        name: 'watch',
+                        configResolved(config) {
+                            watch = config.server.watch;
+                        },
+                    },
+                ],
+            },
+        });
+        try {
+            // The files that change are found by their modification time when a page is rendered: a watcher would
+            // also tell the plugins about the files that other tools write in the root (the output of a build).
+            expect(watch).toBeNull();
+        } finally {
+            await renderer.close();
+            await rm(root, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('a native addon', () => {

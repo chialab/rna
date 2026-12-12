@@ -738,20 +738,23 @@ export async function createPageRenderer({
     ...options
 }) {
     const markdown = markdownPlugin({ ...options, input: [] });
-    const server = await createServer(
-        mergeConfig(
-            { ...config, root, configFile },
-            {
-                publicDir: false,
-                logLevel: 'warn',
-                appType: 'custom',
-                plugins: markdown.plugins,
-                server: { middlewareMode: true, ws: false, watch: null },
-                // The pages are rendered in Node: no scan of the HTML files of the project for the browser.
-                optimizeDeps: { noDiscovery: true },
-            }
-        )
+    const serverConfig = mergeConfig(
+        { ...config, root, configFile },
+        {
+            publicDir: false,
+            logLevel: 'warn',
+            appType: 'custom',
+            plugins: markdown.plugins,
+            server: { middlewareMode: true, ws: false },
+            // The pages are rendered in Node: no scan of the HTML files of the project for the browser.
+            optimizeDeps: { noDiscovery: true },
+        }
     );
+    // No watcher (`mergeConfig` leaves out the `null` values): the files that changed are found by their modification
+    // time when a page is rendered. A watcher would also tell the plugins about every file that other tools write in the
+    // root, like the output of a build.
+    serverConfig.server = { ...serverConfig.server, watch: null };
+    const server = await createServer(serverConfig);
     const { moduleGraph } = server.environments[MARKDOWN_ENVIRONMENT] ?? server.environments.ssr;
     /**
      * The modification times of the files of the modules of the pages, when they were last rendered.

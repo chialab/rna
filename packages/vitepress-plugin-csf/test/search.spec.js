@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import { describe, expect, it } from 'vitest';
 import { plainCode, searchMarkdown, searchRender, sourceMarkdown } from '../lib/search.js';
 
@@ -95,11 +96,8 @@ describe('the render of the pages for the search', () => {
         const nodeEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'production';
         try {
-            const render = searchRender({
-                root: fileURLToPath(new URL('./fixture', import.meta.url)),
-                stories: ['button.stories.js'],
-                docs: [],
-            });
+            const root = fileURLToPath(new URL('./fixture', import.meta.url));
+            const render = searchRender({ plugins: [csfPlugin({ root, stories: ['button.stories.js'] })] });
             let renders = 0;
             const md = /** @type {any} */ ({
                 renderAsync: async () => {

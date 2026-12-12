@@ -2,25 +2,10 @@
 "@chialab/vitepress-plugin-csf": minor
 ---
 
-The stories of a project can be configured once, in its Vite config, with the new `storiesPlugin(options)`. Its plugins are the stories and their index, the preview and the analysis of the elements. They hold the options, and the configs of VitePress and of Vitest have them by extending the Vite config. They are left out of the builds of a library (`build.lib`) and of the markdown environment, which has its own.
+The stories are configured once, in the Vite config of the project, by the plugin of `@chialab/vite-plugin-csf`: the globs, the preview, the order of the index, the tags and the globals. The analysis of the elements is the plugin of `@chialab/vite-plugin-cem`, also in the Vite config. The config of VitePress extends it and adds the plugin of this package.
 
-The new `storiesOf(config)` finds the stories in a Vite config that has these plugins. It returns an object with:
+The default export takes only what the site needs: `route`, `theme`, `tools`, `viewports`, `visions`, `blocks` and `markdown`. Before, it took all the options of the stories (`stories`, `docs`, `root`, `project`, `cem`, and `config` with the order, the tags, the globals and the tools), and created the plugins of the stories and of the analysis of the elements itself. Now it finds the plugin of `@chialab/vite-plugin-csf` in the Vite config and takes the stories, their index and their preview from it. The `config` option and the `SiteConfig` type are gone: the order, the tags and the globals are options of the plugin of `@chialab/vite-plugin-csf`, and the tools and the presets are options of the site. Set the `root` of both plugins in the Vite config: the root of the Vite of VitePress is its source folder.
 
-- `options`;
-- `plugins()`: the plugins of `storiesPlugin`;
-- `site({ theme })`: the plugins of the VitePress site only (the frame of the stories, the docs pages of the dynamic route, the theme), for a config of VitePress that extends the Vite config. It takes the stylesheet of the stories (`theme`), which only the site loads, so that it stays in the config of VitePress;
-- `paths()`: the dynamic route;
-- `links()`, `storyFiles()` and `searchRender()`;
-- `markdown(input)`: the options of `@chialab/vite-plugin-csf/markdown` for other pages;
-- `writeMarkdown({ input, outDir })`: writes the markdown of other MDX pages with the configuration of the site, in one build (for the READMEs of the packages).
+`paths`, `entryLinks`, `storyFiles` and `searchRender` take the Vite config that has the stories and the options of the site (`paths(viteConfig, site)`) instead of the options of the stories. `resolveOptions(viteConfig, site)` gives the options of the site with the ones of the stories and the defaults. `defineConfig`, `markdownOptions` and the `PreviewOptions` type are removed: `writeMarkdown` of `@chialab/vite-plugin-csf/markdown` writes the markdown of other pages, the READMEs for example, with the Vite config of the project.
 
-`defineStories(options)` returns the same object from the options.
-
-New options:
-
-- `preview`: the module of the preview of the stories (`definePreview`). `project` defaults to it.
-- `previewId`: the specifier the stories import the preview with (`#stories/preview`).
-
-The MDX pages are rendered to markdown in Node (the docs pages of the site and `writeMarkdown`) with the Vite config of the `root`, as Vite finds it (`vite.config.ts`, `vite.config.js`, …). Before, they were rendered with no config file. Now the markdown environment has the plugins and the options of the project, without repeating them in `markdown.plugins`. A root without a Vite config renders the pages as before.
-
-The functions that take the options (`paths`, `entryLinks`, `storyFiles`, `searchRender`, `markdownOptions`) and the default export (all the plugins of the site) are unchanged.
+The MDX pages of the site are rendered to markdown in Node with the Vite config of the root of the stories, as Vite finds it (`vite.config.ts`, `vite.config.js`, …). Before, they were rendered with no config file. Now the markdown environment has the plugins and the options of the project, the stories and the analysis of the elements included, without repeating them in `markdown.plugins`.

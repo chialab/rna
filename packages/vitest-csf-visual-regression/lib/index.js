@@ -71,7 +71,7 @@ const CSF_PLUGIN = 'vite-plugin-csf';
 /**
  * The plugin of `@chialab/vite-plugin-csf` of a config, also in nested lists of plugins.
  * @param {import('vite').PluginOption[] | undefined} plugins
- * @returns {{ api?: { project?: string; index?: () => { importPaths: string[] } } } | undefined}
+ * @returns {{ api?: { project?: string; root?: () => string; index?: () => { importPaths: string[] } } } | undefined}
  */
 function csfPluginOf(plugins = []) {
     for (const plugin of plugins) {
@@ -122,10 +122,10 @@ export default function csfVisualRegressionPlugin({
             }
             const index = csf?.api?.index;
             if (index && !include) {
-                // The stories modules of the index of the plugin of `@chialab/vite-plugin-csf`, from the root of Vite: the
-                // index is built again after a change of a stories module.
+                // The stories modules of the index of the plugin of `@chialab/vite-plugin-csf`, from its root (the one of
+                // Vite, without its `root` option): the index is built again after a change of a stories module.
                 const excluded = createFilter(null, exclude);
-                const root = resolve(config.root ?? process.cwd());
+                const root = () => csf.api?.root?.() ?? resolve(config.root ?? process.cwd());
                 /** @type {string[] | undefined} */
                 let importPaths;
                 /** @type {Set<string>} */
@@ -134,7 +134,7 @@ export default function csfVisualRegressionPlugin({
                     const current = index().importPaths;
                     if (current !== importPaths) {
                         importPaths = current;
-                        files = new Set(current.map((path) => normalizePath(resolve(root, path.slice(1)))));
+                        files = new Set(current.map((path) => normalizePath(resolve(root(), path.slice(1)))));
                     }
                     const file = normalizePath(String(id).split('?')[0] ?? '');
                     return files.has(file) && excluded(file);

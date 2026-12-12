@@ -7,7 +7,8 @@ import { indexOf, resolveOptions } from './options.js';
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
  * @import { MarkdownEnv, MarkdownRenderer } from 'vitepress'
- * @import { PreviewOptions } from './options.js'
+ * @import { SiteOptions } from './options.js'
+ * @import { PluginOption } from 'vite'
  */
 
 /**
@@ -124,12 +125,14 @@ export const sourceMarkdown = (source) => source.replace(MODULE_LINE, '').replac
  * server in their MDX source, which needs no render (`sourceMarkdown`); the page of
  * a story is found by its name, the one of its component and its tags; the entries with a hidden tag are left out.
  * The other pages are rendered by `render`, or as the search does.
- * @param {PreviewOptions} input The options of the stories, as given to `paths` and to the plugin.
+ * @param {{ plugins?: PluginOption[] }} config The Vite config that has the stories (the plugin of
+ * `@chialab/vite-plugin-csf`), which the config of VitePress extends.
+ * @param {SiteOptions} [site] The options of the plugin of the site.
  * @param {SearchRender} [render] The render of the other pages.
  * @returns {SearchRender}
  */
-export function searchRender(input, render) {
-    const options = resolveOptions(input);
+export function searchRender(config, site, render) {
+    const options = resolveOptions(config, site);
     const route = options.route.replace(/^\//, '');
     /** @type {Map<string, IndexEntry> | undefined} The entries by their page (`<route><page>.md`), indexed once. */
     let pages;
@@ -160,7 +163,7 @@ export function searchRender(input, render) {
             return env.frontmatter?.search === false ? '' : html;
         }
         // The entries with a hidden tag are not in the sidebar, nor in the search.
-        const tags = options.config?.tags ?? {};
+        const tags = options.tags;
         if (entry.tags.some((tag) => tags[tag]?.hidden)) {
             return '';
         }

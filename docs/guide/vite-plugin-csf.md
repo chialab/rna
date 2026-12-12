@@ -347,13 +347,16 @@ const builder = await createBuilder({ plugins: markdown.plugins });
 await builder.build(builder.environments[MARKDOWN_ENVIRONMENT]);
 ```
 
-`writeMarkdown(config, options)` does it with the Vite config of the project, outside of the build of a site: the READMEs of the packages, for example. The config is the one that its config file exports, with its plugins (the stories and the analysis of the elements, the ones that the modules of the pages need), and the pages are found from its root. `outDir` is the root by default:
+Outside of the build of a site, `renderPages(options)` builds the markdown environment alone, and gives the markdown of the pages by their absolute path, without writing them: a script writes them, the READMEs of the packages for example. With `config`, the Vite config of the project as its config file exports it, the environment has its plugins (the stories and the analysis of the elements, the ones that the modules of the pages need), and the pages are found from its root; `configFile` loads a config file instead. `renderPageVariants` gives the markdown of every variant, and `createPageRenderer` a renderer that stays, for a dev server.
 
 ```ts[scripts/readme.ts]
-import { writeMarkdown } from '@chialab/vite-plugin-csf/markdown';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { renderPages } from '@chialab/vite-plugin-csf/markdown';
 import viteConfig from '../vite.config.ts';
 
-await writeMarkdown(viteConfig, { input: { README: 'src/my-button.mdx' } });
+const pages = await renderPages({ config: viteConfig, input: { README: 'src/my-button.mdx' } });
+await writeFile('README.md', pages.get(resolve('src/my-button.mdx')) ?? '');
 ```
 
 Another plugin finds the `api` by the name of the plugin, `MARKDOWN_PLUGIN`.

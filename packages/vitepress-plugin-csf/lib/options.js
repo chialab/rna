@@ -138,7 +138,7 @@ const CONFIG_FILES = [
 
 /**
  * The Vite config of a root, as Vite finds it: the MDX pages are rendered to markdown with it, in Node (the docs pages
- * of the site, `writeMarkdown`), so the markdown environment has the plugins and the options that the modules of the
+ * of the site), so the markdown environment has the plugins and the options that the modules of the
  * pages need (aliases, sub-imports, JSX…) and the plugins of the stories and of the analysis of the elements.
  * @param {string} root
  * @returns {string | undefined}

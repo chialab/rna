@@ -8,8 +8,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import markdownPlugin, {
     createPageRenderer,
     MARKDOWN_ENVIRONMENT,
+    renderPages,
     renderPageVariants,
-    writeMarkdown,
 } from '../../lib/markdown/index.js';
 import csfPlugin from '../../lib/plugin.js';
 
@@ -188,18 +188,19 @@ describe('variants of the blocks', () => {
 });
 
 describe('the markdown of other pages', () => {
-    it('is written with the config of the project, its plugins and its root', async () => {
-        const tmp = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+    it('is rendered with the config of the project, its plugins and its root', async () => {
+        const cacheDir = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
         try {
-            await writeMarkdown(
-                { root: fixture, cacheDir: join(tmp, 'cache'), logLevel: 'silent', plugins: [csf(), cem()] },
-                { input: { 'out/README': 'button.mdx' }, outDir: tmp, blocks: ['fixture/blocks'] }
-            );
-            const markdown = await readFile(join(tmp, 'out/README.md'), 'utf-8');
+            const pages = await renderPages({
+                config: { root: fixture, cacheDir, logLevel: 'silent', plugins: [csf(), cem()] },
+                input: { README: 'button.mdx' },
+                blocks: ['fixture/blocks'],
+            });
+            const markdown = pages.get(normalizePath(join(fixture, 'button.mdx')));
             expect(markdown).toBe(await build({}, [csf(), cem()]));
             expect(markdown).toContain('### Element: `<fixture-button>`');
         } finally {
-            await rm(tmp, { recursive: true, force: true });
+            await rm(cacheDir, { recursive: true, force: true });
         }
     });
 });

@@ -162,16 +162,20 @@ vitepressCsf({ markdown: { noExternal: ['@my/components'], plugins: [aliasesPlug
 
 ### Pages outside the site
 
-`writeMarkdown` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown) writes the markdown of other MDX pages with the Vite config of the project, the READMEs of the packages for example, in one build: its plugins of the stories and of the analysis of the elements, with the blocks of the site. The names of the pages are the paths of their markdown files in `outDir` (the root, by default), without the extension:
+`renderPages` of [`vite-plugin-csf/markdown`](./vite-plugin-csf.md#markdown) renders the markdown of other MDX pages with the Vite config of the project, the READMEs of the packages for example, in one build: its plugins of the stories and of the analysis of the elements, with the blocks of the site. It gives the markdown by the absolute path of the page, and the script writes it:
 
 ```ts[scripts/readme.ts]
-import { writeMarkdown } from '@chialab/vite-plugin-csf/markdown';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { renderPages } from '@chialab/vite-plugin-csf/markdown';
 import viteConfig from '../vite.config.ts';
 
-await writeMarkdown(viteConfig, {
-    input: { 'packages/button/README': 'packages/button/src/button.mdx' },
+const pages = await renderPages({
+    config: viteConfig,
+    input: { button: 'packages/button/src/button.mdx' },
     blocks: ['@chialab/vitepress-plugin-csf/blocks'],
 });
+await writeFile('packages/button/README.md', pages.get(resolve('packages/button/src/button.mdx')) ?? '');
 ```
 
 ### Visual tests

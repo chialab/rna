@@ -49,6 +49,13 @@ import { normalizePath } from 'vite';
  * @property {string[]} [blocks] Modules the MDX pages import their blocks from. Default:
  * `@chialab/vitepress-plugin-csf/blocks`.
  * @property {string} [route] The path of the pages of the stories and of the docs. Default: `/components/`.
+ * @property {string | false} [configFile] The Vite config the MDX pages are rendered to markdown with, in Node (the
+ * docs pages of the site, `writeMarkdown`): the markdown environment has its plugins and options, the ones that the
+ * modules of the pages need (aliases, sub-imports, JSX…). A config that has the plugins of `storiesPlugin` keeps them
+ * out of the markdown environment, which has its own. Relative to `root`. Default: none.
+ * @property {import('./define.js').VisualTestsOptions} [visual] The visual regression tests of the stories
+ * (`@chialab/vitest-csf-visual-regression`), in the Vitest project named `project` (default: `visual`), by the
+ * plugins of `storiesPlugin`.
  * @property {Pick<MarkdownOptions, 'noExternal' | 'plugins'>} [markdown] How the MDX pages are rendered to markdown, in
  * Node: the Vite plugins that their modules need (the ones of the project: JSX, aliases, sub-imports, …) and the
  * packages bundled with them, because they need those plugins.
@@ -152,14 +159,15 @@ export function csfPlugins(options, index = false) {
 }
 
 /**
- * The options of `renderPages` for the given MDX pages: the blocks of the site, the plugins of the stories and of the
- * elements, and the ones of the `markdown` option.
+ * The options of `renderPages` for the given MDX pages: the Vite config, the blocks of the site, the plugins of the
+ * stories and of the elements, and the ones of the `markdown` option.
  * @param {ResolvedOptions} options
  * @param {Record<string, string>} input
  * @returns {RenderPagesOptions}
  */
 export const renderOptions = (options, input) => ({
     root: options.root,
+    configFile: options.configFile ? resolve(options.root, options.configFile) : false,
     input,
     blocks: options.blocks,
     noExternal: options.markdown?.noExternal,

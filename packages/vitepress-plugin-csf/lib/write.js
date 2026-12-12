@@ -18,15 +18,15 @@ import { renderOptions } from './options.js';
 
 /**
  * Write the markdown of MDX pages with the configuration of the site, outside of it (the READMEs of the packages, for
- * example): one build of the markdown environment, so the modules that the pages share are bundled once. The blocks,
- * the plugins of the stories, of the preview and of the analysis of the elements, and the ones of the `markdown`
- * option, are the ones of the pages of the site.
+ * example): one build of the markdown environment, so the modules that the pages share are bundled once. The Vite
+ * config (`configFile`), the blocks, the plugins of the stories, of the preview and of the analysis of the elements,
+ * and the ones of the `markdown` option, are the ones of the pages of the site.
  * @param {ResolvedOptions} options
  * @param {WriteMarkdownOptions} write
  * @returns {Promise<void>}
  */
 export async function writeMarkdown(options, { input, outDir = '.', variants }) {
-    const { root, ...markdown } = renderOptions(options, input);
+    const { root, configFile, ...markdown } = renderOptions(options, input);
     const plugin = markdownPlugin({ ...markdown, outDir, variants });
     // A build sets `NODE_ENV` to `production` when it is not set: a dev server of the same process would then run as a
     // production one.
@@ -34,7 +34,7 @@ export async function writeMarkdown(options, { input, outDir = '.', variants }) 
     try {
         const builder = await createBuilder({
             root,
-            configFile: false,
+            configFile,
             publicDir: false,
             logLevel: 'warn',
             plugins: plugin.plugins,

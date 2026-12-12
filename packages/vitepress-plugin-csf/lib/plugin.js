@@ -210,6 +210,16 @@ const pagesPlugin = (options) => {
  * @returns {Plugin[]}
  */
 export default function (options) {
+    return [...csfPlugins(options, true), ...sitePlugins(options)];
+}
+
+/**
+ * The plugins of the VitePress site only, without the ones of the stories and of the analysis of the elements
+ * (`csfPlugins`), which the site has from another config (`storiesPlugin` in the Vite config of the project).
+ * @param {ResolvedOptions} options
+ * @returns {Plugin[]}
+ */
+export function sitePlugins(options) {
     const config = resolveConfig(options.config);
     /** @type {string | undefined} */
     let preview;
@@ -231,7 +241,6 @@ export default function (options) {
     };
 
     return [
-        ...csfPlugins(options, true),
         pagesPlugin(options),
         {
             name: 'vitepress-plugin-csf',

@@ -4,7 +4,7 @@ import { absoluteGlob, indexOf, resolveOptions } from './options.js';
 import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
 
-export { defineStories } from './define.js';
+export { defineStories, storiesOf, storiesPlugin } from './define.js';
 export { entryLink, entryPage } from './links.js';
 export { defineConfig, markdownOptions, ROUTE, resolveOptions } from './options.js';
 export { searchRender } from './search.js';

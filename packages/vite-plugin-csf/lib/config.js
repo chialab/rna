@@ -25,6 +25,8 @@
  * @typedef {Object} TagOptions
  * @property {string} [label] Text of the badge of the tag: without it, the tag has no badge.
  * @property {boolean} [hidden] The entries with the tag are not listed.
+ * @property {string} [type] The kind of the badge, for the viewers that have kinds of badges (VitePress: `info`, `tip`,
+ * `warning`, `danger`).
  */
 
 /**

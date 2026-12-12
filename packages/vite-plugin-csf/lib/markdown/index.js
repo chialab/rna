@@ -8,6 +8,7 @@ import {
     createRunnableDevEnvironment,
     createServer,
     createServerModuleRunner,
+    mergeConfig,
     normalizePath,
     parseAst,
 } from 'vite';
@@ -18,7 +19,7 @@ import remarkDocs from './remark-docs.js';
 
 /**
  * @import { ModuleRunner } from 'vite/module-runner'
- * @import { BuildEnvironment, Plugin, RunnableDevEnvironment, ViteBuilder } from 'vite'
+ * @import { BuildEnvironment, InlineConfig, Plugin, RunnableDevEnvironment, UserConfig, ViteBuilder } from 'vite'
  */
 
 export { remarkDocs };
@@ -687,18 +688,35 @@ async function renderVariants(api, files, variants) {
  */
 export async function renderPageVariants({ root = process.cwd(), configFile = false, ...options }) {
     const markdown = markdownPlugin(options);
+    await buildMarkdown({ root, configFile }, markdown.plugins);
+    return renderVariants(markdown.api, Object.values(pagesOf(resolve(root), options.input)), options.variants);
+}
+
+/**
+ * One build of the markdown environment alone, with the given config and the plugins of the markdown.
+ * @param {InlineConfig} config
+ * @param {Plugin[]} plugins
+ * @returns {Promise<void>}
+ */
+async function buildMarkdown(config, plugins) {
     // A build sets `NODE_ENV` to `production` when it is not set: a dev server of the same process (the one of
     // VitePress, whose dynamic routes call this) would then run as a production one.
     const nodeEnv = process.env.NODE_ENV;
     try {
-        const builder = await createBuilder({
-            root,
-            configFile,
-            publicDir: false,
-            logLevel: 'warn',
-            plugins: markdown.plugins,
-        });
-        await builder.build(/** @type {BuildEnvironment} */ (builder.environments[MARKDOWN_ENVIRONMENT]));
+        const builder = await createBuilder(
+            mergeConfig(config, {
+                publicDir: false,
+                logLevel: 'warn',
+                plugins,
+                // The markdown is a by-product: the time spent by the plugins is no news.
+                build: { rolldownOptions: { checks: { pluginTimings: false } } },
+            })
+        );
+        const environment = builder.environments[MARKDOWN_ENVIRONMENT];
+        if (!environment) {
+            throw new Error('No markdown environment.');
+        }
+        await builder.build(/** @type {BuildEnvironment} */ (environment));
     } finally {
         if (nodeEnv === undefined) {
             delete process.env.NODE_ENV;
@@ -706,7 +724,21 @@ export async function renderPageVariants({ root = process.cwd(), configFile = fa
             process.env.NODE_ENV = nodeEnv;
         }
     }
-    return renderVariants(markdown.api, Object.values(pagesOf(resolve(root), options.input)), options.variants);
+}
+
+/**
+ * Write the markdown of MDX pages with the Vite config of a project, outside of the build of a site (the READMEs of
+ * the packages, for example): one build of the markdown environment, so the modules that the pages share are bundled
+ * once, with the plugins and the options of the config. The config is the one of the project, as its config file
+ * exports it: the plugins the blocks read (`@chialab/vite-plugin-csf`, `@chialab/vite-plugin-cem`) come from it, and
+ * the pages are found from its root. A page is written to `<outDir>/<name>.md`, only when its content changed.
+ * @param {UserConfig} config
+ * @param {MarkdownOptions} options Default `outDir`: the root.
+ * @returns {Promise<void>}
+ */
+export async function writeMarkdown(config, options) {
+    const markdown = markdownPlugin({ outDir: '.', ...options });
+    await buildMarkdown({ ...config, configFile: false }, markdown.plugins);
 }
 
 /**

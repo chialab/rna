@@ -7,3 +7,11 @@ The new `preview` option of the Vite plugin is the module of the preview of the 
 `renderPageVariants`, `renderPages` and `createPageRenderer` of `@chialab/vite-plugin-csf/markdown` take the new `configFile` option: the markdown environment then also has the plugins and the options of that Vite config, for example the aliases and the plugins of the project. Without it, they still run with no config file.
 
 The `api` of the plugin has the new `project` field: the module of the project annotations of `virtual:csf/project` (`project`, or `preview`), for the plugins that optimize its dependencies.
+
+The new `root` option is the folder of the globs of `stories` and `docs`, and of the modules of `project` and `preview`. It defaults to the Vite root, as before. Set it in a config that another config extends with a different root, like the one of a VitePress site, so that both find the same stories.
+
+The plugin also takes what its index is for the viewers, as top-level options: `order`, `tags`, `globalTypes` and `globalParams`. The plugin does not read them, and a viewer finds them in the `api`. A tag can also have the `type` of its badge, for the viewers that have kinds of badges (`TagOptions`).
+
+The `api` of the plugin also has `root()`, the folder of the globs, and `options`, the options as they were given.
+
+The new `writeMarkdown(config, options)` of `@chialab/vite-plugin-csf/markdown` writes the markdown of MDX pages with the Vite config of a project, outside of the build of a site (the READMEs of the packages, for example). It runs one build of the markdown environment, with the plugins of that config.

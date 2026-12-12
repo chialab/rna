@@ -159,6 +159,29 @@ describe('the specifier of the preview', () => {
     });
 });
 
+describe('the root', () => {
+    test('is the base of the globs and of the modules, also when Vite has another root', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'csf-root-'));
+        mkdirSync(join(root, 'site'));
+        writeFileSync(join(root, 'button.stories.ts'), STORIES);
+        writeFileSync(join(root, 'preview.ts'), 'export default {};\n');
+        const options = { root, stories: ['*.stories.ts'], preview: 'preview.ts', order: ['Button'] };
+        const plugin = csfPlugin(options);
+        plugin.configResolved({ root: join(root, 'site') });
+        expect(plugin.api.root()).toBe(root);
+        expect(plugin.api.index().importPaths).toEqual(['/button.stories.ts']);
+        expect(plugin.api.project).toBe(normalizePath(join(root, 'preview.ts')));
+        expect(plugin.api.options).toBe(options);
+    });
+
+    test('is the one of Vite without the option', () => {
+        const plugin = csfPlugin({ project: './project.ts' });
+        plugin.configResolved({ root: '/site' });
+        expect(plugin.api.root()).toBe('/site');
+        expect(plugin.api.project).toBe('./project.ts');
+    });
+});
+
 describe('index', () => {
     /** A root with two pages of docs, and a module that imports the index. */
     function fixture() {

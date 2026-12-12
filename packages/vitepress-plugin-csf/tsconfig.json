@@ -8,9 +8,5 @@
     "types": ["node", "vite/client", "@chialab/vite-plugin-cem/client", "@chialab/vite-plugin-csf/client"]
   },
   "include": ["lib/**/*", "client.d.ts"],
-  "references": [
-    { "path": "../vite-plugin-cem" },
-    { "path": "../vite-plugin-csf" },
-    { "path": "../vitest-csf-visual-regression" }
-  ]
+  "references": [{ "path": "../vite-plugin-cem" }, { "path": "../vite-plugin-csf" }]
 }

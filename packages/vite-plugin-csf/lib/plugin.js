@@ -38,6 +38,8 @@ export { buildIndex, parseMdx } from './mdx.js';
  * @typedef {Object} CsfApi
  * @property {() => { entries: IndexEntry[]; importPaths: string[] }} index The index of `virtual:csf/index`, as it is
  * now: built again only after a change of an MDX page or of a stories module.
+ * @property {string | undefined} project The module of the project annotations of `virtual:csf/project` (`project`,
+ * or `preview`), as it was given: for the plugins that optimize its dependencies.
  */
 
 /**
@@ -105,7 +107,7 @@ export default function csfPlugin(options = {}) {
     return {
         name: CSF_PLUGIN,
 
-        api: { index },
+        api: { index, project },
 
         configResolved(config) {
             root = config.root;

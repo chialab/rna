@@ -81,7 +81,7 @@ async function createSourceFile(id, code) {
  * @property {ModuleReadme} [moduleReadme] - A function or string to determine the README content for each module.
  * @property {Package[]} [thirdPartyManifests] - An array of third-party Custom Elements Manifests to include in the final output.
  * @property {string[]} [sources] - Globs of the sources to analyze on demand, in dev and in builds, relative to the Vite root. They replace `include` and `exclude`.
- * @property {RegExp} [entrypoint] - With `sources`: the entrypoints of the modules, the first file of a module for the analyzer.
+ * @property {RegExp} [entrypoint] - The entrypoints of the modules, the first file of a module for the analyzer: its exports are the ones of the module.
  * @property {(fileName: string, code: string) => boolean} [filter] - With `sources`: which of the files to analyze.
  * @property {(code: string) => string[]} [tagNames] - With `sources`: the tag names a source file defines, read from its text.
  */
@@ -593,7 +593,13 @@ export default function cemPlugin({
                 customElementsManifest = await manifest();
             } else {
                 const name = this.environment.name ?? '';
-                const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []);
+                // The files come in the order of the transforms, which changes from a build to another: like the sources,
+                // in the order of their paths, the entrypoints first.
+                const sourceFilesArr = Array.from(sourceFiles.get(name) ?? []).sort(
+                    (a, b) =>
+                        Number(entrypoint.test(b.fileName)) - Number(entrypoint.test(a.fileName)) ||
+                        (a.fileName < b.fileName ? -1 : a.fileName > b.fileName ? 1 : 0)
+                );
                 sourceFiles.delete(name);
                 const grouped = groupSourceFiles(sourceFilesArr, modulePath);
                 customElementsManifest = await bundle(grouped, {

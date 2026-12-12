@@ -48,14 +48,39 @@ import { createFilter } from 'vite';
 
 /**
  * @typedef {Object} PluginOptions
- * @property {string} [project] - The module of the project annotations of `@chialab/vite-plugin-csf` (its default export): the stories are composed with them and rendered by their adapter, without Storybook. `framework` is ignored.
- * @property {string} [framework='@storybook/react'] - The Storybook framework to use, without `project`
+ * @property {string} [project] - The module of the project annotations of `@chialab/vite-plugin-csf` (its default export): the stories are composed with them and rendered by their adapter, without Storybook. `framework` is ignored. Without it, when the config has the plugin of `@chialab/vite-plugin-csf`, the project annotations are the ones of its `virtual:csf/project` module.
+ * @property {string} [framework='@storybook/react'] - The Storybook framework to use, without `project` and without the plugin of `@chialab/vite-plugin-csf`
  * @property {FilterPattern} [include=['**\/*.stories.{js,jsx,ts,tsx}']] - Files to include
  * @property {FilterPattern} [exclude] - Files to exclude
  * @property {string} [previewFile] - Preview file path: with `project`, more project annotations (its default export or its named exports), whose decorators come after the ones of the project
  * @property {number} [networkIdleTimeout=10000] - Network idle timeout in milliseconds
  * @property {string | number} [padding='10px'] - Default padding for canvas element
  */
+
+/** The module of the project annotations of the plugin of `@chialab/vite-plugin-csf`. */
+const CSF_PROJECT = 'virtual:csf/project';
+
+/** The name of the plugin of `@chialab/vite-plugin-csf`. */
+const CSF_PLUGIN = 'vite-plugin-csf';
+
+/**
+ * The plugin of `@chialab/vite-plugin-csf` of a config, also in nested lists of plugins.
+ * @param {import('vite').PluginOption[] | undefined} plugins
+ * @returns {{ api?: { project?: string } } | undefined}
+ */
+function csfPluginOf(plugins = []) {
+    for (const plugin of plugins) {
+        const found = Array.isArray(plugin)
+            ? csfPluginOf(plugin)
+            : plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === CSF_PLUGIN
+              ? /** @type {{ api?: { project?: string } }} */ (plugin)
+              : undefined;
+        if (found) {
+            return found;
+        }
+    }
+    return undefined;
+}
 
 /**
  * Creates a Vite plugin for CSF visual regression testing
@@ -72,25 +97,38 @@ export default function csfVisualRegressionPlugin({
     padding = '10px',
 }) {
     const filter = createFilter(include, exclude);
+    /**
+     * Where the stories of `@chialab/vite-plugin-csf` take their project annotations from: the `project` module, or
+     * `virtual:csf/project` of the plugin of `@chialab/vite-plugin-csf` of the config. Without both, the stories are
+     * the ones of Storybook.
+     * @type {string | undefined}
+     */
+    let projectModule = project;
 
     return {
         name: 'csf-visual-regression-plugin',
         enforce: 'pre',
         apply: (config, { mode }) => mode === 'test',
         config(config) {
+            const csf = project ? undefined : csfPluginOf(config.plugins);
+            if (csf) {
+                projectModule = CSF_PROJECT;
+            }
+            // The module of the project annotations of the plugin of the config, to optimize its dependencies.
+            const projectFile = project ?? csf?.api?.project;
             config.optimizeDeps ??= {};
             config.optimizeDeps.include ??= [];
             config.optimizeDeps.include.push(
                 '@chialab/vitest-csf-visual-regression/client',
-                ...(project ? ['@chialab/vite-plugin-csf'] : ['react/jsx-dev-runtime', framework])
+                ...(projectModule ? ['@chialab/vite-plugin-csf'] : ['react/jsx-dev-runtime', framework])
             );
-            if (project || previewFile) {
+            if (projectFile || previewFile) {
                 config.optimizeDeps.entries ??= [];
                 config.optimizeDeps.entries = [
                     ...(Array.isArray(config.optimizeDeps.entries)
                         ? config.optimizeDeps.entries
                         : [config.optimizeDeps.entries]),
-                    ...[project, previewFile].filter((file) => file !== undefined),
+                    ...[projectFile, previewFile].filter((file) => file !== undefined),
                 ];
             }
 
@@ -183,7 +221,9 @@ export default function csfVisualRegressionPlugin({
 
             const fileName = /** @type {string} */ (id.split('/').pop());
             const magic = new MagicString(code);
-            magic.append(testCode({ fileName, project, framework, previewFile, networkIdleTimeout, padding }));
+            magic.append(
+                testCode({ fileName, project: projectModule, framework, previewFile, networkIdleTimeout, padding })
+            );
 
             return {
                 code: magic.toString(),
@@ -208,8 +248,13 @@ function renderCode({ project, framework, previewFile, fileName }) {
         // annotations of the preview of their meta, which replace the ones of the project.
         return `
     const { composeStory, composeStories, isPreview, isStory: isFactoryStory, metaOf, mergeParameters, previewOf } = await import('@chialab/vite-plugin-csf');
+    ${
+        project === CSF_PROJECT
+            ? `// The project annotations of the plugin of @chialab/vite-plugin-csf of the config.
+    const { project: projectModule } = await import(${JSON.stringify(CSF_PROJECT)});`
+            : `const { default: projectModule } = await import(${JSON.stringify(project)});`
+    }
     // The project can be a preview (created by definePreview), like the one the stories of CSF 4 are created from.
-    const { default: projectModule } = await import(${JSON.stringify(project)});
     const projectAnnotations = isPreview(projectModule) ? projectModule.input : projectModule;
     ${preview}
     const { default: previewDefault, ...previewExports } = ${previewFile ? 'previewAnnotations' : '{}'};

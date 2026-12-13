@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { compile } from '@mdx-js/mdx';
+import { createProcessor } from '@mdx-js/mdx';
 import { normalizePath } from 'vite';
 import { literal } from '../plugin.js';
 import remarkDocs from './remark-docs.js';
@@ -59,6 +59,8 @@ const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.ur
  * @returns {Plugin}
  */
 export default function mdxPlugin(blocks, aliases = []) {
+    // One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
+    const processor = createProcessor({ remarkPlugins: [remarkDocs, remarkArgTypes], jsxImportSource: JSX_SOURCE });
     return {
         name: 'csf-markdown-compile',
 
@@ -74,10 +76,7 @@ export default function mdxPlugin(blocks, aliases = []) {
         transform: {
             filter: { id: /\.mdx$/ },
             async handler(value, path) {
-                const compiled = await compile(
-                    { path, value },
-                    { remarkPlugins: [remarkDocs, remarkArgTypes], jsxImportSource: JSX_SOURCE }
-                );
+                const compiled = await processor.process({ path, value });
                 const argTypes = /** @type {string[] | true} */ (compiled.data.argTypes);
                 return `import { renderToString } from ${literal(HELPERS)};
 import * as __components from ${literal(blocks)};

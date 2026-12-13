@@ -1,5 +1,13 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.3.1
+
+### Patch Changes
+
+- 7570c33: The styles of the frame of the stories read the information of a module of the bundle once: before, a module imported by many others was looked up again for each of them. The build is faster and the styles do not change.
+- Updated dependencies [7570c33]
+  - @chialab/vite-plugin-csf@0.4.1
+
 ## 0.3.0
 
 ### Minor Changes

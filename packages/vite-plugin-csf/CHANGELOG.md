@@ -1,5 +1,11 @@
 # @chialab/vite-plugin-csf
 
+## 0.4.1
+
+### Patch Changes
+
+- 7570c33: The markdown of the MDX pages is compiled with one MDX processor, set up once, instead of a new one for every page: the pages compile faster and their markdown does not change.
+
 ## 0.4.0
 
 ### Minor Changes

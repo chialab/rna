@@ -1,5 +1,15 @@
 # @chialab/cem-analyzer
 
+## 0.2.2
+
+### Patch Changes
+
+- 7570c33: The JSDoc of a node is found without searching the nodes of its file and without sorting its comments every time: the analysis of large files is faster, and it reads the same comments.
+- 7570c33: The phases of the plugins are called in a loop, without a callback for every plugin and every node: the analysis is faster. The plugins are called in the same order, and a phase that returns a promise is still awaited before the next plugin.
+- 7570c33: Print the types, defaults and options of the analysis with one set of esrap visitors, built once, instead of building a new one for every node: the analysis is faster and its output does not change.
+- 7570c33: The declarations that a module does not export are removed with one lookup of the names of its exports, instead of a search of all its exports for every declaration: a module with thousands of exports is analyzed in linear time. The same declarations are kept.
+- 7570c33: `walk` visits the nodes in a loop, without a callback for every child and every node: the analysis is faster. The walk is the same: the nodes in the same order, the same branches skipped, a value that is not `null` or `undefined` stops it and is returned, and a callback that returns a promise is awaited before the rest of the walk.
+
 ## 0.2.1
 
 ### Patch Changes

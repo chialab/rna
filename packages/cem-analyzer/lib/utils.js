@@ -147,12 +147,18 @@ export function decorateClassFieldWithJSDoc(doc, jsdoc) {
 }
 
 /**
+ * The visitors of the tsx language of esrap. Building them takes most of the time of a print, so they are built once:
+ * without comments to print, they keep no state from a print to the next.
+ */
+const tsxVisitors = tsx();
+
+/**
  * Prints the given code using esrap with the tsx language configuration.
  * @param {Node} node - The AST node to print.
  * @returns {string} The generated code as a string.
  */
 export function print(node) {
-    return corePrint(/** @type {Parameters<typeof corePrint>[0]} */ (/** @type {unknown} */ (node)), tsx()).code;
+    return corePrint(/** @type {Parameters<typeof corePrint>[0]} */ (/** @type {unknown} */ (node)), tsxVisitors).code;
 }
 
 /**

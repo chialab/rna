@@ -1,3 +1,4 @@
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import { describe, expect, it } from 'vitest';
 import { resolveOptions } from '../lib/options.js';
 import { pagerOf, withPager } from '../lib/pager.js';
@@ -15,9 +16,7 @@ const entries = [
 
 describe('the footer of the docs pages', () => {
     const options = resolveOptions({
-        root: '/project',
-        stories: [],
-        config: { order: ['Home', 'Forms'], tags: { internal: { hidden: true } } },
+        plugins: [csfPlugin({ root: '/project', order: ['Home', 'Forms'], tags: { internal: { hidden: true } } })],
     });
     const pager = pagerOf(entries, options);
 

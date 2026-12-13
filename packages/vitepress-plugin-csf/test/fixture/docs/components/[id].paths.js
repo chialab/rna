@@ -1,4 +1,1 @@
-import { paths } from '@chialab/vitepress-plugin-csf';
-import preview from '../../preview.js';
-
-export default paths(preview);
+export { default } from '@chialab/vitepress-plugin-csf/paths';

@@ -51,3 +51,17 @@ export function entryLink(route, entry, extension = '') {
     const page = entryPage(entry);
     return page.endsWith('/index') ? `${route}${page.slice(0, -'index'.length)}` : `${route}${page}${extension}`;
 }
+
+/** The path of a link of Storybook to an entry: `?path=/docs/<id>` for a docs page, `?path=/story/<id>` for a story. */
+const STORYBOOK_PATH = /^\/(?:docs|story)\/([\w-]+)$/;
+
+/**
+ * The id of the entry of a link of Storybook (`?path=/docs/forms-button--docs`, `?path=/story/forms-button--primary`),
+ * on any page: the links of the docs written for Storybook, and the URLs of a site that was a Storybook before.
+ * `undefined` for any other link.
+ * @param {string} href
+ * @returns {string | undefined}
+ */
+export function storybookEntry(href) {
+    return new URL(href, 'http://localhost').searchParams.get('path')?.match(STORYBOOK_PATH)?.[1];
+}

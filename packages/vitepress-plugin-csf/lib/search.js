@@ -2,12 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { isDev, lastDocs } from './docs.js';
 import { entryPage } from './links.js';
-import { indexOf, resolveOptions } from './options.js';
+import { indexOf } from './options.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
  * @import { MarkdownEnv, MarkdownRenderer } from 'vitepress'
- * @import { PreviewOptions } from './options.js'
+ * @import { ResolvedOptions } from './options.js'
  */
 
 /**
@@ -124,12 +124,11 @@ export const sourceMarkdown = (source) => source.replace(MODULE_LINE, '').replac
  * server in their MDX source, which needs no render (`sourceMarkdown`); the page of
  * a story is found by its name, the one of its component and its tags; the entries with a hidden tag are left out.
  * The other pages are rendered by `render`, or as the search does.
- * @param {PreviewOptions} input The options of the stories, as given to `paths` and to the plugin.
+ * @param {ResolvedOptions} options The options of the site, with the ones of the stories.
  * @param {SearchRender} [render] The render of the other pages.
  * @returns {SearchRender}
  */
-export function searchRender(input, render) {
-    const options = resolveOptions(input);
+export function searchRender(options, render) {
     const route = options.route.replace(/^\//, '');
     /** @type {Map<string, IndexEntry> | undefined} The entries by their page (`<route><page>.md`), indexed once. */
     let pages;
@@ -160,7 +159,7 @@ export function searchRender(input, render) {
             return env.frontmatter?.search === false ? '' : html;
         }
         // The entries with a hidden tag are not in the sidebar, nor in the search.
-        const tags = options.config?.tags ?? {};
+        const tags = options.tags;
         if (entry.tags.some((tag) => tags[tag]?.hidden)) {
             return '';
         }
@@ -196,4 +195,30 @@ export function searchRender(input, render) {
         }
         return html;
     };
+}
+
+/** The renders of the pages that the site gave the local search: they are not given twice. @type {WeakSet<SearchRender>} */
+const searchRenders = new WeakSet();
+
+/**
+ * Gives the local search of a site the render of the pages of the stories and of the docs (`searchRender`), with the
+ * render of the other pages that the site already gives it, if any. The site config is the one of VitePress, which the
+ * dynamic route reads before the plugins of the site are created: the search takes its options there.
+ * @param {ResolvedOptions} options The options of the site, with the ones of the stories.
+ * @param {{ site?: { themeConfig?: { search?: { provider?: string; options?: { _render?: SearchRender } } } } }} [siteConfig]
+ * The config of the site: by default, the one VitePress is resolving (`VITEPRESS_CONFIG`).
+ */
+export function indexPages(options, siteConfig = /** @type {any} */ (globalThis).VITEPRESS_CONFIG) {
+    const search = siteConfig?.site?.themeConfig?.search;
+    if (search?.provider !== 'local') {
+        return;
+    }
+    search.options ??= {};
+    const render = search.options._render;
+    if (render && searchRenders.has(render)) {
+        return;
+    }
+    const pagesRender = searchRender(options, render);
+    searchRenders.add(pagesRender);
+    search.options._render = pagesRender;
 }

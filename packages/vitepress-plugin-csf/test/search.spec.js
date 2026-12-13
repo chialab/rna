@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
+import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import { describe, expect, it } from 'vitest';
-import { plainCode, searchMarkdown, searchRender, sourceMarkdown } from '../lib/search.js';
+import { resolveOptions } from '../lib/options.js';
+import { indexPages, plainCode, searchMarkdown, searchRender, sourceMarkdown } from '../lib/search.js';
 
 describe('the markdown of a docs page to search', () => {
     const page = [
@@ -95,11 +97,10 @@ describe('the render of the pages for the search', () => {
         const nodeEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'production';
         try {
-            const render = searchRender({
-                root: fileURLToPath(new URL('./fixture', import.meta.url)),
-                stories: ['button.stories.js'],
-                docs: [],
-            });
+            const root = fileURLToPath(new URL('./fixture', import.meta.url));
+            const render = searchRender(
+                resolveOptions({ plugins: [csfPlugin({ root, stories: ['button.stories.js'] })] })
+            );
             let renders = 0;
             const md = /** @type {any} */ ({
                 renderAsync: async () => {
@@ -118,5 +119,43 @@ describe('the render of the pages for the search', () => {
         } finally {
             process.env.NODE_ENV = nodeEnv;
         }
+    });
+});
+
+describe('the local search of a site', () => {
+    const root = fileURLToPath(new URL('./fixture', import.meta.url));
+    const options = () => resolveOptions({ plugins: [csfPlugin({ root, stories: ['button.stories.js'] })] });
+    /** @param {Record<string, unknown>} [search] */
+    const siteConfig = (search) => /** @type {any} */ ({ site: { themeConfig: { search } } });
+    const md = /** @type {any} */ ({ renderAsync: async (/** @type {string} */ src) => src });
+
+    it('renders the pages of the route, also without options of the search', async () => {
+        const config = siteConfig({ provider: 'local' });
+        indexPages(options(), config);
+        const render = config.site.themeConfig.search.options._render;
+        expect(await render('', { relativePath: 'components/fixture/button/danger.md' }, md)).toContain('Danger');
+    });
+
+    it('renders the other pages with the render of the site', async () => {
+        const config = siteConfig({ provider: 'local', options: { _render: () => 'Other' } });
+        indexPages(options(), config);
+        expect(await config.site.themeConfig.search.options._render('', { relativePath: 'index.md' }, md)).toBe(
+            'Other'
+        );
+    });
+
+    it('gives its render to the search once', () => {
+        const config = siteConfig({ provider: 'local' });
+        indexPages(options(), config);
+        const render = config.site.themeConfig.search.options._render;
+        indexPages(options(), config);
+        expect(config.site.themeConfig.search.options._render).toBe(render);
+    });
+
+    it('leaves the other searches alone', () => {
+        const config = siteConfig({ provider: 'algolia', options: {} });
+        indexPages(options(), config);
+        expect(config.site.themeConfig.search.options).toEqual({});
+        indexPages(options());
     });
 });

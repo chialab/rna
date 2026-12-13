@@ -67,13 +67,6 @@ export const isMessage = (data, type) =>
     typeof data === 'object' && data !== null && /** @type {{ type?: unknown }} */ (data).type === type;
 
 /**
- * Whether two sets of globals have the same values.
- * @param {GlobalValues} a
- * @param {GlobalValues} b
- */
-export const sameGlobals = (a, b) => Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
-
-/**
  * Keep only what can cross `postMessage` as JSON: drops functions, DOM nodes and cycles, writes BigInts as strings. An
  * object referenced more than once, but not by itself, is kept every time: only the objects of the path from the root
  * to a value are checked for cycles.

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { build, createServer, normalizePath } from 'vite';
 import { describe, expect, test, vi } from 'vitest';
 import { definePreview } from '../lib/factories.js';
-import csfPlugin from '../lib/plugin.js';
+import csfPlugin, { csfApiOf } from '../lib/plugin.js';
 
 const STORIES = `export default { title: 'Button' };\nexport const Primary = {};\n`;
 
@@ -122,6 +122,64 @@ describe('project annotations', () => {
         const annotations = { adapter: {}, tags: ['stable'] };
         expect(await projectOf(definePreview(annotations))).toBe(annotations);
     });
+
+    test('are the ones of the preview without the project option', async () => {
+        const plugin = csfPlugin({ preview: './preview.ts' });
+        const context = { resolve: async (id) => (id === './preview.ts' ? { id: '/root/preview.ts' } : null) };
+        const code = await plugin.load.handler.call(context, '\0virtual:csf/project');
+        expect(code).toContain('import value from "/root/preview.ts";');
+        const project = csfPlugin({ project: './project.ts', preview: './preview.ts' });
+        const projectCode = await project.load.handler.call(
+            { resolve: async (id) => ({ id: `/root/${id.slice(2)}` }) },
+            '\0virtual:csf/project'
+        );
+        expect(projectCode).toContain('import value from "/root/project.ts";');
+    });
+});
+
+describe('the specifier of the preview', () => {
+    test('resolves to the module of the preview', async () => {
+        const plugin = csfPlugin({ preview: '/root/preview.ts', previewId: '#stories/preview' });
+        // Before the resolver of Vite, which looks for `#` specifiers in the `imports` of the package.
+        expect(plugin.resolveId.order).toBe('pre');
+        expect(plugin.resolveId.filter.id.test('#stories/preview')).toBe(true);
+        expect(plugin.resolveId.filter.id.test('#stories/preview/other')).toBe(false);
+        expect(plugin.resolveId.filter.id.test('virtual:csf/index')).toBe(true);
+        const resolve = vi.fn(async (id) => ({ id }));
+        expect(await plugin.resolveId.handler.call({ resolve }, '#stories/preview')).toEqual({
+            id: '/root/preview.ts',
+        });
+        expect(resolve).toHaveBeenCalledWith('/root/preview.ts', undefined, { skipSelf: true });
+        expect(plugin.resolveId.handler.call({ resolve }, 'virtual:csf/index')).toBe('\0virtual:csf/index');
+    });
+
+    test('is not resolved without a preview', () => {
+        const plugin = csfPlugin({ previewId: '#stories/preview' });
+        expect(plugin.resolveId.filter.id.test('#stories/preview')).toBe(false);
+    });
+});
+
+describe('the root', () => {
+    test('is the base of the globs and of the modules, also when Vite has another root', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'csf-root-'));
+        mkdirSync(join(root, 'site'));
+        writeFileSync(join(root, 'button.stories.ts'), STORIES);
+        writeFileSync(join(root, 'preview.ts'), 'export default {};\n');
+        const options = { root, stories: ['*.stories.ts'], preview: 'preview.ts', order: ['Button'] };
+        const plugin = csfPlugin(options);
+        plugin.configResolved({ root: join(root, 'site') });
+        expect(plugin.api.root()).toBe(root);
+        expect(plugin.api.index().importPaths).toEqual(['/button.stories.ts']);
+        expect(plugin.api.project).toBe(normalizePath(join(root, 'preview.ts')));
+        expect(plugin.api.options).toBe(options);
+    });
+
+    test('is the one of Vite without the option', () => {
+        const plugin = csfPlugin({ project: './project.ts' });
+        plugin.configResolved({ root: '/site' });
+        expect(plugin.api.root()).toBe('/site');
+        expect(plugin.api.project).toBe('./project.ts');
+    });
 });
 
 describe('index', () => {
@@ -210,5 +268,18 @@ describe('index', () => {
         } finally {
             rmSync(root, { recursive: true, force: true });
         }
+    });
+});
+
+describe('the api of the plugin of a config', () => {
+    test('is found in the plugins of a config, also in nested lists', () => {
+        const plugin = csfPlugin({ stories: ['*.stories.js'] });
+        expect(csfApiOf([{ name: 'other' }, [[plugin]]])).toBe(plugin.api);
+        expect(csfApiOf([plugin])).toBe(plugin.api);
+    });
+
+    test('is undefined without the plugin', () => {
+        expect(csfApiOf([{ name: 'other' }, null, false, [undefined]])).toBeUndefined();
+        expect(csfApiOf(undefined)).toBeUndefined();
     });
 });

@@ -1,6 +1,5 @@
 import { buildToc } from '@chialab/vite-plugin-csf/toc';
 import { entryLink } from './links.js';
-import { resolveConfig } from './options.js';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
@@ -20,7 +19,7 @@ import { resolveConfig } from './options.js';
  * @returns {Map<string, { prev: PagerLink | false; next: PagerLink | false }>} By the id of the docs page.
  */
 export function pagerOf(entries, options) {
-    const components = buildToc(entries, resolveConfig(options.config)).flatMap((section) => section.components);
+    const components = buildToc(entries, options).flatMap((section) => section.components);
     /** @param {number} index @returns {PagerLink | false} */
     const linkOf = (index) => {
         const component = components[index];

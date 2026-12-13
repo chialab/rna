@@ -2,6 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { bundle, createSourceFiles, dnaPlugins } from '../lib/index.js';
 
 describe('08-bundle', () => {
+    it('resolves the imports of the files with a Windows path', async () => {
+        const manifest = await bundle(
+            {
+                '@x/lib': await createSourceFiles({
+                    'C:/project/lib/index.ts': "export * from './alpha.ts'; export const main = 0;",
+                    'C:/project/lib/alpha.ts': 'export const alpha = 1;',
+                }),
+            },
+            { plugins: [...dnaPlugins] }
+        );
+
+        const module = manifest.modules.find((module) => module.path === '@x/lib');
+        expect(module?.exports?.map((item) => item.name).sort()).toEqual(['alpha', 'main']);
+    });
+
     it('uses the first source file as the entrypoint of a package', async () => {
         const manifest = await bundle(
             {

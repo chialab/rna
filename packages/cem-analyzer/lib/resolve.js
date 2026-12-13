@@ -31,7 +31,10 @@ export function createResolve(sourceFiles) {
             return to;
         }
 
-        const resolvedPath = new URL(to, `file://${from}`).pathname;
+        // A Windows path (`C:/project/index.ts`) has no leading `/`: without the third one, `C:` would be the host of the URL.
+        const drive = /^[a-z]:\//i.test(from);
+        const pathname = new URL(to, drive ? `file:///${from}` : `file://${from}`).pathname;
+        const resolvedPath = drive ? pathname.slice(1) : pathname;
 
         for (const { fileName } of sourceFiles) {
             if (resolvedPath === fileName) {

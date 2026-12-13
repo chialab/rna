@@ -1,5 +1,17 @@
 # @chialab/vite-plugin-cem
 
+## 0.3.0
+
+### Minor Changes
+
+- 6a6b490: The new `root` option is the folder of the globs of `sources`. Before, they were always relative to the Vite root, and they still are by default. Set it in a config that another config extends with a different root, like the one of a VitePress site, so that both analyze the same sources.
+
+### Patch Changes
+
+- 841519c: The manifest of a build without `sources` is the same at every build. Before, the files of a module came in the order of the transforms of the build, which changes from a build to another, and the analyzer read the first one as the entrypoint of the module. A module with more files, or a library with more entries, got the exports of a random file, and declarations with the same name could swap their names (`library` and `library1`). Now the files of a module are analyzed like the `sources`: the ones that match `entrypoint` first, then the others in the order of their paths. The `entrypoint` option applies to the builds too.
+- Updated dependencies [841519c]
+  - @chialab/cem-analyzer@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

@@ -175,6 +175,11 @@ export async function generate(sourceFiles, options = {}) {
     let currentSourceFile;
     /** @type {Node[]} */
     let flatProgramNodes;
+    /**
+     * The position of every node in `flatProgramNodes`: its first one.
+     * @type {Map<Node, number>}
+     */
+    let flatProgramIndexes;
 
     /** @type {Map<SourceFile, ImportData[]>} */
     const importsMap = new Map();
@@ -235,7 +240,7 @@ export async function generate(sourceFiles, options = {}) {
             if (currentSourceFile.comments.length === 0) {
                 return [];
             }
-            let io = flatProgramNodes.indexOf(targetNode);
+            let io = flatProgramIndexes.get(targetNode) ?? -1;
             if (targetNode.type === 'VariableDeclarator') {
                 while (targetNode && targetNode?.type !== 'VariableDeclaration') {
                     targetNode = flatProgramNodes[--io];
@@ -375,6 +380,7 @@ export async function generate(sourceFiles, options = {}) {
 
     for (currentSourceFile of sourceFiles) {
         flatProgramNodes = [];
+        flatProgramIndexes = new Map();
 
         /** @type {Module} */
         const moduleDoc = {
@@ -385,6 +391,9 @@ export async function generate(sourceFiles, options = {}) {
         };
 
         walk(currentSourceFile.program, (node) => {
+            if (!flatProgramIndexes.has(node)) {
+                flatProgramIndexes.set(node, flatProgramNodes.length);
+            }
             flatProgramNodes.push(node);
         });
 

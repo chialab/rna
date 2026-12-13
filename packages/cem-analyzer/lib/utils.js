@@ -25,10 +25,14 @@ export function isBareModuleSpecifier(specifier) {
  * @returns {Block[]} An array of JSDoc blocks parsed from the nearest comment.
  */
 export function parseJSDoc(sourceFile, start, prev = 0) {
-    const nearestComment = sourceFile.comments
-        .filter((c) => c.end <= start)
-        .sort((a, b) => a.start - b.start)
-        .at(-1);
+    // The comment that starts last among the ones that end before `start`, without sorting them.
+    /** @type {SourceFile['comments'][number] | undefined} */
+    let nearestComment;
+    for (const comment of sourceFile.comments) {
+        if (comment.end <= start && (!nearestComment || comment.start >= nearestComment.start)) {
+            nearestComment = comment;
+        }
+    }
 
     if (!nearestComment || nearestComment.start < prev) {
         return [];

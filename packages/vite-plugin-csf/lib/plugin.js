@@ -9,7 +9,7 @@ export { parseCsf, toImportPath } from './indexer.js';
 export { buildIndex, parseMdx } from './mdx.js';
 
 /**
- * @import { Plugin } from 'vite'
+ * @import { Plugin, PluginOption } from 'vite'
  * @import { PreviewConfig } from './config.js'
  * @import { IndexEntry } from './types.js'
  */
@@ -248,9 +248,20 @@ export const project = value?.[Symbol.for(${literal(String(FACTORY_KIND.descript
 }
 
 /**
- * The api of the CSF plugin of a config, if it has one.
- * @param {{ plugins: readonly Plugin[] }} config
+ * The api of the CSF plugin of a list of plugins, also in nested lists: the plugins of a resolved config, or the ones of
+ * a config as it is written (`PluginOption`).
+ * @param {readonly PluginOption[] | undefined} plugins
  * @returns {CsfApi | undefined}
  */
-export const csfApiOf = (config) =>
-    /** @type {CsfApi | undefined} */ (config.plugins.find((plugin) => plugin.name === CSF_PLUGIN)?.api);
+export function csfApiOf(plugins) {
+    for (const plugin of plugins ?? []) {
+        const api = Array.isArray(plugin)
+            ? csfApiOf(plugin)
+            : plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === CSF_PLUGIN
+              ? /** @type {Plugin<CsfApi>} */ (plugin).api
+              : undefined;
+        if (api) {
+            return api;
+        }
+    }
+}

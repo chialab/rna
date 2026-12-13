@@ -111,29 +111,3 @@ export const PREVIEW_DEFAULTS = {
     ],
     globalParams: {},
 };
-
-/**
- * The configuration with the defaults of what is not set: the ones of {@link PREVIEW_DEFAULTS}, or the ones of a viewer
- * with its own options.
- * @template {object} T
- * @param {Partial<T>} config
- * @param {T} defaults
- * @returns {T}
- */
-export function resolveConfig(config, defaults) {
-    const resolved = { ...defaults };
-    for (const [key, value] of Object.entries(config)) {
-        if (value !== undefined) {
-            /** @type {Record<string, unknown>} */ (resolved)[key] = value;
-        }
-    }
-    return resolved;
-}
-
-/**
- * Typed helper for the configuration file of a project.
- * @template {PreviewConfig<any>} T
- * @param {T} config
- * @returns {T}
- */
-export const defineConfig = (config) => config;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { build, createServer, normalizePath } from 'vite';
 import { describe, expect, test, vi } from 'vitest';
 import { definePreview } from '../lib/factories.js';
-import csfPlugin from '../lib/plugin.js';
+import csfPlugin, { csfApiOf } from '../lib/plugin.js';
 
 const STORIES = `export default { title: 'Button' };\nexport const Primary = {};\n`;
 
@@ -268,5 +268,18 @@ describe('index', () => {
         } finally {
             rmSync(root, { recursive: true, force: true });
         }
+    });
+});
+
+describe('the api of the plugin of a config', () => {
+    test('is found in the plugins of a config, also in nested lists', () => {
+        const plugin = csfPlugin({ stories: ['*.stories.js'] });
+        expect(csfApiOf([{ name: 'other' }, [[plugin]]])).toBe(plugin.api);
+        expect(csfApiOf([plugin])).toBe(plugin.api);
+    });
+
+    test('is undefined without the plugin', () => {
+        expect(csfApiOf([{ name: 'other' }, null, false, [undefined]])).toBeUndefined();
+        expect(csfApiOf(undefined)).toBeUndefined();
     });
 });

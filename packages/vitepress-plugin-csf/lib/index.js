@@ -66,22 +66,6 @@ export function paths(config, site) {
 }
 
 /**
- * The files of the pages of the stories, from the source folder of the site (`components/forms/button/primary.md`): the
- * pages for `ignoreFiles` of `vitepress-plugin-llms`, which has the markdown of the docs pages only. Read once: the
- * stories added later are not in it.
- * @param {StoriesConfig} config
- * @param {SiteOptions} [site] The options of the plugin of the site.
- * @returns {string[]}
- */
-export function storyFiles(config, site) {
-    const options = resolveOptions(config, site);
-    const route = options.route.replace(/^\//, '');
-    return indexOf(options)
-        .entries.filter((entry) => entry.type === 'story')
-        .map((entry) => `${route}${entryPage(entry)}.md`);
-}
-
-/**
  * The stories and the docs of a site, as plugins of its Vite (`vite.plugins` of the config of VitePress, which extends
  * the Vite config that has the plugin of `@chialab/vite-plugin-csf`): the pages show them with the theme of
  * `@chialab/vitepress-plugin-csf/theme`, from the dynamic route of `paths`.

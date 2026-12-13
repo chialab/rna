@@ -88,7 +88,6 @@ The plugin of the site finds the plugin of `vite-plugin-csf` in the Vite config,
 The default export is the plugins of the site, for `vite.plugins` of a config of VitePress that extends the Vite config of the project: the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route, the theme. The other functions take the Vite config of the stories and the options of the site:
 
 - `paths(viteConfig, site)`: the dynamic route of the pages, which also gives the local search the render of its pages (see [Search](#search));
-- `storyFiles(viteConfig, site)`: the files of the pages of the stories;
 - `resolveOptions(viteConfig, site)`: the options of the site, with the ones of the stories and the defaults.
 
 The title, the logo, the navigation and the search are the ones of the config of VitePress.
@@ -222,21 +221,28 @@ The HTML of a page, for the clients without JavaScript and the crawlers, also ha
 
 ## Markdown for the machines
 
-The plugin publishes no markdown of its own: [`vitepress-plugin-llms`](https://github.com/okineadev/vitepress-plugin-llms) writes `llms.txt`, `llms-full.txt` and the markdown of every page, and gives the pages a "Copy page" button. Add it after the plugins of the stories, which fill the docs pages before it reads them, and leave the pages of the stories out (`storyFiles` gives their files):
+The plugin publishes no markdown of its own: [`vitepress-plugin-llms`](https://github.com/okineadev/vitepress-plugin-llms) writes `llms.txt`, `llms-full.txt` and the markdown of every page, and gives the pages a "Copy page" button. Add it after the plugins of the stories, which fill the docs pages before it reads them, and leave the pages of the stories out. In the folder of the route, the docs page of a component is `<title>/index.md` and the page of a story is `<title>/<name>.md`, so a glob of the pages that are not an index (`ignoreFiles`) leaves the stories out (a docs page with a name other than `docs`, which is not an index, is left out with them). `vitepress-plugin-llms` matches the glob with the source of the pages, and again with the markdown it writes, where the docs page of a component is `<title>.md`: its negation for every output (`ignoreFilesPerOutput`) keeps the docs pages there.
 
 ```ts[docs/.vitepress/config.ts]
-import vitepressCsf, { storyFiles } from '@chialab/vitepress-plugin-csf';
+import vitepressCsf from '@chialab/vitepress-plugin-csf';
 import { mergeConfig } from 'vite';
 import { defineConfig } from 'vitepress';
 import llmstxt, { copyOrDownloadAsMarkdownButtons } from 'vitepress-plugin-llms';
 import viteConfig from '../../vite.config';
 
 const site = {};
+const stories = 'components/**/!(index).md';
 
 export default defineConfig({
     markdown: { config: (md) => md.use(copyOrDownloadAsMarkdownButtons) },
     vite: mergeConfig(viteConfig, {
-        plugins: [vitepressCsf(site), llmstxt({ ignoreFiles: storyFiles(viteConfig, site) })],
+        plugins: [
+            vitepressCsf(site),
+            llmstxt({
+                ignoreFiles: [stories],
+                ignoreFilesPerOutput: { pages: [`!${stories}`], llmsTxt: [`!${stories}`], llmsFullTxt: [`!${stories}`] },
+            }),
+        ],
     }),
 });
 ```

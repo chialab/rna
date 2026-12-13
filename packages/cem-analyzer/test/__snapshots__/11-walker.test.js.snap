@@ -1,0 +1,55 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`11-walker > skips the root and the ignored branches 1`] = `
+[
+  "ImportDeclaration",
+  "ImportSpecifier",
+  "Identifier",
+  "Identifier",
+  "Literal",
+  "ExportNamedDeclaration",
+  "ClassDeclaration",
+  "Identifier",
+  "Identifier",
+  "ClassBody",
+  "VariableDeclaration",
+  "VariableDeclarator",
+  "Identifier",
+]
+`;
+
+exports[`11-walker > visits the nodes depth first, in the order of their keys 1`] = `
+[
+  "Program",
+  "ImportDeclaration",
+  "ImportSpecifier",
+  "Identifier",
+  "Identifier",
+  "Literal",
+  "ExportNamedDeclaration",
+  "ClassDeclaration",
+  "Identifier",
+  "Identifier",
+  "ClassBody",
+  "PropertyDefinition",
+  "Identifier",
+  "CallExpression",
+  "Identifier",
+  "Literal",
+  "Literal",
+  "MethodDefinition",
+  "Identifier",
+  "FunctionExpression",
+  "BlockStatement",
+  "ReturnStatement",
+  "ArrayExpression",
+  "Identifier",
+  "Literal",
+  "Identifier",
+  "VariableDeclaration",
+  "VariableDeclarator",
+  "Identifier",
+  "ArrowFunctionExpression",
+  "Literal",
+]
+`;

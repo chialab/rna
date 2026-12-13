@@ -1,5 +1,17 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.3.2
+
+### Patch Changes
+
+- 2420195: The api of `cemPlugin` has `use(other)`: an instance of the plugin uses the analysis of another one, with the same root and `sources`, instead of analyzing the sources again. In a build of a site, `vitepress-plugin-csf` builds the markdown of the docs pages with the Vite config of their root, which had its own instance of the plugin and analyzed the elements a second time: it now uses the analysis of the site. The markdown and the site do not change.
+- Updated dependencies [2420195]
+- Updated dependencies [2420195]
+- Updated dependencies [2420195]
+- Updated dependencies [2420195]
+  - @chialab/vite-plugin-cem@0.4.0
+  - @chialab/vite-plugin-csf@0.5.0
+
 ## 0.3.1
 
 ### Patch Changes

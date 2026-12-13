@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vite-plugin-cem",
   "type": "module",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Generate a Custom Elements Manifest with Vite, in builds and in dev, and give it to the pages one element at a time.",
   "exports": {
     ".": {

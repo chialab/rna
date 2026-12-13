@@ -1,5 +1,17 @@
 # @chialab/vite-plugin-csf
 
+## 0.5.0
+
+### Minor Changes
+
+- 2420195: The index reads an MDX page only up to its first `<Meta />` on its own line. It used to build the whole tree of every page: now the lexer stops there, and reads the namespace imports and the attributes of `<Meta>` from its tokens. The index of the pages takes about a tenth of the time. A page without such a `<Meta />`, or with text before it, is still read whole.
+  
+  The namespace imports of a page must come before `<Meta>`. One after it, which the index would not read, is now an error when the page is compiled. The error names the import to move. `parseMdx` returns the namespace imports before `<Meta />` only. A syntax error after `<Meta />` is reported when the page is compiled, no longer by the index.
+
+### Patch Changes
+
+- 2420195: A build of the `markdown` environment no longer bundles the modules of the packages that the pages import dynamically (a worker, a renderer, the grammars of a language, that rendering to markdown does not load): like in dev, they are left to Node, imported by their absolute URL, but the packages of `noExternal`. The bundle is marked as ES modules (`package.json`), so Node does not look at the syntax of its files, and the module runner of the pages maps their stack traces itself (`sourcemapInterceptor: 'prepareStackTrace'`), without enabling the source maps of Node for every module. The markdown of the pages does not change; the build of the markdown of the Catalog site takes a third less time and memory.
+
 ## 0.4.1
 
 ### Patch Changes

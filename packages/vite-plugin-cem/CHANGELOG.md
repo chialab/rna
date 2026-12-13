@@ -1,5 +1,15 @@
 # @chialab/vite-plugin-cem
 
+## 0.4.0
+
+### Minor Changes
+
+- 2420195: The api of `cemPlugin` has `use(other)`: an instance of the plugin uses the analysis of another one, with the same root and `sources`, instead of analyzing the sources again. In a build of a site, `vitepress-plugin-csf` builds the markdown of the docs pages with the Vite config of their root, which had its own instance of the plugin and analyzed the elements a second time: it now uses the analysis of the site. The markdown and the site do not change.
+
+### Patch Changes
+
+- 2420195: The hooks that resolve and load the modules of the elements (`virtual:custom-elements`) declare a filter of their ids, and with `sources` the analysis declares that it skips the modules of `node_modules`: the bundler no longer calls the plugin for every other import and module, which makes the builds faster. The modules and the analysis do not change.
+
 ## 0.3.0
 
 ### Minor Changes

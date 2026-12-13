@@ -1,5 +1,38 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.3.0
+
+### Minor Changes
+
+- 6a6b490: The exports that nothing used are removed. `@chialab/vite-plugin-csf/config` no longer has `defineConfig`, the helper of a configuration file that the plugin no longer reads, nor `resolveConfig`. `@chialab/vite-plugin-csf/protocol` no longer has `sameGlobals`.
+  
+  `csfApiOf` of `@chialab/vite-plugin-csf/vite` takes the plugins of a config instead of the config, and finds the plugin also in nested lists: `csfApiOf(config.plugins)` works with a resolved config and with a config as it is written (`PluginOption`). `@chialab/vitepress-plugin-csf` finds the plugin with it.
+  
+  The main export of `@chialab/vitepress-plugin-csf` is the plugin of the site and the types of its options. `paths`, `resolveOptions`, `ROUTE`, `docsPlaceholder`, `entryLink`, `entryPage` and `storybookEntry` are no longer exported: the dynamic route is the default export of `@chialab/vitepress-plugin-csf/paths`, and the links are the ones of the theme. The `/config` and `/markdown` exports are removed: the plugin of the site gives the blocks of the pages to the render of the markdown itself.
+- 6a6b490: The stories are configured once, in the Vite config of the project, by the plugin of `@chialab/vite-plugin-csf`: the globs, the preview, the order of the index, the tags and the globals. The analysis of the elements is the plugin of `@chialab/vite-plugin-cem`, also in the Vite config. The config of VitePress extends it and adds the plugin of this package.
+  
+  The default export takes only what the site needs: `route`, `theme`, `tools`, `viewports`, `visions`, `blocks` and `markdown`. Before, it took all the options of the stories (`stories`, `docs`, `root`, `project`, `cem`, and `config` with the order, the tags, the globals and the tools), and created the plugins of the stories and of the analysis of the elements itself. Now it finds the plugin of `@chialab/vite-plugin-csf` in the Vite config and takes the stories, their index and their preview from it. The `config` option and the `SiteConfig` type are gone: the order, the tags and the globals are options of the plugin of `@chialab/vite-plugin-csf`, and the tools and the presets are options of the site. Set the `root` of both plugins in the Vite config: the root of the Vite of VitePress is its source folder.
+  
+  The dynamic route reads the stories from the Vite config that has them, instead of the options of the stories. `defineConfig`, `markdownOptions` and the `PreviewOptions` type are removed: `renderPages` of `@chialab/vite-plugin-csf/markdown` renders the markdown of other pages, the READMEs for example, with the Vite config of the project (`config`).
+  
+  The MDX pages of the site are rendered to markdown in Node with the Vite config of the root of the stories, as Vite finds it (`vite.config.ts`, `vite.config.js`, …). Before, they were rendered with no config file. Now the markdown environment has the plugins and the options of the project, the stories and the analysis of the elements included, without repeating them in `markdown.plugins`.
+- 6a6b490: The local search of VitePress indexes the pages of the stories and of the docs with nothing to configure. Before, the config of the site gave the search the render of those pages: `themeConfig.search.options._render: searchRender(viteConfig, site)`. Now the dynamic route (`paths`) gives it to the search when the provider is `local`. A `_render` of the config of the site is kept, and renders the other pages. `searchRender` is no longer exported.
+  
+  `entryLinks` is removed. It gave the links of all the entries by their id, to rewrite the links of a site, such as the links of Storybook, which the theme now opens on the page of their entry.
+  
+  `storyFiles` is removed. It gave the files of the pages of the stories, for `ignoreFiles` of `vitepress-plugin-llms`. A glob of the pages of the route that are not an index leaves them out (`components/**/!(index).md` for the route `/components/`). `vitepress-plugin-llms` matches it again with the markdown it writes, where the docs page of a component is `<title>.md`, so the same glob, negated, goes in `ignoreFilesPerOutput` for every output: the guide has the config.
+- 6a6b490: The dynamic route of the pages needs no config of its own. The new default export of `@chialab/vitepress-plugin-csf/paths` is the route: `export { default } from '@chialab/vitepress-plugin-csf/paths'` in the `[id].paths.ts` file of the route. Before, the file gave `paths` the Vite config of the stories and the options of the site (`paths(viteConfig, site)`), so a site shared its options between its config and the route. Now the route reads them from the config of the site that VitePress is resolving, as `createContentLoader` of VitePress does: the Vite config of the site, with its plugin of `@chialab/vite-plugin-csf`, and the options of the plugin of the site. A server that restarts resolves its config again, and the route reads it again.
+- 6a6b490: The theme opens the links of Storybook on the page of their entry. These are links like `?path=/docs/<id>` for a docs page and `?path=/story/<id>` for a story. This covers the links of the docs written for Storybook, and the URLs of a site that was a Storybook before, on any of its pages. Before, a site had to rewrite those links itself, for example with a rule of markdown-it and `entryLinks`. A URL of Storybook that opens the site is replaced in the history by the URL of the page.
+
+### Patch Changes
+
+- Updated dependencies [841519c]
+- Updated dependencies [6a6b490]
+- Updated dependencies [6a6b490]
+- Updated dependencies [6a6b490]
+  - @chialab/vite-plugin-cem@0.3.0
+  - @chialab/vite-plugin-csf@0.4.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -12,11 +12,21 @@ import cemPlugin, { defaultTagNames, ELEMENTS_ID, elementManifest } from '../lib
  */
 
 /**
+ * A hook of the plugin, called like the bundler does: only for the ids that its filter matches, if it has one.
  * @param {import('vite').Plugin} plugin
  * @param {'resolveId' | 'load' | 'configResolved'} name
  * @returns {Hook}
  */
-const hook = (plugin, name) => /** @type {Hook} */ (plugin[name]);
+const hook = (plugin, name) => {
+    const value = /** @type {Hook | { filter?: { id?: RegExp }; handler: Hook }} */ (plugin[name]);
+    if (typeof value === 'function') {
+        return value;
+    }
+    const filter = value.filter?.id;
+    return function (id, ...args) {
+        return filter && !filter.test(String(id)) ? undefined : value.handler.call(this, id, ...args);
+    };
+};
 
 /**
  * A root with two modules: `base` defines `x-button`, `tabs` (which imports `base`) defines `x-tab`.

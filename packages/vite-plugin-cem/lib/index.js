@@ -118,6 +118,11 @@ export const ELEMENTS_ID = 'virtual:custom-elements';
  * the modules that define the element import in the server environments.
  */
 const REGISTER_QUERY = '?register';
+/** The ids of the modules of the elements, and the ones they resolve to. */
+const ELEMENTS_FILTER = /^virtual:custom-elements(?:\/|$)/;
+const RESOLVED_ELEMENTS_FILTER = /^\0virtual:custom-elements(?:\/|$)/;
+/** The scripts that the analysis may read: not the declaration files. */
+const SCRIPT_FILTER = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 /**
  * The tag names in `@customElement('…')`, `customElements.define('…')` and `define('…')`.
@@ -477,55 +482,63 @@ export default function cemPlugin({
             }
         },
 
-        resolveId(id) {
-            return elementsId(id) !== undefined ? `\0${id}` : undefined;
+        resolveId: {
+            // The bundler calls the hook only for the modules of the elements, not for every import.
+            filter: { id: ELEMENTS_FILTER },
+            handler(id) {
+                return elementsId(id) !== undefined ? `\0${id}` : undefined;
+            },
         },
 
-        async load(id) {
-            const tag = id.startsWith('\0') ? elementsId(id.slice(1)) : undefined;
-            if (tag === undefined) {
-                return;
-            }
-            if (tag && id.endsWith(REGISTER_QUERY)) {
-                const element = literal(`${ELEMENTS_ID}/${encodeURIComponent(tag)}`);
+        load: {
+            filter: { id: RESOLVED_ELEMENTS_FILTER },
+            async handler(id) {
+                const tag = elementsId(id.slice(1));
+                if (tag === undefined) {
+                    return;
+                }
+                if (tag && id.endsWith(REGISTER_QUERY)) {
+                    const element = literal(`${ELEMENTS_ID}/${encodeURIComponent(tag)}`);
+                    return [
+                        `import manifest from ${element};`,
+                        `import { register } from ${literal(ELEMENTS_ID)};`,
+                        `register(${literal(tag)}, manifest);`,
+                        '',
+                    ].join('\n');
+                }
+                if (tag) {
+                    const path = analysis().scan.tags.get(tag);
+                    const element = path ? elementManifest(await manifestOf(path), tag) : undefined;
+                    return `export default ${element ? jsonValue(element) : 'undefined'};\n`;
+                }
+                const tags = [...analysis().scan.tags.keys()];
+                const loaders = tags.map(
+                    (item) =>
+                        `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
+                );
                 return [
-                    `import manifest from ${element};`,
-                    `import { register } from ${literal(ELEMENTS_ID)};`,
-                    `register(${literal(tag)}, manifest);`,
+                    `const loaders = {\n${loaders.join('\n')}\n};`,
+                    'const manifests = new Map();',
+                    `export const keys = ${literal(tags)};`,
+                    'export const register = (key, manifest) => {',
+                    '    if (manifest) {',
+                    '        manifests.set(key, manifest);',
+                    '    }',
+                    '};',
+                    'export const loaded = (key) => manifests.get(key);',
+                    'export const load = (key) =>',
+                    '    Object.hasOwn(loaders, key)',
+                    '        ? loaders[key]().then((module) => (register(key, module.default), module.default))',
+                    '        : Promise.resolve(undefined);',
                     '',
                 ].join('\n');
-            }
-            if (tag) {
-                const path = analysis().scan.tags.get(tag);
-                const element = path ? elementManifest(await manifestOf(path), tag) : undefined;
-                return `export default ${element ? jsonValue(element) : 'undefined'};\n`;
-            }
-            const tags = [...analysis().scan.tags.keys()];
-            const loaders = tags.map(
-                (item) =>
-                    `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
-            );
-            return [
-                `const loaders = {\n${loaders.join('\n')}\n};`,
-                'const manifests = new Map();',
-                `export const keys = ${literal(tags)};`,
-                'export const register = (key, manifest) => {',
-                '    if (manifest) {',
-                '        manifests.set(key, manifest);',
-                '    }',
-                '};',
-                'export const loaded = (key) => manifests.get(key);',
-                'export const load = (key) =>',
-                '    Object.hasOwn(loaders, key)',
-                '        ? loaders[key]().then((module) => (register(key, module.default), module.default))',
-                '        : Promise.resolve(undefined);',
-                '',
-            ].join('\n');
+            },
         },
 
         transform: {
             filter: {
-                id: /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx)$/,
+                // With `sources`, the modules of the packages are left out: the handler skips them.
+                id: sourceGlobs ? { include: SCRIPT_FILTER, exclude: /\/node_modules\// } : SCRIPT_FILTER,
             },
             async handler(code, id) {
                 if (sourceGlobs) {

@@ -205,11 +205,11 @@ const searchRenders = new WeakSet();
  * render of the other pages that the site already gives it, if any. The site config is the one of VitePress, which the
  * dynamic route reads before the plugins of the site are created: the search takes its options there.
  * @param {ResolvedOptions} options The options of the site, with the ones of the stories.
- * @param {{ site: { themeConfig?: { search?: { provider?: string; options?: { _render?: SearchRender } } } } }} [siteConfig]
+ * @param {{ site?: { themeConfig?: { search?: { provider?: string; options?: { _render?: SearchRender } } } } }} [siteConfig]
  * The config of the site: by default, the one VitePress is resolving (`VITEPRESS_CONFIG`).
  */
 export function indexPages(options, siteConfig = /** @type {any} */ (globalThis).VITEPRESS_CONFIG) {
-    const search = siteConfig?.site.themeConfig?.search;
+    const search = siteConfig?.site?.themeConfig?.search;
     if (search?.provider !== 'local') {
         return;
     }

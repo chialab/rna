@@ -51,17 +51,15 @@ export default defineConfig({
 ```
 
 ```ts[docs/.vitepress/config.ts]
-import vitepressCsf, { type SiteOptions } from '@chialab/vitepress-plugin-csf';
+import vitepressCsf from '@chialab/vitepress-plugin-csf';
 import { mergeConfig } from 'vite';
 import { defineConfig } from 'vitepress';
 import viteConfig from '../../vite.config';
 
-/** What only the site needs, for its plugin and its dynamic route. */
-export const site: SiteOptions = { theme: './src/theme.css' };
-
 export default defineConfig({
     title: 'Components',
-    vite: mergeConfig(viteConfig, { plugins: [vitepressCsf(site)] }),
+    // What only the site needs: the dynamic route reads it from the plugin.
+    vite: mergeConfig(viteConfig, { plugins: [vitepressCsf({ theme: './src/theme.css' })] }),
 });
 ```
 
@@ -74,20 +72,16 @@ export { default } from '@chialab/vitepress-plugin-csf/theme';
 ```
 
 ```ts[docs/components/[id].paths.ts]
-import { paths } from '@chialab/vitepress-plugin-csf';
-import viteConfig from '../../vite.config';
-import { site } from '../.vitepress/config';
-
-export default paths(viteConfig, site);
+export { default } from '@chialab/vitepress-plugin-csf/paths';
 ```
 
 :::
 
 The plugin of the site finds the plugin of `vite-plugin-csf` in the Vite config, and takes the stories, their index and their preview from it: set its `root`, the folder of the globs and of the modules, because the root of the Vite of VitePress is its source folder (`docs`). Set the `root` of the analysis of the elements for the same reason.
 
-The default export is the plugins of the site, for `vite.plugins` of a config of VitePress that extends the Vite config of the project: the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route, the theme. The other functions take the Vite config of the stories and the options of the site:
+The default export is the plugins of the site, for `vite.plugins` of a config of VitePress that extends the Vite config of the project: the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route, the theme. The default export of `@chialab/vitepress-plugin-csf/paths` is the dynamic route of the pages, which also gives the local search the render of its pages (see [Search](#search)). VitePress reads the route while it resolves the config of the site, before Vite starts: the route takes the Vite config of the site from that config (`VITEPRESS_CONFIG`, as [`createContentLoader`](https://vitepress.dev/guide/data-loading#createcontentloader) of VitePress does), with the stories of its plugin of `vite-plugin-csf` and the options of the plugin of the site. A server that restarts resolves the config again, and the route reads it again. Outside a site, two functions take the Vite config of the stories and the options of the site:
 
-- `paths(viteConfig, site)`: the dynamic route of the pages, which also gives the local search the render of its pages (see [Search](#search));
+- `paths(viteConfig, site)`: the same dynamic route, with the config given;
 - `resolveOptions(viteConfig, site)`: the options of the site, with the ones of the stories and the defaults.
 
 The title, the logo, the navigation and the search are the ones of the config of VitePress.
@@ -230,14 +224,13 @@ import { defineConfig } from 'vitepress';
 import llmstxt, { copyOrDownloadAsMarkdownButtons } from 'vitepress-plugin-llms';
 import viteConfig from '../../vite.config';
 
-const site = {};
 const stories = 'components/**/!(index).md';
 
 export default defineConfig({
     markdown: { config: (md) => md.use(copyOrDownloadAsMarkdownButtons) },
     vite: mergeConfig(viteConfig, {
         plugins: [
-            vitepressCsf(site),
+            vitepressCsf(),
             llmstxt({
                 ignoreFiles: [stories],
                 ignoreFilesPerOutput: { pages: [`!${stories}`], llmsTxt: [`!${stories}`], llmsFullTxt: [`!${stories}`] },
@@ -251,7 +244,7 @@ The docs pages give it what only the browser renders: the API of the elements, a
 
 ## Search
 
-The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. With `provider: 'local'`, the dynamic route (`paths`) gives the search the render of its pages (`search.options._render`), with nothing else to configure: VitePress reads the route before it creates the search. The docs pages are indexed with their markdown in a build, with the sources of the stories, so that the sources of the stories and the API of the elements are searched too, and with their MDX source in the dev server, so that the index is ready without rendering every page (the headings that the page does not have, like the tabs of a code group, become text of the section before them). The page of every story is indexed with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out. The other pages are rendered as the search does, or by the `_render` of the config of the site, if it has one. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
+The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. With `provider: 'local'`, the dynamic route gives the search the render of its pages (`search.options._render`), with nothing else to configure: VitePress reads the route before it creates the search. The docs pages are indexed with their markdown in a build, with the sources of the stories, so that the sources of the stories and the API of the elements are searched too, and with their MDX source in the dev server, so that the index is ready without rendering every page (the headings that the page does not have, like the tabs of a code group, become text of the section before them). The page of every story is indexed with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out. The other pages are rendered as the search does, or by the `_render` of the config of the site, if it has one. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
 
 ```ts
 // .vitepress/config.ts
@@ -259,7 +252,7 @@ export default defineConfig({
     themeConfig: {
         search: { provider: 'local' },
     },
-    vite: mergeConfig(viteConfig, { plugins: [vitepressCsf(site)] }),
+    vite: mergeConfig(viteConfig, { plugins: [vitepressCsf()] }),
 });
 ```
 

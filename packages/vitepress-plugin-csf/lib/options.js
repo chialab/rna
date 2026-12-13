@@ -66,23 +66,43 @@ import { normalizePath } from 'vite';
 /** The page of every entry of the site: `<route>[id].md`, with the content of `paths`. */
 export const ROUTE = '/components/';
 
+/** The name of the plugin of the site that has its options (`api.site`): the dynamic route reads them there. */
+export const SITE_PLUGIN = 'vitepress-plugin-csf:options';
+
+/**
+ * The plugin with a name of a list of plugins, also in nested lists.
+ * @template {Plugin} P
+ * @param {PluginOption[] | undefined} plugins
+ * @param {string} name
+ * @returns {P | undefined}
+ */
+const pluginOf = (plugins, name) => {
+    for (const plugin of plugins ?? []) {
+        const found = Array.isArray(plugin)
+            ? pluginOf(plugin, name)
+            : plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === name
+              ? plugin
+              : undefined;
+        if (found) {
+            return /** @type {P} */ (found);
+        }
+    }
+};
+
 /**
  * The plugin of `@chialab/vite-plugin-csf` of a list of plugins, also in nested lists.
  * @param {PluginOption[] | undefined} plugins
  * @returns {Plugin<CsfApi> | undefined}
  */
-export function csfPluginOf(plugins = []) {
-    for (const plugin of plugins) {
-        const found = Array.isArray(plugin)
-            ? csfPluginOf(plugin)
-            : plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === CSF_PLUGIN
-              ? /** @type {Plugin<CsfApi>} */ (plugin)
-              : undefined;
-        if (found) {
-            return found;
-        }
-    }
-}
+export const csfPluginOf = (plugins) => pluginOf(plugins, CSF_PLUGIN);
+
+/**
+ * The options of the plugin of the site of a list of plugins, also in nested lists: `undefined` without the plugin.
+ * @param {PluginOption[] | undefined} plugins
+ * @returns {SiteOptions | undefined}
+ */
+export const siteOptionsOf = (plugins) =>
+    /** @type {Plugin<{ site: SiteOptions }> | undefined} */ (pluginOf(plugins, SITE_PLUGIN))?.api?.site;
 
 /**
  * The options of the site, with the ones of the stories of the plugin of `@chialab/vite-plugin-csf` of a Vite config:

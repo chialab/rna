@@ -15,6 +15,10 @@
     "./client": {
       "types": "./client.d.ts"
     },
+    "./paths": {
+      "types": "./types/route.d.ts",
+      "default": "./lib/route.js"
+    },
     "./markdown": {
       "types": "./types/markdown.d.ts",
       "default": "./lib/markdown.js"

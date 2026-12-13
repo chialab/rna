@@ -6,7 +6,7 @@ import { normalizePath } from 'vite';
 import { postcssIsolateStyles } from 'vitepress';
 import { docsPage, forgetDocs, isDev, machineMarkdown } from './docs.js';
 import { entryPage } from './links.js';
-import { indexOf, ROUTE, resolveOptions } from './options.js';
+import { indexOf, ROUTE, resolveOptions, SITE_PLUGIN } from './options.js';
 import { withPager } from './pager.js';
 
 /**
@@ -236,7 +236,10 @@ export default function vitepressPlugins(site = {}) {
 
     return [
         {
-            name: 'vitepress-plugin-csf:options',
+            name: SITE_PLUGIN,
+
+            /** The options of the site, for its dynamic route (`@chialab/vitepress-plugin-csf/paths`). */
+            api: { site },
 
             config: {
                 // Before the other hooks of the plugins of the site, which read the options.

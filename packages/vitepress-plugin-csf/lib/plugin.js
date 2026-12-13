@@ -71,8 +71,11 @@ function moduleStyles(moduleInfo, entry, styles) {
     const css = [];
     /** @param {string} id */
     const collect = (id) => {
+        if (visited.has(id)) {
+            return;
+        }
         const info = moduleInfo(id);
-        if (!info || visited.has(id)) {
+        if (!info) {
             return;
         }
         visited.add(id);

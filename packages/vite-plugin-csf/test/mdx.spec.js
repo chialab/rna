@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { buildIndex, parseMdx } from '../lib/mdx.js';
+import { buildIndex, parseMdx, parseMdxTree } from '../lib/mdx.js';
 
 /**
  * The docs entries of the index of the globs.
@@ -102,6 +102,42 @@ import * as Fake from './fake.stories';
         );
         expect(parsed.namespaces).toEqual({ Stories: './a.stories' });
         expect(parsed.of).toBe('./a.stories');
+    });
+
+    test('stops at the first Meta on its own line: what follows is not read', () => {
+        const page =
+            "import * as A from './a.stories';\n\n<Meta of={A} />\n\nimport * as B from './b.stories';\n\n<Open>\n";
+        expect(parseMdx(page)).toEqual({ namespaces: { A: './a.stories' }, of: './a.stories', tags: [] });
+        // The whole tree of the page has the import after it, and the unclosed tag is an error.
+        expect(() => parseMdxTree(page)).toThrow();
+    });
+
+    test('reads what the tree of the page has', () => {
+        const pages = [
+            '<Meta title="A &amp; B &#x3E; C &copy; &notanentity; &amp" />',
+            '<Meta title="Line one\n  line two" />',
+            '<Meta title="crlf\r\n  next" />\r\n',
+            "<Meta\n  title='multi'\n  tags={['a', 'b']}\n/>",
+            '<Meta x:title="ns" title="plain" />',
+            '<Meta {...props} title="spread" />',
+            '<Meta title />',
+            'import * as S from "./s.stories";\n\n<Wrapper>\n<Meta of={S} />\n</Wrapper>',
+            '> quote\n\n<Meta title="after quote" />',
+            '- item\n\n<Meta title="after list" />',
+            '# Heading <Meta title="inline" />\n\n<Meta title="flow" />',
+            'A paragraph <Meta title="inline" />\n\n<Meta title="flow" />',
+            '<Other />\n<Meta title="second tag" />',
+            '<Meta title="two" /> <Other />',
+            '<Meta.Part title="member" />\n\n<Meta title="real" />',
+            'import * as A from "./a";\nimport B, * as C from "./c";\n\n<Meta of={C} tags={[`x`]} />',
+            'export const x = 1;\n\n<Meta title={`tpl`} />',
+            '{/* <Meta title="Old" /> */}\n\n<Meta title="New" />',
+            '  <Meta title="indented" />',
+            'No meta.\n\nimport * as Z from "./z";\n',
+        ];
+        for (const page of pages) {
+            expect(parseMdx(page), page).toEqual(parseMdxTree(page));
+        }
     });
 
     test('throws on a page that is not valid MDX', () => {

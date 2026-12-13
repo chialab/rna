@@ -239,6 +239,16 @@ Type: `string[]`
 
 The globs of the stories modules and of the MDX pages of `virtual:csf/index`, relative to `root`.
 
+The index reads an MDX page up to its first `<Meta />` on its own line, without reading the rest: its namespace imports (the stories module of `<Meta of={Stories} />`, and the other stories modules that the page shows), and the attributes of `<Meta>`. Write the namespace imports before `<Meta>`: one after it is an error when the page is compiled, which names the import to move.
+
+```mdx
+import { Canvas, Meta } from '@chialab/vitepress-plugin-csf/blocks';
+import * as Stories from './dna-button.stories';
+import * as FormStories from '../../dna-form/src/dna-form.stories';
+
+<Meta of={Stories} />
+```
+
 #### `pages`
 
 Type: `boolean`

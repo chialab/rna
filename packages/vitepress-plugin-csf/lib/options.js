@@ -5,6 +5,7 @@ import { buildIndex, csfApiOf } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
 
 /**
+ * @import { CemPluginApi } from '@chialab/vite-plugin-cem'
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
  * @import { MarkdownOptions, RenderPagesOptions } from '@chialab/vite-plugin-csf/markdown'
  * @import { PreviewConfig, TagOptions } from '@chialab/vite-plugin-csf/config'
@@ -53,6 +54,7 @@ import { normalizePath } from 'vite';
  * @property {string[]} blocks
  * @property {string} route
  * @property {SiteOptions['markdown']} [markdown]
+ * @property {CemPluginApi} [cem] The analysis of the elements of the config (`@chialab/vite-plugin-cem`), if it has one.
  * @property {string[]} order
  * @property {Record<string, Tag>} tags
  * @property {NonNullable<PreviewConfig['viewports']>} viewports
@@ -67,6 +69,9 @@ export const ROUTE = '/components/';
 
 /** The name of the plugin of the site that has its options (`api.site`): the dynamic route reads them there. */
 export const SITE_PLUGIN = 'vitepress-plugin-csf:options';
+
+/** The name of the plugin of the analysis of the elements (`@chialab/vite-plugin-cem`). */
+const CEM_PLUGIN = 'vite-plugin-cem';
 
 /**
  * The plugin with a name of a list of plugins, also in nested lists.
@@ -119,6 +124,7 @@ export function resolveOptions(config, site = {}) {
         blocks: site.blocks ?? ['@chialab/vitepress-plugin-csf/blocks'],
         route: site.route ?? ROUTE,
         markdown: site.markdown,
+        cem: pluginOf(config.plugins, CEM_PLUGIN)?.api,
         order: options.order ?? defaults.order,
         tags: /** @type {Record<string, Tag>} */ (options.tags ?? defaults.tags),
         viewports: site.viewports ?? defaults.viewports,
@@ -156,6 +162,25 @@ const CONFIG_FILES = [
  * @returns {string | undefined}
  */
 export const configFileOf = (root) => CONFIG_FILES.map((file) => resolve(root, file)).find((file) => existsSync(file));
+
+/**
+ * The build of the markdown of the pages has the Vite config of their root, with its own instance of the plugin of the
+ * analysis of the elements: it uses the analysis of the site, which extends that config, instead of analyzing the same
+ * sources again. Not in dev, where each server discards its analysis when a source changes.
+ * @param {CemPluginApi} cem The api of the plugin of the site.
+ * @returns {Plugin}
+ */
+export const sharedAnalysis = (cem) => ({
+    name: 'vitepress-plugin-csf:cem',
+    configResolved(config) {
+        const own = /** @type {Plugin<CemPluginApi> | undefined} */ (
+            config.plugins.find((plugin) => plugin.name === CEM_PLUGIN)
+        )?.api;
+        if (own && own !== cem) {
+            own.use(cem);
+        }
+    },
+});
 
 /**
  * The options of `renderPages` for the given MDX pages: the Vite config of the root, with its plugins of the stories and

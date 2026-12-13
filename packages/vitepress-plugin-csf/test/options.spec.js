@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import csfPlugin from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
-import { describe, expect, it } from 'vitest';
-import { absoluteGlob, renderOptions, resolveOptions } from '../lib/options.js';
+import { describe, expect, it, vi } from 'vitest';
+import { absoluteGlob, renderOptions, resolveOptions, sharedAnalysis } from '../lib/options.js';
 
 describe('the options of the site', () => {
     it('makes the globs absolute, the negations too', () => {
@@ -67,6 +67,22 @@ describe('the options of the site', () => {
         } finally {
             rmSync(project, { recursive: true, force: true });
         }
+    });
+
+    it('builds the markdown of the pages with the analysis of the elements of the site', () => {
+        const site = { name: 'vite-plugin-cem', api: { manifest: vi.fn(), use: vi.fn() } };
+        const options = resolveOptions({ plugins: [csfPlugin({ root: '/project', stories: [] }), [site]] });
+        expect(options.cem).toBe(site.api);
+        const own = { name: 'vite-plugin-cem', api: { manifest: vi.fn(), use: vi.fn() } };
+        const plugin = sharedAnalysis(/** @type {NonNullable<typeof options.cem>} */ (options.cem));
+        const configResolved = /** @type {(config: unknown) => void} */ (plugin.configResolved);
+        configResolved({ plugins: [{ name: 'other' }, own] });
+        expect(own.api.use).toHaveBeenCalledWith(site.api);
+        // The site itself, and a config without the plugin.
+        configResolved({ plugins: [site] });
+        configResolved({ plugins: [] });
+        expect(site.api.use).not.toHaveBeenCalled();
+        expect(own.api.use).toHaveBeenCalledTimes(1);
     });
 });
 

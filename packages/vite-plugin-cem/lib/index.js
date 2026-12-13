@@ -91,6 +91,9 @@ async function createSourceFile(id, code) {
 /**
  * @typedef {Object} CemPluginApi
  * @property {() => Promise<Package>} manifest - The Custom Elements Manifest of the `sources`.
+ * @property {(other: CemPluginApi) => void} use - Use the analysis of another instance of the plugin, with the same
+ * options, instead of analyzing the sources again: e.g. a second build of the same Vite config, beside the first one. It
+ * applies while the two have the same root and the same `sources`.
  */
 
 /**
@@ -118,6 +121,11 @@ export const ELEMENTS_ID = 'virtual:custom-elements';
  * the modules that define the element import in the server environments.
  */
 const REGISTER_QUERY = '?register';
+/** The ids of the modules of the elements, and the ones they resolve to. */
+const ELEMENTS_FILTER = /^virtual:custom-elements(?:\/|$)/;
+const RESOLVED_ELEMENTS_FILTER = /^\0virtual:custom-elements(?:\/|$)/;
+/** The scripts that the analysis may read: not the declaration files. */
+const SCRIPT_FILTER = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 /**
  * The tag names in `@customElement('…')`, `customElements.define('…')` and `define('…')`.
@@ -177,6 +185,12 @@ export function elementManifest(manifest, tag) {
     }
     return undefined;
 }
+
+/**
+ * The analysis of every instance of the plugin, by its api (`use`): `undefined` for another root or other sources.
+ * @type {WeakMap<CemPluginApi, (key: string) => Analysis | undefined>}
+ */
+const analyses = new WeakMap();
 
 /**
  * Generate a Custom Elements Manifest for Vite builds.
@@ -299,9 +313,32 @@ export default function cemPlugin({
     let current;
 
     /**
+     * The instance of the plugin whose analysis this one uses (`api.use`).
+     * @type {CemPluginApi | undefined}
+     */
+    let other;
+
+    /** Whether the analysis is being asked to the other instance. */
+    let asking = false;
+
+    /** The sources of the instance, to share its analysis with another one. */
+    const key = () => JSON.stringify([root, sourceGlobs ?? null]);
+
+    /**
      * @returns {Analysis}
      */
     const analysis = () => {
+        if (other && !asking) {
+            asking = true;
+            try {
+                const shared = analyses.get(other)?.(key());
+                if (shared) {
+                    return shared;
+                }
+            } finally {
+                asking = false;
+            }
+        }
         current ??= { scan: scan(), modules: new Map(), manifests: new Map() };
         return current;
     };
@@ -435,6 +472,16 @@ export default function cemPlugin({
         }
     };
 
+    /** @type {CemPluginApi} */
+    const api = {
+        manifest,
+        use(instance) {
+            other = instance;
+        },
+    };
+    // While it asks the other instance (which uses this one too), the analysis that it already has, if any.
+    analyses.set(api, (sharedKey) => (sharedKey !== key() ? undefined : asking ? current : analysis()));
+
     return {
         name: 'vite-plugin-cem',
 
@@ -443,7 +490,7 @@ export default function cemPlugin({
         // The environments of a build share the analysis of the sources.
         sharedDuringBuild: true,
 
-        api: { manifest },
+        api,
 
         configResolved(config) {
             if (!sourceRoot) {
@@ -477,55 +524,63 @@ export default function cemPlugin({
             }
         },
 
-        resolveId(id) {
-            return elementsId(id) !== undefined ? `\0${id}` : undefined;
+        resolveId: {
+            // The bundler calls the hook only for the modules of the elements, not for every import.
+            filter: { id: ELEMENTS_FILTER },
+            handler(id) {
+                return elementsId(id) !== undefined ? `\0${id}` : undefined;
+            },
         },
 
-        async load(id) {
-            const tag = id.startsWith('\0') ? elementsId(id.slice(1)) : undefined;
-            if (tag === undefined) {
-                return;
-            }
-            if (tag && id.endsWith(REGISTER_QUERY)) {
-                const element = literal(`${ELEMENTS_ID}/${encodeURIComponent(tag)}`);
+        load: {
+            filter: { id: RESOLVED_ELEMENTS_FILTER },
+            async handler(id) {
+                const tag = elementsId(id.slice(1));
+                if (tag === undefined) {
+                    return;
+                }
+                if (tag && id.endsWith(REGISTER_QUERY)) {
+                    const element = literal(`${ELEMENTS_ID}/${encodeURIComponent(tag)}`);
+                    return [
+                        `import manifest from ${element};`,
+                        `import { register } from ${literal(ELEMENTS_ID)};`,
+                        `register(${literal(tag)}, manifest);`,
+                        '',
+                    ].join('\n');
+                }
+                if (tag) {
+                    const path = analysis().scan.tags.get(tag);
+                    const element = path ? elementManifest(await manifestOf(path), tag) : undefined;
+                    return `export default ${element ? jsonValue(element) : 'undefined'};\n`;
+                }
+                const tags = [...analysis().scan.tags.keys()];
+                const loaders = tags.map(
+                    (item) =>
+                        `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
+                );
                 return [
-                    `import manifest from ${element};`,
-                    `import { register } from ${literal(ELEMENTS_ID)};`,
-                    `register(${literal(tag)}, manifest);`,
+                    `const loaders = {\n${loaders.join('\n')}\n};`,
+                    'const manifests = new Map();',
+                    `export const keys = ${literal(tags)};`,
+                    'export const register = (key, manifest) => {',
+                    '    if (manifest) {',
+                    '        manifests.set(key, manifest);',
+                    '    }',
+                    '};',
+                    'export const loaded = (key) => manifests.get(key);',
+                    'export const load = (key) =>',
+                    '    Object.hasOwn(loaders, key)',
+                    '        ? loaders[key]().then((module) => (register(key, module.default), module.default))',
+                    '        : Promise.resolve(undefined);',
                     '',
                 ].join('\n');
-            }
-            if (tag) {
-                const path = analysis().scan.tags.get(tag);
-                const element = path ? elementManifest(await manifestOf(path), tag) : undefined;
-                return `export default ${element ? jsonValue(element) : 'undefined'};\n`;
-            }
-            const tags = [...analysis().scan.tags.keys()];
-            const loaders = tags.map(
-                (item) =>
-                    `    ${literal(item)}: () => import(${literal(`${ELEMENTS_ID}/${encodeURIComponent(item)}`)}),`
-            );
-            return [
-                `const loaders = {\n${loaders.join('\n')}\n};`,
-                'const manifests = new Map();',
-                `export const keys = ${literal(tags)};`,
-                'export const register = (key, manifest) => {',
-                '    if (manifest) {',
-                '        manifests.set(key, manifest);',
-                '    }',
-                '};',
-                'export const loaded = (key) => manifests.get(key);',
-                'export const load = (key) =>',
-                '    Object.hasOwn(loaders, key)',
-                '        ? loaders[key]().then((module) => (register(key, module.default), module.default))',
-                '        : Promise.resolve(undefined);',
-                '',
-            ].join('\n');
+            },
         },
 
         transform: {
             filter: {
-                id: /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx)$/,
+                // With `sources`, the modules of the packages are left out: the handler skips them.
+                id: sourceGlobs ? { include: SCRIPT_FILTER, exclude: /\/node_modules\// } : SCRIPT_FILTER,
             },
             async handler(code, id) {
                 if (sourceGlobs) {

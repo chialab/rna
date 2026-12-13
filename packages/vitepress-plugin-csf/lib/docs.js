@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPageRenderer, renderPageVariants } from '@chialab/vite-plugin-csf/markdown';
 import { normalizePath } from 'vite';
-import { indexOf, renderOptions } from './options.js';
+import { indexOf, renderOptions, sharedAnalysis } from './options.js';
 
 /**
  * @import { ResolvedOptions } from './options.js'
@@ -65,6 +65,21 @@ function renderInDev(options, input) {
 }
 
 /**
+ * The options of the build of the markdown of the docs pages, with the blocks of the site and the analysis of the
+ * elements of the site.
+ * @param {ResolvedOptions} options
+ * @param {Record<string, string>} input
+ */
+function buildOptions(options, input) {
+    const render = renderOptions(options, input);
+    return {
+        ...render,
+        components: BLOCKS,
+        plugins: [...(render.plugins ?? []), ...(options.cem ? [sharedAnalysis(options.cem)] : [])],
+    };
+}
+
+/**
  * The markdown of the docs pages, with the blocks of the site, from one build of the pages.
  * @param {ResolvedOptions} options
  * @param {string} [id] Only the page with this id.
@@ -78,9 +93,7 @@ async function render(options, id) {
         return result;
     }
     const input = Object.fromEntries(docs.map((entry) => [entry.id, entry.importPath.slice(1)]));
-    const pages = isDev()
-        ? await renderInDev(options, input)
-        : await renderPageVariants({ ...renderOptions(options, input), components: BLOCKS });
+    const pages = isDev() ? await renderInDev(options, input) : await renderPageVariants(buildOptions(options, input));
     for (const entry of docs) {
         const page = pages.get('')?.get(normalizePath(resolve(options.root, entry.importPath.slice(1))));
         if (page !== undefined) {

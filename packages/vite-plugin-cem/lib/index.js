@@ -91,6 +91,9 @@ async function createSourceFile(id, code) {
 /**
  * @typedef {Object} CemPluginApi
  * @property {() => Promise<Package>} manifest - The Custom Elements Manifest of the `sources`.
+ * @property {(other: CemPluginApi) => void} use - Use the analysis of another instance of the plugin, with the same
+ * options, instead of analyzing the sources again: e.g. a second build of the same Vite config, beside the first one. It
+ * applies while the two have the same root and the same `sources`.
  */
 
 /**
@@ -182,6 +185,12 @@ export function elementManifest(manifest, tag) {
     }
     return undefined;
 }
+
+/**
+ * The analysis of every instance of the plugin, by its api (`use`): `undefined` for another root or other sources.
+ * @type {WeakMap<CemPluginApi, (key: string) => Analysis | undefined>}
+ */
+const analyses = new WeakMap();
 
 /**
  * Generate a Custom Elements Manifest for Vite builds.
@@ -304,9 +313,32 @@ export default function cemPlugin({
     let current;
 
     /**
+     * The instance of the plugin whose analysis this one uses (`api.use`).
+     * @type {CemPluginApi | undefined}
+     */
+    let other;
+
+    /** Whether the analysis is being asked to the other instance. */
+    let asking = false;
+
+    /** The sources of the instance, to share its analysis with another one. */
+    const key = () => JSON.stringify([root, sourceGlobs ?? null]);
+
+    /**
      * @returns {Analysis}
      */
     const analysis = () => {
+        if (other && !asking) {
+            asking = true;
+            try {
+                const shared = analyses.get(other)?.(key());
+                if (shared) {
+                    return shared;
+                }
+            } finally {
+                asking = false;
+            }
+        }
         current ??= { scan: scan(), modules: new Map(), manifests: new Map() };
         return current;
     };
@@ -440,6 +472,16 @@ export default function cemPlugin({
         }
     };
 
+    /** @type {CemPluginApi} */
+    const api = {
+        manifest,
+        use(instance) {
+            other = instance;
+        },
+    };
+    // While it asks the other instance (which uses this one too), the analysis that it already has, if any.
+    analyses.set(api, (sharedKey) => (sharedKey !== key() ? undefined : asking ? current : analysis()));
+
     return {
         name: 'vite-plugin-cem',
 
@@ -448,7 +490,7 @@ export default function cemPlugin({
         // The environments of a build share the analysis of the sources.
         sharedDuringBuild: true,
 
-        api: { manifest },
+        api,
 
         configResolved(config) {
             if (!sourceRoot) {

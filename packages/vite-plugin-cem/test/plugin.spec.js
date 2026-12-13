@@ -170,6 +170,59 @@ describe('root', () => {
     });
 });
 
+describe('use', () => {
+    /**
+     * An instance of the plugin for the fixture, that counts the sources it reads.
+     * @param {string} root
+     * @param {string[]} sources
+     */
+    const instance = (root, sources = ['*/index.ts']) => {
+        const reads = { count: 0 };
+        const plugin = cemPlugin({
+            sources,
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+            filter: () => {
+                reads.count++;
+                return true;
+            },
+        });
+        hook(plugin, 'configResolved')({ root, command: 'build' });
+        return { api: /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api), reads };
+    };
+
+    test('analyzes the sources once, for both instances', async () => {
+        const root = fixture();
+        const site = instance(root);
+        const pages = instance(root);
+        pages.api.use(site.api);
+        const manifest = await pages.api.manifest();
+        expect(manifest.modules.map((module) => module.path)).toEqual(['base', 'tabs']);
+        expect(await site.api.manifest()).toEqual(manifest);
+        expect(site.reads.count).toBe(2);
+        expect(pages.reads.count).toBe(0);
+    });
+
+    test('analyzes the sources again for other sources', async () => {
+        const root = fixture();
+        const site = instance(root);
+        const pages = instance(root, ['base/index.ts']);
+        pages.api.use(site.api);
+        expect((await pages.api.manifest()).modules.map((module) => module.path)).toEqual(['base']);
+        expect(pages.reads.count).toBe(1);
+        expect(site.reads.count).toBe(0);
+    });
+
+    test('analyzes the sources once when two instances use each other', async () => {
+        const root = fixture();
+        const site = instance(root);
+        const pages = instance(root);
+        pages.api.use(site.api);
+        site.api.use(pages.api);
+        expect(await pages.api.manifest()).toEqual(await site.api.manifest());
+        expect(site.reads.count + pages.reads.count).toBe(2);
+    });
+});
+
 describe('entrypoint', () => {
     test('is the first file of a module that matches it, in the order of the paths', async () => {
         const root = fixture();

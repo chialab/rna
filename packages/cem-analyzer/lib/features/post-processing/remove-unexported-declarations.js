@@ -48,15 +48,17 @@ export function removeUnexportedDeclarationsPlugin() {
                         }
                     });
 
-                    mod.declarations = mod.declarations.filter((declaration) => {
-                        if (referencedVars.has(declaration.name)) {
-                            return true;
-                        }
-                        return mod.exports?.some(
-                            (_export) =>
-                                declaration.name === _export.name || declaration.name === _export.declaration?.name
-                        );
+                    // The names of the exports and of their declarations, looked up once for every declaration: a
+                    // missing name is in the set too, as `undefined` was equal to a missing name of a declaration.
+                    const exportedNames = new Set();
+                    mod.exports?.forEach((_export) => {
+                        exportedNames.add(_export.name);
+                        exportedNames.add(_export.declaration?.name);
                     });
+
+                    mod.declarations = mod.declarations.filter(
+                        (declaration) => referencedVars.has(declaration.name) || exportedNames.has(declaration.name)
+                    );
                 }
             });
         },

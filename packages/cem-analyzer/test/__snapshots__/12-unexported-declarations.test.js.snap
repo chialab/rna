@@ -1,0 +1,68 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`12-unexported-declarations > keeps the exported declarations, the declarations exported by name and the ones a default refers to 1`] = `
+"{
+  "schemaVersion": "2.1.0",
+  "readme": "",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "./module.js",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "options",
+          "default": "{ referenced, visible }"
+        },
+        {
+          "kind": "variable",
+          "name": "referenced",
+          "type": {
+            "text": "number"
+          },
+          "default": "2"
+        },
+        {
+          "kind": "variable",
+          "name": "renamed",
+          "type": {
+            "text": "number"
+          },
+          "default": "3"
+        },
+        {
+          "kind": "variable",
+          "name": "visible",
+          "type": {
+            "text": "number"
+          },
+          "default": "4"
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "alias",
+          "declaration": {
+            "name": "renamed"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "options",
+          "declaration": {
+            "name": "options"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "visible",
+          "declaration": {
+            "name": "visible"
+          }
+        }
+      ]
+    }
+  ]
+}"
+`;

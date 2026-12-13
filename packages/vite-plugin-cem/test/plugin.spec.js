@@ -466,6 +466,39 @@ describe('build', () => {
         );
     });
 
+    test('analyzes the files of a module from its entrypoint, then in the order of their paths', async () => {
+        const root = fixture();
+        mkdirSync(join(root, 'lib'));
+        writeFileSync(join(root, 'lib/alpha.ts'), 'export const alpha = 1;\n');
+        writeFileSync(join(root, 'lib/zeta.ts'), 'export const zeta = 2;\n');
+        writeFileSync(join(root, 'lib/index.ts'), `export * from './alpha.ts';\nexport const main = 0;\n`);
+        /** @param {string[]} entries */
+        const manifestOf = async (entries) => {
+            await build({
+                root,
+                logLevel: 'silent',
+                plugins: [cemPlugin({ modulePath: 'lib' })],
+                build: {
+                    outDir: 'dist',
+                    lib: {
+                        entry: Object.fromEntries(entries.map((entry) => [entry, `lib/${entry}.ts`])),
+                        formats: ['es'],
+                    },
+                },
+            });
+            return JSON.parse(readFileSync(join(root, 'dist/custom-elements.json'), 'utf8'));
+        };
+        // The files come in the order of the transforms of the build: the other files first here.
+        const manifest = await manifestOf(['zeta', 'alpha', 'index']);
+        expect(manifest.modules.map((/** @type {{ path: string }} */ module) => module.path)).toEqual(['lib']);
+        // The exports of the module are the ones of its entrypoint.
+        expect(manifest.modules[0].exports.map((/** @type {{ name: string }} */ item) => item.name)).toEqual([
+            'alpha',
+            'main',
+        ]);
+        expect(await manifestOf(['index', 'zeta', 'alpha'])).toEqual(manifest);
+    });
+
     test('emits the manifest of the sources, with their module paths', async () => {
         const root = fixture();
         await buildFixture(root, {

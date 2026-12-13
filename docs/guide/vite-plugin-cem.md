@@ -153,7 +153,9 @@ With `sources`, the folder of their globs. Set it in a config that other configs
 Type: `RegExp`  
 Default: `/\/index\.[cm]?[jt]sx?$/`
 
-With `sources`: the entrypoint of a module, the file that the analyzer reads first (it re-exports the public API).
+The entrypoint of a module, the file that the analyzer reads first (it re-exports the public API): the exports of the
+module are its exports. The other files follow in the order of their paths, with `sources` and in a build of the files
+of the bundle alike.
 
 ### `filter`
 

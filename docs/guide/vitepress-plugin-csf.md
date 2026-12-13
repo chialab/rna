@@ -87,14 +87,13 @@ The plugin of the site finds the plugin of `vite-plugin-csf` in the Vite config,
 
 The default export is the plugins of the site, for `vite.plugins` of a config of VitePress that extends the Vite config of the project: the frame of the stories (`__csf/preview.html`), the docs pages of the dynamic route, the theme. The other functions take the Vite config of the stories and the options of the site:
 
-- `paths(viteConfig, site)`: the dynamic route of the pages;
-- `entryLinks(viteConfig, site)`: the links of the pages by the id of their entry;
-- `storyFiles(viteConfig, site)` and `searchRender(viteConfig, site)`: the files of the pages of the stories and the render of the local search (see [Search](#search));
+- `paths(viteConfig, site)`: the dynamic route of the pages, which also gives the local search the render of its pages (see [Search](#search));
+- `storyFiles(viteConfig, site)`: the files of the pages of the stories;
 - `resolveOptions(viteConfig, site)`: the options of the site, with the ones of the stories and the defaults.
 
 The title, the logo, the navigation and the search are the ones of the config of VitePress.
 
-`paths` is the dynamic route of the site: the pages of a component are in a folder of its own, with its docs page at `/components/<title>/` and a page for every story at `/components/<title>/<name>` (`/components/forms-button/` and `/components/forms-button/primary` for the ids `forms-button--docs` and `forms-button--primary`). The links of the sidebar, of the footer and of `<LinkTo>` go there; `entryLink(route, entry)` gives the link of an entry, and `entryLinks` the links of all the entries by their id, to rewrite other links to the pages. The links of Storybook open the page of their entry, on any page of the site: `?path=/docs/<id>` for a docs page, `?path=/story/<id>` for a story. They can be the links of docs written for Storybook, or the URLs of a site that was a Storybook before. `storybookEntry(href)` gives the id of the entry of such a link. The args of the controls are in the query of the address of a story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
+`paths` is the dynamic route of the site: the pages of a component are in a folder of its own, with its docs page at `/components/<title>/` and a page for every story at `/components/<title>/<name>` (`/components/forms-button/` and `/components/forms-button/primary` for the ids `forms-button--docs` and `forms-button--primary`). The links of the sidebar, of the footer and of `<LinkTo>` go there; `entryLink(route, entry)` gives the link of an entry. The links of Storybook open the page of their entry, on any page of the site: `?path=/docs/<id>` for a docs page, `?path=/story/<id>` for a story. They can be the links of docs written for Storybook, or the URLs of a site that was a Storybook before. `storybookEntry(href)` gives the id of the entry of such a link. The args of the controls are in the query of the address of a story. Its docs pages are placeholders that the plugins of the site fill when VitePress compiles them, so the route needs the plugins too. The markdown of a page links its assets (`import cover from './cover.webp?url'`) from the root of the project: the plugins find them there when the site does not have them. The route is the `route` option: move the `[id].md` and `[id].paths.ts` files with it.
 
 The theme extends the default theme. To extend it further:
 
@@ -246,18 +245,13 @@ The docs pages give it what only the browser renders: the API of the elements, a
 
 ## Search
 
-The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. `searchRender` renders them for it: the docs pages with their markdown in a build, with the sources of the stories, so that the sources of the stories and the API of the elements are searched too, and with their MDX source in the dev server, so that the index is ready without rendering every page (the headings that the page does not have, like the tabs of a code group, become text of the section before them), the page of every story with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out, and the other pages are rendered as the search does, or by the function given as its third argument. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
+The [local search](https://vitepress.dev/reference/default-theme-search#local-search) of VitePress reads the pages from the disk, so it does not find the pages of the dynamic route. With `provider: 'local'`, the dynamic route (`paths`) gives the search the render of its pages (`search.options._render`), with nothing else to configure: VitePress reads the route before it creates the search. The docs pages are indexed with their markdown in a build, with the sources of the stories, so that the sources of the stories and the API of the elements are searched too, and with their MDX source in the dev server, so that the index is ready without rendering every page (the headings that the page does not have, like the tabs of a code group, become text of the section before them). The page of every story is indexed with the name of the story, the title of its component and its tags. The entries with a hidden tag are left out. The other pages are rendered as the search does, or by the `_render` of the config of the site, if it has one. The stories are indexed once: in the dev server, the search finds the stories added after it started once it is restarted.
 
 ```ts
 // .vitepress/config.ts
-import vitepressCsf, { searchRender } from '@chialab/vitepress-plugin-csf';
-import viteConfig from '../../vite.config';
-
-const site = {};
-
 export default defineConfig({
     themeConfig: {
-        search: { provider: 'local', options: { _render: searchRender(viteConfig, site) } },
+        search: { provider: 'local' },
     },
     vite: mergeConfig(viteConfig, { plugins: [vitepressCsf(site)] }),
 });

@@ -1,12 +1,12 @@
 import { isDev, renderDocs } from './docs.js';
-import { entryLink, entryPage } from './links.js';
+import { entryPage } from './links.js';
 import { absoluteGlob, indexOf, resolveOptions } from './options.js';
 import { pagerOf } from './pager.js';
 import plugin from './plugin.js';
+import { indexPages } from './search.js';
 
 export { entryLink, entryPage, storybookEntry } from './links.js';
 export { ROUTE, resolveOptions } from './options.js';
-export { searchRender } from './search.js';
 
 /**
  * @typedef {import('./options.js').SiteOptions} SiteOptions
@@ -38,7 +38,8 @@ export const docsPlaceholder = (id, pager) => `<!-- @csf-docs ${JSON.stringify({
  * parameter is the page in the route (`entryPage`), the `entry` one the id of the entry. The docs pages are placeholders
  * that the plugin of the site fills when VitePress compiles
  * them: in dev, a page is rendered only when it is opened; in a build, the render of all of them starts here and goes
- * on while VitePress bundles the site.
+ * on while VitePress bundles the site. With the local search of VitePress, the route gives it the render of its pages
+ * (`indexPages`): VitePress reads the route before it creates the search, which reads its options once.
  * @param {StoriesConfig} config
  * @param {SiteOptions} [site] The options of the plugin of the site.
  * @returns {{ watch: string[]; paths: () => Promise<{ params: { id: string; entry: string }; content: string }[]> }}
@@ -48,6 +49,7 @@ export function paths(config, site) {
     return {
         watch: [...options.docs, ...options.stories].map((glob) => absoluteGlob(options.root, glob)),
         async paths() {
+            indexPages(options);
             const { entries } = indexOf(options);
             if (!isDev()) {
                 // One build renders the pages with the blocks of the site and plain: the pages of the site and the
@@ -61,18 +63,6 @@ export function paths(config, site) {
             }));
         },
     };
-}
-
-/**
- * The links of the pages of the entries of a site, by the id of the entry (`entryLink`): to rewrite the links of a site
- * that name the entries by their id. Read once: the entries added later are not in it.
- * @param {StoriesConfig} config
- * @param {SiteOptions} [site] The options of the plugin of the site.
- * @returns {Map<string, string>}
- */
-export function entryLinks(config, site) {
-    const options = resolveOptions(config, site);
-    return new Map(indexOf(options).entries.map((entry) => [entry.id, entryLink(options.route, entry)]));
 }
 
 /**

@@ -1,14 +1,13 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PREVIEW_DEFAULTS } from '@chialab/vite-plugin-csf/config';
-import { buildIndex, CSF_PLUGIN } from '@chialab/vite-plugin-csf/vite';
+import { buildIndex, csfApiOf } from '@chialab/vite-plugin-csf/vite';
 import { normalizePath } from 'vite';
 
 /**
  * @import { IndexEntry } from '@chialab/vite-plugin-csf'
  * @import { MarkdownOptions, RenderPagesOptions } from '@chialab/vite-plugin-csf/markdown'
  * @import { PreviewConfig, TagOptions } from '@chialab/vite-plugin-csf/config'
- * @import { CsfApi } from '@chialab/vite-plugin-csf/vite'
  * @import { Plugin, PluginOption } from 'vite'
  */
 
@@ -90,13 +89,6 @@ const pluginOf = (plugins, name) => {
 };
 
 /**
- * The plugin of `@chialab/vite-plugin-csf` of a list of plugins, also in nested lists.
- * @param {PluginOption[] | undefined} plugins
- * @returns {Plugin<CsfApi> | undefined}
- */
-export const csfPluginOf = (plugins) => pluginOf(plugins, CSF_PLUGIN);
-
-/**
  * The options of the plugin of the site of a list of plugins, also in nested lists: `undefined` without the plugin.
  * @param {PluginOption[] | undefined} plugins
  * @returns {SiteOptions | undefined}
@@ -112,7 +104,7 @@ export const siteOptionsOf = (plugins) =>
  * @returns {ResolvedOptions}
  */
 export function resolveOptions(config, site = {}) {
-    const csf = csfPluginOf(config.plugins)?.api;
+    const csf = csfApiOf(config.plugins);
     if (!csf) {
         throw new Error('The Vite config has no plugin of @chialab/vite-plugin-csf.');
     }

@@ -92,7 +92,7 @@ function moduleStyles(moduleInfo, entry, styles) {
     return css.join('\n');
 }
 
-/** The placeholder of a docs page in the dynamic route (`docsPlaceholder` of `index.js`). */
+/** The placeholder of a docs page in the dynamic route (`docsPlaceholder` of `route.js`). */
 const DOCS_PLACEHOLDER = /<!-- @csf-docs (\{.*?\}) -->/;
 
 /** The content of a page for the machines only: `vitepress-plugin-llms` writes it in the markdown of the page. */

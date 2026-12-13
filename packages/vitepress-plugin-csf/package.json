@@ -8,20 +8,12 @@
       "types": "./types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./config": {
-      "types": "./types/options.d.ts",
-      "default": "./lib/options.js"
-    },
     "./client": {
       "types": "./client.d.ts"
     },
     "./paths": {
       "types": "./types/route.d.ts",
       "default": "./lib/route.js"
-    },
-    "./markdown": {
-      "types": "./types/markdown.d.ts",
-      "default": "./lib/markdown.js"
     },
     "./blocks": {
       "types": "./blocks.d.ts",

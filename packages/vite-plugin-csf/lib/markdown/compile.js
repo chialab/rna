@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { createProcessor } from '@mdx-js/mdx';
 import { normalizePath } from 'vite';
+import { findMeta } from '../mdx.js';
 import { literal } from '../plugin.js';
 import remarkDocs from './remark-docs.js';
 import { escapeRegExp } from './utils.js';
@@ -45,6 +46,44 @@ function remarkArgTypes() {
     };
 }
 
+/**
+ * The file of a page, as the compiler gives it to its plugins: it fails with a message at a place of the page.
+ * @typedef {{ fail: (reason: string, options: { place?: Node; ruleId: string; source: string }) => never }} CompiledFile
+ */
+
+/**
+ * The index of the pages reads the namespace imports of a page up to its `<Meta />` (`parseMdx`), for the stories of its
+ * `of` and the stories it shows: one after it is an error, which names the import to move.
+ * @returns {(tree: Node, file: CompiledFile) => void}
+ */
+function remarkImportsBeforeMeta() {
+    return (tree, file) => {
+        const meta = findMeta(tree);
+        const offset = meta?.position?.start.offset;
+        if (offset === undefined) {
+            return;
+        }
+        for (const node of tree.children) {
+            if (node.type !== 'mdxjsEsm' || node.position.start.offset < offset) {
+                continue;
+            }
+            for (const statement of node.data?.estree?.body ?? []) {
+                const namespace =
+                    statement.type === 'ImportDeclaration' &&
+                    statement.specifiers.find(
+                        (/** @type {Node} */ specifier) => specifier.type === 'ImportNamespaceSpecifier'
+                    );
+                if (namespace) {
+                    file.fail(
+                        `Move \`import * as ${namespace.local.name} from '${statement.source.value}'\` before \`<Meta>\`: the index of the pages reads the imports up to it.`,
+                        { place: node.position, ruleId: 'import-after-meta', source: '@chialab/vite-plugin-csf' }
+                    );
+                }
+            }
+        }
+    };
+}
+
 const HELPERS = normalizePath(fileURLToPath(new URL('./markdown.js', import.meta.url)));
 /** The JSX runtime of React, from this package: the projects of the pages do not depend on React. */
 const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.url)));
@@ -60,7 +99,10 @@ const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.ur
  */
 export default function mdxPlugin(blocks, aliases = []) {
     // One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
-    const processor = createProcessor({ remarkPlugins: [remarkDocs, remarkArgTypes], jsxImportSource: JSX_SOURCE });
+    const processor = createProcessor({
+        remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes],
+        jsxImportSource: JSX_SOURCE,
+    });
     return {
         name: 'csf-markdown-compile',
 

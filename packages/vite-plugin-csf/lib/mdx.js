@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { mdxFromMarkdown } from 'mdast-util-mdx';
+import { parse, preprocess } from 'micromark';
 import { mdxjs } from 'micromark-extension-mdxjs';
+import { parseEntities } from 'parse-entities';
 import { globSync } from 'tinyglobby';
 import { toId } from './ids.js';
 import { parseCsf, readStoriesModule, staticValue, storyEntries, toImportPath } from './indexer.js';
@@ -11,7 +13,8 @@ const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
 
 /**
  * @import { Nodes } from 'mdast'
- * @import { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx'
+ * @import { MdxJsxAttribute, MdxJsxExpressionAttribute, MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx'
+ * @import { Construct, Event, State, TokenizeContext } from 'micromark-util-types'
  * @import { IndexEntry } from './types.js'
  */
 
@@ -33,7 +36,7 @@ const STORIES_FILE = /\.stories\.[cm]?[jt]sx?$/;
  * @param {Nodes} node
  * @returns {MdxJsxFlowElement | MdxJsxTextElement | undefined}
  */
-function findMeta(node) {
+export function findMeta(node) {
     if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name === 'Meta') {
         return node;
     }
@@ -49,35 +52,232 @@ function findMeta(node) {
 }
 
 /**
+ * The namespace imports of an ESM block of a page, by their local name.
+ * @param {EstreeNode} estree
+ * @param {Record<string, string>} namespaces
+ */
+function addNamespaces(estree, namespaces) {
+    for (const statement of estree?.body ?? []) {
+        if (statement.type !== 'ImportDeclaration') {
+            continue;
+        }
+        for (const specifier of statement.specifiers) {
+            if (specifier.type === 'ImportNamespaceSpecifier') {
+                namespaces[specifier.local.name] = statement.source.value;
+            }
+        }
+    }
+}
+
+/** The construct of the JSX tags of the flow of MDX (`<Meta />` on its own line), with its options of `mdxjs`. */
+const JSX_FLOW = /** @type {Construct} */ (
+    [mdxjs().flow?.[60] ?? []].flat().find((construct) => construct.name === 'mdxJsxFlowTag')
+);
+
+/** The lexer found the `<Meta />` of the page: the events of the flow up to it, and their context. */
+class MetaFound {
+    /**
+     * @param {TokenizeContext} context
+     * @param {number} tag The index of the event that enters the tag of `<Meta />`.
+     */
+    constructor(context, tag) {
+        this.context = context;
+        this.tag = tag;
+    }
+}
+
+/**
+ * The index of the event that enters the tag of a self-closing `<Meta />`, among the events from `start`.
+ * @param {Event[]} events
+ * @param {number} start
+ * @param {TokenizeContext} context
+ * @returns {number | undefined}
+ */
+function selfClosingMeta(events, start, context) {
+    /** @type {number | undefined} */
+    let tag;
+    let name = '';
+    let other = false;
+    let selfClosing = false;
+    for (let index = start; index < events.length; index++) {
+        const [kind, token] = events[index];
+        // The tokens of the extensions of MDX, that the types of micromark do not have.
+        const type = /** @type {string} */ (token.type);
+        if (kind === 'enter' && type === 'mdxJsxFlowTag') {
+            tag = index;
+            name = '';
+            other = false;
+            selfClosing = false;
+        } else if (kind === 'exit' && type === 'mdxJsxFlowTagNamePrimary') {
+            name = context.sliceSerialize(token);
+        } else if (
+            kind === 'exit' &&
+            (type === 'mdxJsxFlowTagNameMember' ||
+                type === 'mdxJsxFlowTagNameLocal' ||
+                type === 'mdxJsxFlowTagClosingMarker')
+        ) {
+            // `<Meta.Part />`, `<x:Meta />`, `</Meta>`.
+            other = true;
+        } else if (kind === 'exit' && type === 'mdxJsxFlowTagSelfClosingMarker') {
+            selfClosing = true;
+        } else if (kind === 'exit' && type === 'mdxJsxFlowTag' && name === 'Meta' && !other && selfClosing) {
+            return tag;
+        }
+    }
+    return undefined;
+}
+
+/**
+ * The lexer of the index: the JSX tags of the flow, that stops the lexer once it read a `<Meta />` (`MetaFound`).
+ * Only when it really tokenizes the page: not to check whether a tag interrupts a paragraph.
+ * @type {Construct}
+ */
+const STOP_AT_META = {
+    name: 'csfMeta',
+    concrete: true,
+    add: 'before',
+    tokenize(effects, ok, nok) {
+        const self = this;
+        const start = self.events.length;
+        return effects.attempt(JSX_FLOW, after, nok);
+
+        /** @type {State} */
+        function after(code) {
+            const tag = self.interrupt ? undefined : selfClosingMeta(self.events, start, self);
+            if (tag !== undefined) {
+                throw new MetaFound(self, tag);
+            }
+            return ok(code);
+        }
+    },
+};
+
+/**
+ * The `<Meta />` and the imports of a page from the tokens of the lexer up to it, without the tree of the page. The
+ * imports after it are not read: the compiler of the pages rejects a namespace import after `<Meta>`
+ * (`assertImportsBeforeMeta`). `undefined` when text comes before it: it may have a `<Meta>` in it, which is the first
+ * one of the page (the text is tokenized later, with the tree).
+ * @param {MetaFound} found
+ * @returns {ParsedMdx | undefined}
+ */
+function parseMetaTokens({ context, tag }) {
+    const { events } = context;
+    /** @type {Record<string, string>} */
+    const namespaces = {};
+    for (let index = 0; index < tag; index++) {
+        const [kind, token] = events[index];
+        // The tokens of the extensions of MDX, that the types of micromark do not have.
+        const type = /** @type {string} */ (token.type);
+        if (token.contentType === 'content' || token.contentType === 'text') {
+            return undefined;
+        }
+        if (kind === 'exit' && type === 'mdxjsEsm') {
+            addNamespaces(/** @type {EstreeNode} */ (token).estree, namespaces);
+        }
+    }
+    /** @type {(MdxJsxAttribute | MdxJsxExpressionAttribute)[]} */
+    const attributes = [];
+    /** @type {MdxJsxAttribute | undefined} */
+    let attribute;
+    /**
+     * The value of a literal attribute, while the lexer is in it.
+     * @type {string | undefined}
+     */
+    let literal;
+    for (let index = tag; index < events.length; index++) {
+        const [kind, token] = events[index];
+        // The tokens of the extensions of MDX, that the types of micromark do not have.
+        const type = /** @type {string} */ (token.type);
+        if (kind === 'exit' && type === 'mdxJsxFlowTag') {
+            break;
+        }
+        if (kind === 'enter' && type === 'mdxJsxFlowTagAttribute') {
+            attribute = { type: 'mdxJsxAttribute', name: '', value: null };
+            attributes.push(attribute);
+        } else if (kind === 'enter' && type === 'mdxJsxFlowTagExpressionAttribute') {
+            attribute = undefined;
+            attributes.push({ type: 'mdxJsxExpressionAttribute', value: '' });
+        } else if (kind === 'enter' && type === 'mdxJsxFlowTagAttributeValueLiteral') {
+            literal = '';
+        } else if (!attribute || kind !== 'exit') {
+            // The rest is read when it exits.
+        } else if (
+            literal !== undefined &&
+            (type === 'mdxJsxFlowTagAttributeValueLiteralValue' || type === 'lineEnding')
+        ) {
+            // Its text and its line endings, without the indentation of its lines, like the tree of the page.
+            literal += context.sliceSerialize(token);
+        } else if (type === 'mdxJsxFlowTagAttributeNamePrimary') {
+            attribute.name = context.sliceSerialize(token);
+        } else if (type === 'mdxJsxFlowTagAttributeNameLocal') {
+            attribute.name += `:${context.sliceSerialize(token)}`;
+        } else if (type === 'mdxJsxFlowTagAttributeValueLiteral') {
+            // With the character references decoded, like the tree of the page.
+            attribute.value = parseEntities(literal ?? '', { nonTerminated: false });
+            literal = undefined;
+        } else if (type === 'mdxJsxFlowTagAttributeValueExpression') {
+            attribute.value = {
+                type: 'mdxJsxAttributeValueExpression',
+                value: '',
+                data: { estree: /** @type {EstreeNode} */ (token).estree },
+            };
+        }
+    }
+    return metaOf(attributes, namespaces);
+}
+
+/**
  * Read the `<Meta>` element and the namespace imports of an MDX page, without compiling it: `<Meta of={Stories} />` or
- * `<Meta title="Home" />`. It throws when the page is not valid MDX.
+ * `<Meta title="Home" />`. The lexer stops at the first `<Meta />` on its own line: the imports after it are not read
+ * (the compiler of the pages rejects a namespace import there). Without it, the whole page is read. It throws when the
+ * page is not valid MDX up to its `<Meta />`.
  * @param {string} code
  * @returns {ParsedMdx}
  */
 export function parseMdx(code) {
-    const tree = fromMarkdown(code, { extensions: [mdxjs()], mdastExtensions: [mdxFromMarkdown()] });
+    try {
+        parse({ extensions: [mdxjs(), { flow: { 60: STOP_AT_META } }] })
+            .document()
+            .write(preprocess()(code, undefined, true));
+    } catch (error) {
+        if (!(error instanceof MetaFound)) {
+            throw error;
+        }
+        const parsed = parseMetaTokens(error);
+        if (parsed) {
+            return parsed;
+        }
+    }
+    return parseMdxTree(code);
+}
 
+/**
+ * The `<Meta>` and the namespace imports of a page from its whole tree.
+ * @param {string} code
+ * @returns {ParsedMdx}
+ */
+export function parseMdxTree(code) {
+    const tree = fromMarkdown(code, { extensions: [mdxjs()], mdastExtensions: [mdxFromMarkdown()] });
     /** @type {Record<string, string>} */
     const namespaces = {};
     for (const node of tree.children) {
-        if (node.type !== 'mdxjsEsm') {
-            continue;
-        }
-        for (const statement of /** @type {EstreeNode} */ (node.data?.estree)?.body ?? []) {
-            if (statement.type !== 'ImportDeclaration') {
-                continue;
-            }
-            for (const specifier of statement.specifiers) {
-                if (specifier.type === 'ImportNamespaceSpecifier') {
-                    namespaces[specifier.local.name] = statement.source.value;
-                }
-            }
+        if (node.type === 'mdxjsEsm') {
+            addNamespaces(/** @type {EstreeNode} */ (node.data?.estree), namespaces);
         }
     }
+    return metaOf(findMeta(tree)?.attributes ?? [], namespaces);
+}
 
+/**
+ * What the index reads of the attributes of `<Meta>`: its title, its tags and the namespace of its `of`.
+ * @param {(MdxJsxAttribute | MdxJsxExpressionAttribute)[]} attributes
+ * @param {Record<string, string>} namespaces
+ * @returns {ParsedMdx}
+ */
+function metaOf(attributes, namespaces) {
     /** @type {ParsedMdx} */
     const parsed = { namespaces, tags: [] };
-    for (const attribute of findMeta(tree)?.attributes ?? []) {
+    for (const attribute of attributes) {
         if (attribute.type !== 'mdxJsxAttribute') {
             continue;
         }

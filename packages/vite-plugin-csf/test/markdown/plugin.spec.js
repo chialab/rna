@@ -568,6 +568,31 @@ describe('a native addon', () => {
     });
 });
 
+describe('a namespace import after Meta', () => {
+    it('is an error that names the import to move', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
+        try {
+            await writeFile(join(root, 'a.stories.js'), "export default { title: 'A' };\nexport const One = {};\n");
+            await writeFile(
+                join(root, 'page.mdx'),
+                '<Meta title="Page" />\n\nimport * as Stories from \'./a.stories.js\';\n\n# Page\n'
+            );
+            await expect(renderPageVariants({ root, input: { page: 'page.mdx' } })).rejects.toThrow(
+                "Move `import * as Stories from './a.stories.js'` before `<Meta>`"
+            );
+            // Before it, the page renders.
+            await writeFile(
+                join(root, 'page.mdx'),
+                'import * as Stories from \'./a.stories.js\';\n\n<Meta title="Page" />\n\n# Page\n'
+            );
+            const pages = await renderPageVariants({ root, input: { page: 'page.mdx' } });
+            expect(pages.get('')?.get(normalizePath(join(root, 'page.mdx')))).toContain('# Page');
+        } finally {
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+});
+
 describe('a package imported dynamically', () => {
     /**
      * The URL of the module of a package, as the page reads it: imported dynamically by a module of the page.

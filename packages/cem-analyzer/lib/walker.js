@@ -1,7 +1,6 @@
 /**
  * @import { Node } from '@oxc-project/types'
  */
-import { iterateCallbacks } from './utils.js';
 
 /**
  * @see https://github.com/oxc-project/oxc/
@@ -227,7 +226,20 @@ const visitorKeys = freeze({
 export const ANY_CHILD = '*';
 
 /**
+ * The value that a callback returned to abort a walk.
+ */
+class Aborted {
+    /**
+     * @param {unknown} value
+     */
+    constructor(value) {
+        this.value = value;
+    }
+}
+
+/**
  * Walks through the AST nodes starting from the given root node, calling the provided callback for each node. The walk can be customized with options to skip the root node or ignore certain branches of the AST.
+ * The walk is synchronous until a callback returns a promise: then the rest of the walk waits for it.
  * @template {Visitor} T
  * @param {Node} root - The root AST node to start walking from.
  * @param {T} callback - The callback function to call for each visited node. If the callback returns a non-null value, the walk will be aborted and that value will be returned.
@@ -236,92 +248,84 @@ export const ANY_CHILD = '*';
  */
 export function walk(root, callback, options = {}) {
     const { skipRoot = false, ignoreBranches = {} } = options;
-    const nil = () => {};
 
     /**
-     * Visits the children of a given AST node, calling the callback for each child node unless the branch is specified to be ignored. If any callback call returns a non-null value, the walk will be aborted and that value will be returned.
+     * Visits the children of a given AST node, from the key at the given position, unless the branch is specified to be ignored.
      * @param {Node} node - The AST node whose children are to be visited.
-     * @param {() => void} [parentAbort] - A function to call to abort the walk from the parent node.
-     * @returns {ReturnType<T> | void} The value returned by the callback if the walk was aborted, or undefined if the walk completed without abortion.
+     * @param {number} [from] - The position of the first key to visit.
+     * @returns {Aborted | void | Promise<Aborted | void>} The aborted walk, if a callback aborted it.
      */
-    function visitNodeChildren(node, parentAbort) {
-        return iterateCallbacks(
-            Object.values(visitorKeys[node.type]).map((name) => {
-                if (ignoreBranches[node.type] === ANY_CHILD || ignoreBranches[node.type]?.includes(name)) {
-                    return nil;
-                }
-                return (abort) => {
-                    const child = /** @type {Node[] | Node | null | undefined} */ (
-                        node[/** @type {keyof Node} */ (name)]
-                    );
-                    if (!child) {
-                        return;
-                    }
-                    if (Array.isArray(child)) {
-                        return visitNodes(child, () => {
-                            parentAbort?.();
-                            abort();
-                        });
-                    }
-
-                    return visitNode(child, () => {
-                        parentAbort?.();
-                        abort();
-                    });
-                };
-            })
-        );
-    }
-
-    /**
-     * Visits an array of AST nodes, calling the callback for each node unless the branch is specified to be ignored. If any callback call returns a non-null value, the walk will be aborted and that value will be returned.
-     * @param {Node[]} nodes - The array of AST nodes to visit.
-     * @param {() => void} [parentAbort] - A function to call to abort the walk from the parent node.
-     * @returns {ReturnType<T> | void} The value returned by the callback if the walk was aborted, or undefined if the walk completed without abortion.
-     */
-    function visitNodes(nodes, parentAbort) {
-        return iterateCallbacks(
-            nodes.map((node) => {
-                if (!node) {
-                    return nil;
-                }
-                return (abort) =>
-                    visitNode(node, () => {
-                        parentAbort?.();
-                        abort();
-                    });
-            })
-        );
-    }
-
-    /**
-     * Visits a single AST node, calling the callback for that node unless the root node is being skipped. If the callback call returns a non-null value, the walk will be aborted and that value will be returned. Otherwise, the function will proceed to visit the children of the node.
-     * @param {Node} node - The AST node to visit.
-     * @param {() => void} [parentAbort] - A function to call to abort the walk from the parent node.
-     * @returns {ReturnType<T> | void} The value returned by the callback if the walk was aborted, or undefined if the walk completed without abortion.
-     */
-    function visitNode(node, parentAbort) {
-        if (!skipRoot || node !== root) {
-            const result = callback(node);
-            if (result instanceof Promise) {
-                return /** @type {ReturnType<T>} */ (
-                    result.then((res) => {
-                        if (res != null) {
-                            parentAbort?.();
-                            return res;
-                        }
-
-                        return visitNodeChildren(node, parentAbort);
-                    })
-                );
+    function visitNodeChildren(node, from = 0) {
+        // A node of an unknown type throws the same TypeError as `Object.values(undefined)`.
+        const keys =
+            visitorKeys[/** @type {keyof typeof visitorKeys} */ (node.type)] ??
+            Object.values(/** @type {any} */ (undefined));
+        const ignored = ignoreBranches[node.type];
+        if (ignored === ANY_CHILD) {
+            return;
+        }
+        for (let index = from; index < keys.length; index++) {
+            const name = keys[index];
+            if (ignored?.includes(name)) {
+                continue;
             }
-            if (result != null) {
-                parentAbort?.();
+            const child = /** @type {Node[] | Node | null | undefined} */ (node[/** @type {keyof Node} */ (name)]);
+            if (!child) {
+                continue;
+            }
+            const result = Array.isArray(child) ? visitNodes(child.slice()) : visitNode(child);
+            if (result instanceof Promise) {
+                return result.then((aborted) => aborted ?? visitNodeChildren(node, index + 1));
+            }
+            if (result) {
                 return result;
             }
         }
-
-        return visitNodeChildren(node, parentAbort);
     }
-    return visitNode(root);
+
+    /**
+     * Visits an array of AST nodes, from the given position.
+     * @param {(Node | null)[]} nodes - The array of AST nodes to visit.
+     * @param {number} [from] - The position of the first node to visit.
+     * @returns {Aborted | void | Promise<Aborted | void>} The aborted walk, if a callback aborted it.
+     */
+    function visitNodes(nodes, from = 0) {
+        for (let index = from; index < nodes.length; index++) {
+            const node = nodes[index];
+            if (!node) {
+                continue;
+            }
+            const result = visitNode(node);
+            if (result instanceof Promise) {
+                return result.then((aborted) => aborted ?? visitNodes(nodes, index + 1));
+            }
+            if (result) {
+                return result;
+            }
+        }
+    }
+
+    /**
+     * Visits a single AST node, calling the callback for that node unless the root node is being skipped, then its children.
+     * @param {Node} node - The AST node to visit.
+     * @returns {Aborted | void | Promise<Aborted | void>} The aborted walk, if a callback aborted it.
+     */
+    function visitNode(node) {
+        if (!skipRoot || node !== root) {
+            const result = callback(node);
+            if (result instanceof Promise) {
+                return result.then((res) => (res != null ? new Aborted(res) : visitNodeChildren(node)));
+            }
+            if (result != null) {
+                return new Aborted(result);
+            }
+        }
+        return visitNodeChildren(node);
+    }
+
+    const result = visitNode(root);
+    if (result instanceof Promise) {
+        return /** @type {ReturnType<T>} */ (result.then((aborted) => aborted?.value));
+    }
+    return /** @type {ReturnType<T> | void} */ (result?.value);
 }

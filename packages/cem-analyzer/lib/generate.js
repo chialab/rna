@@ -21,7 +21,7 @@ import { linkClassToTagnamePlugin } from './features/post-processing/link-class-
 import { removeUnexportedDeclarationsPlugin } from './features/post-processing/remove-unexported-declarations.js';
 import { sortMembersPlugin } from './features/post-processing/sort-members.js';
 import { createResolve } from './resolve.js';
-import { isBareModuleSpecifier, iterateCallbacks, parseJSDoc, print, sortPackage } from './utils.js';
+import { isBareModuleSpecifier, parseJSDoc, print, sortPackage } from './utils.js';
 import { ANY_CHILD, walk } from './walker.js';
 
 /**
@@ -113,6 +113,24 @@ function withErrorHandling(name, cb) {
     }
 }
 
+/**
+ * Calls a phase of the plugins, one after the other, from the plugin at the given position: a plugin that returns a
+ * promise is awaited before the next one.
+ * @param {Plugin[]} plugins - The plugins.
+ * @param {(plugin: Plugin) => void | Promise<void>} call - Calls the phase of a plugin.
+ * @param {number} [from] - The position of the first plugin to call.
+ * @returns {void | Promise<void>}
+ */
+function callPlugins(plugins, call, from = 0) {
+    for (let index = from; index < plugins.length; index++) {
+        const plugin = plugins[index];
+        const result = withErrorHandling(plugin.name, () => call(plugin));
+        if (result instanceof Promise) {
+            return result.then(() => callPlugins(plugins, call, index + 1));
+        }
+    }
+}
+
 /** @type {Plugin[]} */
 export const corePlugins = [
     /** COLLECT */
@@ -157,6 +175,11 @@ export async function generate(sourceFiles, options = {}) {
     let currentSourceFile;
     /** @type {Node[]} */
     let flatProgramNodes;
+    /**
+     * The position of every node in `flatProgramNodes`: its first one.
+     * @type {Map<Node, number>}
+     */
+    let flatProgramIndexes;
 
     /** @type {Map<SourceFile, ImportData[]>} */
     const importsMap = new Map();
@@ -217,7 +240,7 @@ export async function generate(sourceFiles, options = {}) {
             if (currentSourceFile.comments.length === 0) {
                 return [];
             }
-            let io = flatProgramNodes.indexOf(targetNode);
+            let io = flatProgramIndexes.get(targetNode) ?? -1;
             if (targetNode.type === 'VariableDeclarator') {
                 while (targetNode && targetNode?.type !== 'VariableDeclaration') {
                     targetNode = flatProgramNodes[--io];
@@ -330,16 +353,11 @@ export async function generate(sourceFiles, options = {}) {
         },
     };
 
-    await iterateCallbacks(
-        plugins.map(
-            (plugin) => () =>
-                withErrorHandling(plugin.name, () =>
-                    plugin.initialize?.call(context, {
-                        customElementsManifest,
-                        sourceFiles,
-                    })
-                )
-        )
+    await callPlugins(plugins, (plugin) =>
+        plugin.initialize?.call(context, {
+            customElementsManifest,
+            sourceFiles,
+        })
     );
 
     const walkerOptions = {
@@ -362,6 +380,7 @@ export async function generate(sourceFiles, options = {}) {
 
     for (currentSourceFile of sourceFiles) {
         flatProgramNodes = [];
+        flatProgramIndexes = new Map();
 
         /** @type {Module} */
         const moduleDoc = {
@@ -372,23 +391,21 @@ export async function generate(sourceFiles, options = {}) {
         };
 
         walk(currentSourceFile.program, (node) => {
+            if (!flatProgramIndexes.has(node)) {
+                flatProgramIndexes.set(node, flatProgramNodes.length);
+            }
             flatProgramNodes.push(node);
         });
 
         await walk(
             currentSourceFile.program,
             (node) =>
-                iterateCallbacks(
-                    plugins.map(
-                        (plugin) => () =>
-                            withErrorHandling(plugin.name, () =>
-                                plugin.collectPhase?.call(context, {
-                                    node,
-                                    moduleDoc,
-                                    customElementsManifest,
-                                })
-                            )
-                    )
+                callPlugins(plugins, (plugin) =>
+                    plugin.collectPhase?.call(context, {
+                        node,
+                        moduleDoc,
+                        customElementsManifest,
+                    })
                 ),
             walkerOptions
         );
@@ -396,42 +413,27 @@ export async function generate(sourceFiles, options = {}) {
         await walk(
             currentSourceFile.program,
             (node) =>
-                iterateCallbacks(
-                    plugins.map(
-                        (plugin) => () =>
-                            withErrorHandling(plugin.name, () =>
-                                plugin.analyzePhase?.call(context, {
-                                    node,
-                                    moduleDoc,
-                                    customElementsManifest,
-                                })
-                            )
-                    )
+                callPlugins(plugins, (plugin) =>
+                    plugin.analyzePhase?.call(context, {
+                        node,
+                        moduleDoc,
+                        customElementsManifest,
+                    })
                 ),
             walkerOptions
         );
 
         customElementsManifest.modules.push(moduleDoc);
 
-        await iterateCallbacks(
-            plugins.map(
-                (plugin) => () =>
-                    withErrorHandling(plugin.name, () =>
-                        plugin.moduleLinkPhase?.call(context, {
-                            moduleDoc,
-                            customElementsManifest,
-                        })
-                    )
-            )
+        await callPlugins(plugins, (plugin) =>
+            plugin.moduleLinkPhase?.call(context, {
+                moduleDoc,
+                customElementsManifest,
+            })
         );
     }
 
-    await iterateCallbacks(
-        plugins.map(
-            (plugin) => () =>
-                withErrorHandling(plugin.name, () => plugin.packageLinkPhase?.call(context, { customElementsManifest }))
-        )
-    );
+    await callPlugins(plugins, (plugin) => plugin.packageLinkPhase?.call(context, { customElementsManifest }));
 
     sortPackage(customElementsManifest);
 

@@ -65,7 +65,8 @@ function groupSourceFiles(sourceFiles, modulePath) {
 async function createSourceFile(id, code) {
     const { program, comments } = await parse(id, code);
     return {
-        fileName: id,
+        // With `/` on Windows too: the entrypoint, the order of the files and their imports depend on it.
+        fileName: normalizePath(id),
         program,
         comments,
     };

@@ -1111,7 +1111,7 @@ importers:
         specifier: ^0.4.0
         version: link:../vite-plugin-cem
       '@chialab/vite-plugin-csf':
-        specifier: ^0.5.0
+        specifier: ^0.6.0
         version: link:../vite-plugin-csf
       axe-core:
         specifier: ^4.14.1
@@ -1192,7 +1192,7 @@ importers:
         version: 1.4.1
     devDependencies:
       '@chialab/vite-plugin-csf':
-        specifier: ^0.5.0
+        specifier: ^0.6.0
         version: link:../vite-plugin-csf
       '@vitest/browser-playwright':
         specifier: ^4.1.11

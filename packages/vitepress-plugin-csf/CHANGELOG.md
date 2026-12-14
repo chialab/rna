@@ -1,5 +1,16 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.4.0
+
+### Minor Changes
+
+- 25db1d5: **Breaking:** the `DesignToken` and `TokenGrid` blocks and their components are gone. Import them from `@chialab/vitepress-plugin-dtcg/blocks`, and register them with its theme. Their CSS classes are now `vp-dtcg-*` instead of `vp-csf-token-*`.
+
+### Patch Changes
+
+- Updated dependencies [25db1d5]
+  - @chialab/vite-plugin-csf@0.6.0
+
 ## 0.3.2
 
 ### Patch Changes

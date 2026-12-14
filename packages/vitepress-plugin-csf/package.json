@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vitepress-plugin-csf",
   "type": "module",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Navigate CSF stories and MDX docs of web components as pages of a VitePress site: the stories with their controls and an accessibility check, and the pages of the docs, with the theme of VitePress.",
   "exports": {
     ".": {

@@ -1,5 +1,13 @@
 # @chialab/vitest-csf-visual-regression
 
+## 4.3.1
+
+### Patch Changes
+
+- Updated dependencies [2420195]
+- Updated dependencies [2420195]
+  - @chialab/vite-plugin-csf@0.5.0
+
 ## 4.3.0
 
 ### Minor Changes

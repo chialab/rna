@@ -42,8 +42,7 @@ export { remarkDocs };
  * functions: the pages call them through the blocks of the build.
  * @property {string[]} [noExternal] In dev, the packages loaded by the environment instead of Node, because they need
  * its plugins (JSX, sub-imports, …) or a plugin of the environment replaces them (`plugins`). The packages of `blocks`
- * always are. A build bundles every package with the pages, but the modules of the others that the pages import
- * dynamically.
+ * always are. A build bundles every package with the pages.
  * @property {Plugin[]} [plugins] More plugins of the markdown environment only.
  */
 
@@ -122,44 +121,6 @@ const nativeAddonsPlugin = {
         },
     },
 };
-
-/** The scripts that Node imports as they are. */
-const SCRIPT = /\.[cm]?js$/;
-
-/**
- * The package of a file of `node_modules` (`…/node_modules/@scope/name/file.js` → `@scope/name`).
- * @param {string} file
- */
-const packageOfFile = (file) => file.match(/.*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1];
-
-/**
- * The modules of the packages that the pages import dynamically are left to Node, imported by their absolute URL, like
- * in dev, where the environment loads only the packages of `noExternal`: in the browser, they load what a component
- * needs to run (a worker, a renderer, the grammars of a language), that rendering to markdown never imports. The
- * bundle only has what the pages import as they are evaluated, and the build does not transform and bundle the rest.
- * @param {string[]} noExternal
- * @returns {Plugin}
- */
-const dynamicPackagesPlugin = (noExternal) => ({
-    name: `${MARKDOWN_PLUGIN}:dynamic`,
-    apply: 'build',
-    // Before the resolution of Vite, which would bundle the module.
-    enforce: 'pre',
-    async resolveId(id, importer, options) {
-        if (options.kind !== 'dynamic-import' || !importer) {
-            return null;
-        }
-        const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
-        if (!resolved || resolved.external || !SCRIPT.test(resolved.id)) {
-            return resolved;
-        }
-        const name = packageOfFile(normalizePath(resolved.id));
-        if (!name || noExternal.includes(name)) {
-            return resolved;
-        }
-        return { id: pathToFileURL(resolved.id).href, external: true };
-    },
-});
 
 /**
  * Only in the markdown environment.
@@ -660,7 +621,6 @@ export default function markdownPlugin(options) {
                 virtualPlugin(options),
                 mdxPlugin(BLOCKS_ID, options.blocks),
                 nativeAddonsPlugin,
-                dynamicPackagesPlugin(noExternal),
                 ...(options.plugins ?? []),
             ].map(markdownOnly),
         ],

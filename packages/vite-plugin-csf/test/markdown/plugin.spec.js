@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import cemPlugin from '@chialab/vite-plugin-cem';
 import { createBuilder, createServer, normalizePath } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -590,39 +590,6 @@ describe('a namespace import after Meta', () => {
         } finally {
             await rm(root, { recursive: true, force: true });
         }
-    });
-});
-
-describe('a package imported dynamically', () => {
-    /**
-     * The URL of the module of a package, as the page reads it: imported dynamically by a module of the page.
-     * @param {string[]} [noExternal]
-     */
-    const urlOf = async (noExternal) => {
-        const root = await mkdtemp(join(tmpdir(), 'csf-markdown-'));
-        try {
-            await mkdir(join(root, 'node_modules/lazy'), { recursive: true });
-            await writeFile(join(root, 'node_modules/lazy/package.json'), '{ "name": "lazy", "type": "module" }\n');
-            await writeFile(join(root, 'node_modules/lazy/index.js'), 'export const url = import.meta.url;\n');
-            await writeFile(join(root, 'lazy.js'), "export const { url } = await import('lazy');\n");
-            await writeFile(join(root, 'page.mdx'), "import { url } from './lazy.js';\n\nURL: {url}\n");
-            const pages = await renderPageVariants({ root, input: { page: 'page.mdx' }, noExternal });
-            const markdown = pages.get('')?.get(normalizePath(join(root, 'page.mdx')));
-            return { markdown, module: pathToFileURL(join(root, 'node_modules/lazy/index.js')).href };
-        } finally {
-            await rm(root, { recursive: true, force: true });
-        }
-    };
-
-    it('is left to Node in a build, imported by its URL', async () => {
-        const { markdown, module } = await urlOf();
-        expect(markdown).toContain(`URL: ${module}`);
-    });
-
-    it('is bundled with the pages when it is not external', async () => {
-        const { markdown, module } = await urlOf(['lazy']);
-        expect(markdown).toContain('URL: file:');
-        expect(markdown).not.toContain(module);
     });
 });
 

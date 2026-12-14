@@ -24,6 +24,7 @@
 
 .vp-dtcg-token-background {
     min-height: 7rem;
+    border-color: var(--vp-c-border);
     padding: 0;
 }
 
@@ -165,7 +166,7 @@
 .vp-dtcg-preview-color,
 .vp-dtcg-preview-gradient,
 .vp-dtcg-preview-shadow {
-    border: 1px solid var(--vp-c-divider);
+    border: 1px solid var(--vp-c-border);
 }
 
 .vp-dtcg-preview-dimension {

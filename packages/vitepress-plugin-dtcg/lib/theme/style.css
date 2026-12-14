@@ -508,28 +508,3 @@
     font-size: 0.75rem;
     white-space: normal;
 }
-
-.vp-dtcg-switch {
-    display: flex;
-    gap: 1.5rem;
-    margin: 1rem 0;
-    border-bottom: 1px solid var(--vp-c-divider);
-}
-
-.vp-dtcg-switch button {
-    border-bottom: 2px solid transparent;
-    padding: 0.5rem 0;
-    color: var(--vp-c-text-2);
-    font-size: 0.875rem;
-    font-weight: 500;
-}
-
-.vp-dtcg-switch button[aria-pressed='true'] {
-    border-bottom-color: var(--vp-c-brand-1);
-    color: var(--vp-c-text-1);
-}
-
-.vp-dtcg-switch button:focus-visible {
-    outline: 2px solid var(--vp-c-brand-1);
-    outline-offset: 2px;
-}

@@ -131,34 +131,6 @@ const table = (caption, header, rows) =>
         h('tbody', rows),
     ]);
 
-/** The tokens of the cards of a grid, in a table. */
-export const TokenList = defineComponent({
-    name: 'DtcgTokenList',
-    props: {
-        cards: { type: /** @type {import('vue').PropType<Record<string, string>[]>} */ (Array), required: true },
-    },
-    setup(props) {
-        const { isDark } = useData();
-        return () =>
-            table(
-                'Design tokens',
-                ['Preview', 'Token', 'Value'],
-                props.cards.map(({ name, token, type }) => {
-                    if (name) {
-                        return h(PropertyRow, { key: name, name, type });
-                    }
-                    const found = tokens.find(({ id }) => id === token);
-                    const value = found ? valueIn(found, isDark.value) : '';
-                    return h('tr', { key: token }, [
-                        h('td', found ? cellOf(type ?? TYPES[found.type], value, textOf(value), found.id) : undefined),
-                        h('th', { scope: 'row' }, h(Copyable, { text: token ?? '' })),
-                        h('td', found ? h(Copyable, { text: textOf(value) }) : 'Unknown token'),
-                    ]);
-                })
-            );
-    },
-});
-
 /**
  * `<TokenTable group="color" />`: the tokens of a group of the DTCG files, all of them without a group.
  * `<TokenTable :names="['--font-size-1']" type="size" />`: custom properties instead.

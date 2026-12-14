@@ -38,7 +38,7 @@ With [VitePress plugin CSF](/guide/vitepress-plugin-csf), extend its theme inste
 In the markdown pages of the site, use the components directly. In MDX pages, import the blocks:
 
 ```mdx
-import { ColorMatrix, DesignToken, Token, TokenGrid, TokenTable, TokenViewSwitch } from '@chialab/vitepress-plugin-dtcg/blocks';
+import { ColorMatrix, DesignToken, Token, TokenGrid, TokenTable } from '@chialab/vitepress-plugin-dtcg/blocks';
 
 <TokenGrid>
     <DesignToken name="--color-primary" type="background" />
@@ -56,7 +56,6 @@ Links use <Token name="--color-primary" type="color" />.
 | --- | --- |
 | `<DesignToken>` | `name` (a custom property) or `token` (the id of a DTCG token), `type`, `value`. Cards can be nested. |
 | `<Token>` | `name` or `token`, `type`. A token cited in a sentence: copied by a click, with its value on hover and focus. |
-| `<TokenViewSwitch>` | None. Shows the grids of the page as cards or as tables of the same tokens. |
 | `<TokenGrid>` | `list`, for wide samples. |
 | `<TokenTable>` | `group`, such as `color` or `color.blue` (every token without it), or `names`, a list of custom properties; `type`. |
 | `<ColorMatrix>` | `text` and `background`, lists of custom properties: every pair with its contrast. |

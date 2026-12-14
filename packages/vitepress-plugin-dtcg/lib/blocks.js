@@ -32,7 +32,7 @@ const list = (names) => names.map((name) => `\`${name}\``).join(', ');
 const forMachines = (markdown) => `\n<llm-only>\n\n${markdown}\n\n</llm-only>\n`;
 
 /** @param {string} value */
-const cell = (value) => value.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
+const cell = (value) => value.replace(/\r?\n/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 
 /**
  * `<DesignToken name="--color-primary" type="background" />` or `<DesignToken token="color.brand" />`.
@@ -60,9 +60,6 @@ export const Token = ({ name, token, type }) => [
  * @param {{ list?: boolean; children?: unknown }} props
  */
 export const TokenGrid = ({ list, children }) => [`<TokenGrid${attributes({ list })}>`, children, '</TokenGrid>'];
-
-/** `<TokenViewSwitch />`: shows the grids of the page as cards or as tables. */
-export const TokenViewSwitch = () => ['<TokenViewSwitch />'];
 
 /**
  * `<TokenTable group="color" />`: the tokens of a group of the DTCG files.

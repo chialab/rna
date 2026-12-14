@@ -22,5 +22,3 @@ export declare function TokenGrid(props: { list?: boolean; children?: unknown })
 export declare function TokenTable(props: { group?: string; names?: string[]; type?: string }): unknown;
 /** `<ColorMatrix text={[…]} background={[…]} />`: the contrast of every text color on every background. */
 export declare function ColorMatrix(props: { text: string[]; background: string[] }): unknown;
-/** `<TokenViewSwitch />`: shows the grids of the page as cards or as tables. */
-export declare function TokenViewSwitch(): unknown;

@@ -124,20 +124,6 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
         await tab.context().close();
     });
 
-    it('shows the cards of the grids as tables, nested ones included, and back', async () => {
-        const tab = await open();
-        const list = tab.getByRole('button', { name: 'List', exact: true });
-        await list.click();
-        expect(await list.getAttribute('aria-pressed')).toBe('true');
-        expect(await tab.locator('.vp-doc .vp-dtcg-token').count()).toBe(0);
-        const table = tab.locator('.vp-dtcg-table').first();
-        await table.getByRole('button', { name: '--fixture-text', exact: true }).waitFor();
-        await table.getByRole('button', { name: 'color.brand', exact: true }).waitFor();
-        await tab.getByRole('button', { name: 'Cards', exact: true }).click();
-        await tab.locator('.vp-doc .vp-dtcg-token').first().waitFor();
-        await tab.context().close();
-    });
-
     it('copies a name and announces it', async () => {
         const tab = await open();
         await tab.getByRole('button', { name: '--fixture-text', exact: true }).first().click();

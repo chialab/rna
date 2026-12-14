@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vitepress-plugin-dtcg",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Document design tokens in a VitePress site: cards, grids and tables of CSS custom properties and of DTCG token files.",
   "exports": {
     ".": {

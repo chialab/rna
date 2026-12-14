@@ -205,7 +205,7 @@ The stories of the MDX pages (`<Canvas of>`) are rendered in the page, with the 
 
 The styles of the docs of VitePress do not apply to the stories rendered in the page: the stories have the `vp-raw` class, and the plugin adds the [`postcssIsolateStyles`](https://vitepress.dev/guide/markdown#raw) plugin of VitePress to the PostCSS options of the site. A project with a PostCSS config file of its own (or `css.postcss` as a path) adds `postcssIsolateStyles()` to it.
 
-The blocks `ArgTypes`, `LinkTo`, `DesignToken` and `TokenGrid` are components of the theme; alerts and code groups are the ones of VitePress.
+The blocks `ArgTypes` and `LinkTo` are components of the theme; alerts and code groups are the ones of VitePress. For design tokens, see [VitePress plugin DTCG](/guide/vitepress-plugin-dtcg).
 
 The HTML of a page, for the clients without JavaScript and the crawlers, also has what only the browser renders: the API of the elements, from the markdown of the page. The API is shown until the theme loads it, with its headings as bold text, out of the outline of the page.
 

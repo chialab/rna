@@ -553,7 +553,6 @@ export default {
 | Code groups     | `::: code-group` of VitePress: a `####` heading for every tab                     |
 | Alerts          | `> [!NOTE]`, as they are                                                          |
 | `<LinkTo>`      | Its label                                                                         |
-| `<DesignToken>` | The name and the value of the token                                               |
 
 The blocks read the modules of the other plugins of the config, which apply to the `markdown` environment too:
 

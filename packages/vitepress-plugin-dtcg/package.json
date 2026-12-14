@@ -1,0 +1,65 @@
+{
+  "name": "@chialab/vitepress-plugin-dtcg",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Document design tokens in a VitePress site: cards, grids and tables of CSS custom properties and of DTCG token files.",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./blocks": {
+      "types": "./blocks.d.ts",
+      "default": "./lib/blocks.js"
+    },
+    "./theme": {
+      "types": "./types/theme/index.d.ts",
+      "default": "./lib/theme/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "author": "Chialab <dev@chialab.io> (https://www.chialab.it)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chialab/rna",
+    "directory": "packages/vitepress-plugin-dtcg"
+  },
+  "keywords": [
+    "dtcg",
+    "design-tokens",
+    "design-system",
+    "vitepress"
+  ],
+  "files": [
+    "lib",
+    "types",
+    "client.d.ts",
+    "blocks.d.ts",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@terrazzo/parser": "^2.11.0",
+    "@terrazzo/token-tools": "^2.11.0"
+  },
+  "peerDependencies": {
+    "vite": "^8.4.0",
+    "vitepress": "^2.0.0-alpha.20",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@chialab/vite-plugin-cem": "workspace:^",
+    "@chialab/vite-plugin-csf": "workspace:^",
+    "@chialab/vitepress-plugin-csf": "workspace:^",
+    "playwright": "^1.63.0",
+    "vite": "^8.4.2",
+    "vitepress": "^2.0.0-alpha.20",
+    "vitest": "^4.1.11",
+    "vue": "^3.5.43"
+  }
+}

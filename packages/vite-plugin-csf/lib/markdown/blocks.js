@@ -4,7 +4,7 @@ import { composeFactoryStory, composeStories, composeStory, metaOf } from '../co
 import { isStory } from '../kind.js';
 import { buildReferenceIndex } from '../reference.js';
 import { referenceMarkdown } from './reference.js';
-import { createElement, renderToString } from './render.js';
+import { renderToString } from './render.js';
 import { codeBlock } from './utils.js';
 
 /**
@@ -231,16 +231,3 @@ export const Alert = ({ type, children }) => {
  * @type {FC<{ children?: ReactNode }>}
  */
 export const LinkTo = ({ children }) => children;
-
-/**
- * Design tokens are a visual aid: in text they are their names.
- * @type {FC<{ name: string; value?: string; children?: ReactNode }>}
- */
-export const DesignToken = ({ name, value, children }) =>
-    createElement('p', null, createElement('code', null, [name, value].filter(Boolean).join(' ')), children);
-
-/**
- * A grid of design tokens: in text, the tokens.
- * @type {FC<{ children?: ReactNode }>}
- */
-export const TokenGrid = ({ children }) => children;

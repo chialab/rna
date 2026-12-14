@@ -10,7 +10,6 @@ import { buildInitialSidebar, buildSidebar } from './sidebar.js';
 import { loadGlobals, onStorage, pageUrlOf } from './state.js';
 import Story from './story.js';
 import StoryPage from './story-page.js';
-import { DesignToken, TokenGrid } from './tokens.js';
 
 /**
  * @import { Ref } from 'vue'
@@ -74,7 +73,7 @@ const Layout = defineComponent({
 
 /**
  * The theme of a site: the default theme of VitePress, with the stories and the docs in the sidebar
- * and the components of the pages (`Story`, `StoryPage`, `ArgTypes`, `LinkTo`, `DesignToken`, `TokenGrid`).
+ * and the components of the pages (`Story`, `StoryPage`, `ArgTypes`, `LinkTo`).
  * @type {Theme}
  */
 export default {
@@ -107,7 +106,5 @@ export default {
         app.component('StoryPage', StoryPage);
         app.component('ArgTypes', ArgTypes);
         app.component('LinkTo', LinkTo);
-        app.component('DesignToken', DesignToken);
-        app.component('TokenGrid', TokenGrid);
     },
 };

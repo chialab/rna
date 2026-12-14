@@ -106,6 +106,10 @@ export default defineConfig({
                         link: '/guide/vitepress-plugin-csf',
                     },
                     {
+                        text: 'vitepress-plugin-dtcg',
+                        link: '/guide/vitepress-plugin-dtcg',
+                    },
+                    {
                         text: 'vitest-axe',
                         link: '/guide/vitest-axe',
                     },

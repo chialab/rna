@@ -1,0 +1,41 @@
+import { Meta } from '@chialab/vitepress-plugin-csf/blocks';
+import { ColorMatrix, DesignToken, Token, TokenGrid, TokenTable } from '@chialab/vitepress-plugin-dtcg/blocks';
+
+<Meta title="Foundations/Colors" />
+
+# Colors
+
+<TokenGrid>
+    <DesignToken name="--fixture-primary" type="background">
+        <DesignToken name="--fixture-text" type="color" />
+    </DesignToken>
+    <DesignToken token="color.brand" />
+    <DesignToken name="--fixture-size" type="size" />
+    <DesignToken token="color.surface" type="color" />
+</TokenGrid>
+
+<TokenTable group="color" />
+
+<TokenGrid>
+    <DesignToken name="--fixture-easing" type="easing" />
+    <DesignToken name="--fixture-time" type="duration" />
+    <DesignToken name="--fixture-outline" type="outline" />
+    <DesignToken name="--fixture-space" type="gap" />
+    <DesignToken name="--fixture-space" type="padding" />
+    <DesignToken name="--fixture-space" type="margin" />
+    <DesignToken name="--fixture-columns" type="columns" />
+    <DesignToken name="--fixture-leading" type="line-height" />
+    <DesignToken name="--fixture-tracking" type="letter-spacing" />
+    <DesignToken name="--fixture-opacity" type="opacity" />
+    <DesignToken name="--fixture-stroke" type="stroke" />
+    <DesignToken name="--fixture-line" type="border-width" />
+    <DesignToken name="--fixture-breakpoint" type="breakpoint" />
+    <DesignToken name="--fixture-layer" type="z-index" />
+    <DesignToken name="--fixture-icon" type="icon" />
+</TokenGrid>
+
+<TokenTable names={['--fixture-size']} type="size" />
+
+<ColorMatrix text={['--fixture-text']} background={['--fixture-primary']} />
+
+The page is <Token name="--fixture-primary" type="color" /> and its brand <Token token="color.brand" /> one.

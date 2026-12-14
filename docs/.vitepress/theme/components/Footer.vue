@@ -29,7 +29,6 @@
         position: relative;
         z-index: var(--vp-z-index-footer);
         font-size: 0.8125rem;
-        padding: 0 1.5rem;
         background: oklch(0.145 0 0);
         color: oklch(0.705 0.015 286.067);
     }
@@ -39,7 +38,8 @@
         flex-wrap: wrap;
         justify-content: space-between;
         margin: 0 auto;
-        max-width: calc(var(--vp-layout-max-width) - 4rem);
+        gap: 1rem;
+        max-width: var(--vp-layout-max-width);
         padding-top: 1.5rem;
         padding-bottom: 1.5rem;
     }
@@ -80,11 +80,12 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        max-width: calc(var(--vp-layout-max-width) - 4rem);
+        gap: 0.25rem 1rem;
+        max-width: var(--vp-layout-max-width);
         margin: 0 auto;
-        padding-top: 1rem;
-        padding-bottom: 1rem;
+        padding: 1rem var(--vp-layout-padding);
         color: oklch(0.552 0.016 285.938);
-        border-top: 1px solid oklch(0.269 0 0);
+        /* The rule stays inside the padding, aligned with the content above. */
+        background: linear-gradient(oklch(0.269 0 0), oklch(0.269 0 0)) center top / calc(100% - 2 * var(--vp-layout-padding)) 1px no-repeat;
     }
 </style>

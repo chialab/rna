@@ -22,8 +22,7 @@
 .vp-csf-field:focus-visible,
 .vp-csf-switch:focus-visible,
 .vp-csf-color:focus-visible,
-.vp-csf-section-summary:focus-visible,
-.vp-csf-token-copy:focus-visible {
+.vp-csf-section-summary:focus-visible {
     outline: 2px solid var(--vp-c-brand-1);
     outline-offset: 2px;
 }
@@ -361,96 +360,6 @@ select.vp-csf-field {
 .vp-doc .vp-csf-argtypes table {
     display: table;
     width: 100%;
-}
-
-/* The design tokens. */
-.vp-csf-token-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: 1rem;
-    margin: 1rem 0;
-}
-
-.vp-csf-token-list {
-    display: grid;
-    gap: 0.75rem;
-    margin: 1rem 0;
-}
-
-.vp-csf-token {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 5rem;
-    border: 1px solid var(--vp-c-divider);
-    border-radius: 8px;
-    padding: 0.75rem;
-}
-
-.vp-csf-token-background {
-    justify-content: flex-end;
-    min-height: 7rem;
-    padding: 0;
-}
-
-.vp-csf-token-shadow,
-.vp-csf-token-radius {
-    border-color: var(--vp-c-text-3);
-}
-
-.vp-csf-token-bar {
-    width: var(--vp-csf-token);
-    height: 0.75rem;
-    border-radius: 2px;
-    background: var(--vp-c-brand-1);
-}
-
-.vp-doc .vp-csf-token-sample {
-    margin: 0;
-    font: inherit;
-    line-height: 1.4;
-}
-
-.vp-csf-token-caption,
-.vp-csf-token-plate {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    margin-top: auto;
-}
-
-.vp-csf-token-plate {
-    width: 100%;
-    border-top: 1px solid var(--vp-c-divider);
-    /* The corners of the card, inside its border: the background of the plate does not cover them. */
-    border-radius: 0 0 7px 7px;
-    padding: 0.5rem 0.75rem;
-    background: var(--vp-c-bg);
-}
-
-.vp-csf-token-copy {
-    max-width: 100%;
-    overflow: hidden;
-    border-radius: 4px;
-    padding: 0 0.25rem;
-    color: var(--vp-c-text-1);
-    font-family: var(--vp-font-family-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.5;
-    text-align: start;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: copy;
-}
-
-.vp-csf-token-caption .vp-csf-token-copy:last-child:not(:first-child),
-.vp-csf-token-plate .vp-csf-token-copy:last-child:not(:first-child) {
-    color: var(--vp-c-text-2);
-}
-
-.vp-csf-token-copy:hover {
-    background: var(--vp-c-default-soft);
 }
 
 /* A disclosure of a docs page (not a `::: details` container): framed, with the focus ring of VitePress. */

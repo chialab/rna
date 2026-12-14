@@ -5,13 +5,4 @@
  */
 
 export { definePreview } from '@chialab/vite-plugin-csf';
-export {
-    Alert,
-    ArgTypes,
-    Canvas,
-    CodeGroup,
-    DesignToken,
-    LinkTo,
-    Meta,
-    TokenGrid,
-} from '@chialab/vite-plugin-csf/markdown/blocks';
+export { Alert, ArgTypes, Canvas, CodeGroup, LinkTo, Meta } from '@chialab/vite-plugin-csf/markdown/blocks';

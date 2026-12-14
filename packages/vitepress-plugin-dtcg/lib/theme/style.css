@@ -1,0 +1,535 @@
+.vp-dtcg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.vp-dtcg-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.vp-dtcg-token {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 5rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    padding: 0.75rem;
+}
+
+.vp-dtcg-token-background {
+    min-height: 7rem;
+    padding: 0;
+}
+
+.vp-dtcg-token .vp-dtcg-token {
+    min-height: 0;
+    border: 0;
+    padding: 0.5rem;
+}
+
+.vp-dtcg-token-shadow {
+    background: var(--vp-c-bg-elv);
+}
+
+.vp-dtcg-token-radius {
+    border-color: var(--vp-c-text-3);
+}
+
+.vp-dtcg-bar {
+    height: var(--vp-dtcg-token);
+    border-radius: 2px;
+    background: var(--vp-c-brand-1);
+}
+
+.vp-doc .vp-dtcg-sample {
+    margin: 0;
+    font: inherit;
+    line-height: 1.4;
+}
+
+.vp-dtcg-caption,
+.vp-dtcg-plate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: auto;
+}
+
+.vp-dtcg-plate {
+    width: 100%;
+    border-top: 1px solid var(--vp-c-divider);
+    /* The corners of the card, inside its border: the background of the plate does not cover them. */
+    border-radius: 0 0 7px 7px;
+    padding: 0.5rem 0.75rem;
+    background: var(--vp-c-bg);
+}
+
+.vp-dtcg-token-family .vp-dtcg-caption,
+.vp-dtcg-token-size .vp-dtcg-caption,
+.vp-dtcg-token-weight .vp-dtcg-caption,
+.vp-dtcg-token-typography .vp-dtcg-caption {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 2rem;
+}
+
+.vp-dtcg-copyable {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.vp-dtcg-copy {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    border-radius: 4px;
+    padding: 0 0.25rem;
+    color: var(--vp-c-text-1);
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: copy;
+}
+
+/* A long value, like a gradient, does not stretch the cards of a grid or the rows of a table: the whole of it is copied. */
+.vp-dtcg-icon {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-top: 0.1875rem;
+}
+
+.vp-dtcg-grid .vp-dtcg-copy-text,
+.vp-dtcg-table td .vp-dtcg-copy-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+.vp-dtcg-copyable ~ .vp-dtcg-copyable .vp-dtcg-copy {
+    color: var(--vp-c-text-2);
+}
+
+.vp-dtcg-copy:hover {
+    background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+.vp-dtcg-copy:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+.vp-dtcg-copied,
+.vp-dtcg-note {
+    color: var(--vp-c-text-2);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.vp-dtcg-copied:not(:empty) {
+    margin-inline-start: 0.25rem;
+}
+
+.vp-dtcg-note {
+    display: block;
+    padding: 0 0.25rem;
+}
+
+.vp-doc .vp-dtcg-table th[scope='row'] {
+    text-align: start;
+    background: transparent;
+}
+
+.vp-dtcg-preview-color,
+.vp-dtcg-preview-gradient,
+.vp-dtcg-preview-shadow,
+.vp-dtcg-preview-border {
+    width: 3rem;
+    height: 2rem;
+    border-radius: 4px;
+}
+
+.vp-dtcg-preview-color,
+.vp-dtcg-preview-gradient,
+.vp-dtcg-preview-shadow {
+    border: 1px solid var(--vp-c-divider);
+}
+
+.vp-dtcg-preview-dimension {
+    max-width: 6rem;
+    height: 0.75rem;
+    border-radius: 2px;
+    background: var(--vp-c-brand-1);
+}
+
+.vp-dtcg-table .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.vp-dtcg-footer {
+    display: flex;
+    flex-direction: column;
+    order: 2;
+    /* The gap of the card would show a stripe of the swatch above the foot. */
+    margin-top: -0.5rem;
+    border-top: 1px solid var(--vp-c-divider);
+    border-radius: 0 0 7px 7px;
+    padding: 0.5rem 1rem;
+    color: var(--vp-c-text-1);
+    background: var(--vp-c-bg);
+    font-size: 0.75rem;
+}
+
+/* The cards nested in a swatch are above its plate, on its background: a text color is read on the color it goes with. */
+.vp-dtcg-token-background > .vp-dtcg-plate {
+    order: 1;
+}
+
+.vp-dtcg-token-background:has(> .vp-dtcg-footer) > .vp-dtcg-plate {
+    border-radius: 0;
+}
+
+/* A swatch without nested cards stays visible above a tall plate. */
+.vp-dtcg-token-background:has(> .vp-dtcg-plate:only-child) {
+    padding-top: 3.5rem;
+}
+
+/* The table scrolls, its names do not break. */
+.vp-dtcg-table th .vp-dtcg-copyable .vp-dtcg-copy {
+    white-space: nowrap;
+}
+
+.vp-dtcg-table td .vp-dtcg-copyable .vp-dtcg-copy {
+    min-width: 9rem;
+}
+
+/* A color token writes its name and its value in its color. */
+.vp-dtcg-token.vp-dtcg-token-color .vp-dtcg-copyable .vp-dtcg-copy,
+.vp-dtcg-token.vp-dtcg-token-color .vp-dtcg-copied {
+    color: inherit;
+}
+
+.vp-doc .vp-dtcg-token-line-height .vp-dtcg-sample {
+    line-height: inherit;
+}
+
+.vp-dtcg-probe {
+    position: absolute;
+    visibility: hidden;
+}
+
+.vp-dtcg-box {
+    display: block;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    border-radius: 2px;
+    background: var(--vp-c-bg-soft);
+    outline: 1px solid var(--vp-c-text-3);
+    outline-offset: -1px;
+}
+
+/* The space of a diagram is what is colored. */
+.vp-dtcg-gap,
+.vp-dtcg-padding,
+.vp-dtcg-margin {
+    align-self: flex-start;
+    background: color-mix(in srgb, var(--vp-c-brand-1) 35%, transparent);
+}
+
+.vp-dtcg-gap {
+    display: flex;
+    gap: var(--vp-dtcg-token);
+}
+
+.vp-dtcg-padding {
+    padding: var(--vp-dtcg-token);
+    outline: 1px solid var(--vp-c-text-3);
+}
+
+.vp-dtcg-margin {
+    display: flow-root;
+    outline: 1px dashed var(--vp-c-text-3);
+}
+
+.vp-dtcg-margin .vp-dtcg-box {
+    margin: var(--vp-dtcg-token);
+}
+
+.vp-dtcg-columns {
+    display: flex;
+    gap: 2px;
+}
+
+.vp-dtcg-columns .vp-dtcg-box {
+    flex: 1;
+    min-width: 0;
+    height: 3rem;
+}
+
+.vp-dtcg-ring {
+    align-self: flex-start;
+    margin: 0.5rem;
+    border-radius: 4px;
+    padding: 0.25rem 0.75rem;
+    background: var(--vp-c-bg-soft);
+    outline: var(--vp-dtcg-token);
+    outline-offset: var(--outline-offset, 2px);
+    font-size: 0.875rem;
+}
+
+.vp-dtcg-line-stroke {
+    border-top: 3px var(--vp-dtcg-token) var(--vp-c-text-1);
+}
+
+.vp-dtcg-line-border-width {
+    border-top: var(--vp-dtcg-token) solid var(--vp-c-text-1);
+}
+
+.vp-dtcg-checker {
+    background: repeating-conic-gradient(var(--vp-c-divider) 0 25%, transparent 0 50%) 0 0 / 1rem 1rem;
+}
+
+.vp-dtcg-checker .vp-dtcg-box {
+    height: 3rem;
+    background: var(--vp-c-brand-1);
+    outline: 0;
+    opacity: var(--vp-dtcg-token);
+}
+
+/* The breakpoints are on the same scale: a pixel of the bar is ten of the viewport. */
+.vp-dtcg-viewport {
+    width: calc(var(--vp-dtcg-token) / 10);
+    max-width: 100%;
+    height: 0.75rem;
+    border-radius: 2px;
+    background: var(--vp-c-brand-1);
+}
+
+.vp-dtcg-layers {
+    display: grid;
+    align-self: flex-start;
+    margin-bottom: 1rem;
+    font-size: 0.75rem;
+}
+
+.vp-dtcg-layers .vp-dtcg-box {
+    grid-area: 1 / 1;
+    width: 3rem;
+    height: 2rem;
+    text-align: center;
+    line-height: 2rem;
+}
+
+.vp-dtcg-layers .vp-dtcg-box:nth-child(2) {
+    translate: 0.5rem 0.5rem;
+}
+
+.vp-dtcg-layers .vp-dtcg-box:nth-child(3) {
+    translate: 1rem 1rem;
+}
+
+.vp-dtcg-glyph-icon {
+    width: var(--vp-dtcg-token);
+    height: var(--vp-dtcg-token);
+    fill: var(--vp-c-brand-1);
+}
+
+.vp-dtcg-curve {
+    align-self: flex-start;
+    width: 4rem;
+    fill: none;
+    stroke: var(--vp-c-brand-1);
+    stroke-width: 3;
+}
+
+.vp-dtcg-curve-frame {
+    stroke: var(--vp-c-divider);
+    stroke-width: 2;
+}
+
+.vp-dtcg-motion {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vp-dtcg-play {
+    border: 1px solid var(--vp-c-text-3);
+    border-radius: 4px;
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
+}
+
+.vp-dtcg-play:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+.vp-dtcg-track {
+    flex: 1;
+    min-width: 0;
+    height: 0.75rem;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--vp-c-default-soft);
+}
+
+.vp-dtcg-runner {
+    display: block;
+    width: 0.75rem;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--vp-c-brand-1);
+}
+
+.vp-dtcg-motion-easing .vp-dtcg-playing {
+    animation: vp-dtcg-move 1s var(--vp-dtcg-token) both;
+}
+
+.vp-dtcg-motion-transition .vp-dtcg-playing {
+    animation: vp-dtcg-move var(--vp-dtcg-token) both;
+}
+
+.vp-dtcg-motion-duration .vp-dtcg-playing {
+    animation: vp-dtcg-fill var(--vp-dtcg-token) linear both;
+}
+
+@keyframes vp-dtcg-move {
+    from {
+        margin-inline-start: 0;
+    }
+    to {
+        margin-inline-start: calc(100% - 0.75rem);
+    }
+}
+
+@keyframes vp-dtcg-fill {
+    from {
+        width: 0;
+    }
+    to {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vp-dtcg-motion {
+        display: none;
+    }
+}
+
+.vp-dtcg-specimen {
+    max-width: 14rem;
+    overflow: hidden;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.vp-dtcg-preview {
+    min-width: 8rem;
+}
+
+.vp-dtcg-preview-radius {
+    width: 3rem;
+    height: 2rem;
+    border: 1px solid var(--vp-c-text-3);
+}
+
+.vp-dtcg-pair {
+    display: block;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 4px;
+    padding: 0.5rem 1rem;
+    text-align: center;
+}
+
+.vp-dtcg-inline {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    vertical-align: bottom;
+}
+
+.vp-dtcg-swatch {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid var(--vp-c-text-3);
+    border-radius: 2px;
+}
+
+/* Hidden to the eye only, the value is read after the name. */
+.vp-dtcg-inline-value {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.vp-dtcg-inline:not(.vp-dtcg-inline-dismissed):hover .vp-dtcg-inline-value,
+.vp-dtcg-inline:not(.vp-dtcg-inline-dismissed):focus-within .vp-dtcg-inline-value {
+    bottom: 100%;
+    left: 0;
+    z-index: 10;
+    width: max-content;
+    max-width: 20rem;
+    height: auto;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+    color: var(--vp-c-text-1);
+    background: var(--vp-c-bg-elv);
+    box-shadow: var(--vp-shadow-2);
+    clip-path: none;
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.75rem;
+    white-space: normal;
+}
+
+.vp-dtcg-switch {
+    display: flex;
+    gap: 1.5rem;
+    margin: 1rem 0;
+    border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.vp-dtcg-switch button {
+    border-bottom: 2px solid transparent;
+    padding: 0.5rem 0;
+    color: var(--vp-c-text-2);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.vp-dtcg-switch button[aria-pressed='true'] {
+    border-bottom-color: var(--vp-c-brand-1);
+    color: var(--vp-c-text-1);
+}
+
+.vp-dtcg-switch button:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}

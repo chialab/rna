@@ -1,0 +1,18 @@
+:root {
+    --fixture-primary: #036;
+    --fixture-text: #fff;
+    --fixture-size: calc(1.25 * 1rem);
+    --fixture-easing: ease-out;
+    --fixture-time: 250ms;
+    --fixture-outline: 2px solid #036;
+    --fixture-space: 0.5rem;
+    --fixture-columns: 4;
+    --fixture-leading: 2;
+    --fixture-tracking: 0.1em;
+    --fixture-opacity: 0.5;
+    --fixture-stroke: dashed;
+    --fixture-line: 4px;
+    --fixture-breakpoint: 640px;
+    --fixture-layer: 10;
+    --fixture-icon: 1.5rem;
+}

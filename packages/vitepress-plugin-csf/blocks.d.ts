@@ -34,10 +34,6 @@ export declare function Canvas(props: { of?: object }): unknown;
 export declare function ArgTypes(props: { of?: string }): unknown;
 /** `<LinkTo kind="Forms/Button" story="Primary">…</LinkTo>`: a link to a docs page or to a story. */
 export declare function LinkTo(props: { kind?: string; story?: string; children?: unknown }): unknown;
-/** `<DesignToken name="--color-primary" type="background" />`: a design token. */
-export declare function DesignToken(props: { name: string; type?: string; value?: string }): unknown;
-/** `<TokenGrid>…</TokenGrid>`: the design tokens of a group, in a grid or in a list. */
-export declare function TokenGrid(props: { list?: boolean; children?: unknown }): unknown;
 /** A code group of the page. */
 export declare function CodeGroup(props: { items: string }): unknown;
 /** An alert of the page: a note, a tip, a warning. */

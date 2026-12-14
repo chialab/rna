@@ -1,0 +1,14 @@
+{
+    "version": "2025.10",
+    "sets": { "base": { "sources": [{ "$ref": "base.tokens.json" }] } },
+    "modifiers": {
+        "theme": {
+            "default": "light",
+            "contexts": {
+                "light": [{ "$ref": "light.tokens.json" }],
+                "dark": [{ "$ref": "dark.tokens.json" }]
+            }
+        }
+    },
+    "resolutionOrder": [{ "$ref": "#/sets/base" }, { "$ref": "#/modifiers/theme" }]
+}

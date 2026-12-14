@@ -6,7 +6,7 @@ const browserTests = 'packages/*/test/**/*.browser.spec.{js,ts,tsx}';
  * The tests that build and serve a whole VitePress site, in a browser: they run alone, after the others, so they do not
  * slow down the tests with short timeouts that run alongside them (on the runners of Windows, above all).
  */
-const siteTests = 'packages/vitepress-plugin-csf/test/site.spec.js';
+const siteTests = 'packages/vitepress-plugin-{csf,dtcg}/test/site.spec.js';
 
 export default defineConfig({
     test: {

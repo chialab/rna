@@ -1,0 +1,31 @@
+{
+    "color": {
+        "$type": "color",
+        "blue": {
+            "100": { "$value": { "colorSpace": "srgb", "components": [0.8, 0.9, 1] } },
+            "900": { "$value": { "colorSpace": "srgb", "components": [0, 0.2, 0.4] } }
+        },
+        "fade": {
+            "$type": "gradient",
+            "$value": [
+                { "color": "{color.blue.100}", "position": 0 },
+                { "color": "{color.blue.900}", "position": 1 }
+            ]
+        },
+        "brand": { "$value": "{color.blue.900}", "$description": "Primary | actions" },
+        "legacy": { "$value": "{color.blue.100}", "$deprecated": "Use color.brand." }
+    },
+    "space": { "$type": "dimension", "md": { "$value": { "value": 1, "unit": "rem" } } },
+    "type": {
+        "$type": "typography",
+        "body": {
+            "$value": {
+                "fontFamily": ["Inter", "sans-serif"],
+                "fontSize": { "value": 1, "unit": "rem" },
+                "fontWeight": 400,
+                "letterSpacing": { "value": 0, "unit": "px" },
+                "lineHeight": 1.5
+            }
+        }
+    }
+}

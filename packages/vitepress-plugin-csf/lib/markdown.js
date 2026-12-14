@@ -112,18 +112,3 @@ export const CodeGroup = ({ items }) => {
  */
 export const LinkTo = ({ kind = '', story, children }) =>
     `<LinkTo kind="${attribute(kind)}"${story ? ` story="${attribute(story)}"` : ''}>${renderToString(children).trim()}</LinkTo>`;
-
-/**
- * `<DesignToken name="--color-primary" type="background" />`: the card of a design token (`<DesignToken>` of the
- * theme).
- * @param {{ name: string; type?: string; value?: string }} props
- */
-export const DesignToken = ({ name, type, value }) =>
-    `<DesignToken name="${attribute(name)}"${type ? ` type="${attribute(type)}"` : ''}${value ? ` value="${attribute(value)}"` : ''} />`;
-
-/**
- * `<TokenGrid list>`: a grid (or a list) of design tokens (`<TokenGrid>` of the theme).
- * @param {{ list?: boolean; children?: Children }} props
- */
-export const TokenGrid = ({ list, children }) =>
-    `\n<TokenGrid${list ? ' list' : ''}>\n${renderToString(children).trim()}\n</TokenGrid>\n`;

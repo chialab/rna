@@ -134,6 +134,9 @@
       "path": "./packages/vitepress-plugin-csf"
     },
     {
+      "path": "./packages/vitepress-plugin-dtcg"
+    },
+    {
       "path": "./packages/vitest-axe"
     },
     {

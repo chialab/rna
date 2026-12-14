@@ -357,9 +357,21 @@ select.vp-csf-field {
     margin-top: 1.5rem;
 }
 
+/* The tables scroll on their own, like the other tables of the docs: they never widen the page. */
 .vp-doc .vp-csf-argtypes table {
-    display: table;
+    display: block;
     width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.vp-doc .vp-csf-argtypes th,
+.vp-doc .vp-csf-argtypes td {
+    min-width: 7rem;
+}
+
+.vp-doc .vp-csf-argtypes td:nth-child(2) {
+    min-width: 12rem;
 }
 
 /* A disclosure of a docs page (not a `::: details` container): framed, with the focus ring of VitePress. */

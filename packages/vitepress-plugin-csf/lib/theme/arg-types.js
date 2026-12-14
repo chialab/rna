@@ -53,42 +53,60 @@ export default defineComponent({
                     const defaults = section.items.some((item) => item.default !== undefined);
                     return h('section', [
                         h('h4', { id: `api-${props.of}-${section.id}` }, section.title),
-                        h('table', [
-                            h('thead', [
-                                h('tr', [
-                                    h('th', 'Name'),
-                                    h('th', 'Description'),
-                                    typed ? h('th', section.id === 'methods' ? 'Signature' : 'Type') : null,
-                                    defaults ? h('th', 'Default') : null,
-                                ]),
-                            ]),
-                            h(
-                                'tbody',
-                                section.items.map((/** @type {ReferenceItem} */ item) =>
-                                    h('tr', [
-                                        h('td', [
-                                            h('code', item.name),
-                                            section.id === 'states' && item.attribute && item.attribute !== item.name
-                                                ? h('span', { class: 'vp-csf-muted' }, [
-                                                      ' (',
-                                                      h('code', item.attribute),
-                                                      ')',
-                                                  ])
-                                                : null,
-                                            item.deprecated ? h(VPBadge, { type: 'danger', text: 'deprecated' }) : null,
+                        h(
+                            'div',
+                            {
+                                class: 'vp-csf-argtypes-scroll',
+                                role: 'region',
+                                'aria-label': section.title,
+                                tabindex: 0,
+                            },
+                            [
+                                h('table', [
+                                    h('thead', [
+                                        h('tr', [
+                                            h('th', 'Name'),
+                                            h('th', 'Description'),
+                                            typed ? h('th', section.id === 'methods' ? 'Signature' : 'Type') : null,
+                                            defaults ? h('th', 'Default') : null,
                                         ]),
-                                        h(
-                                            'td',
-                                            `${item.description ?? ''}${typeof item.deprecated === 'string' ? ` ${item.deprecated}` : ''}`
-                                        ),
-                                        typed ? h('td', item.type ? h('code', item.type) : '-') : null,
-                                        defaults
-                                            ? h('td', item.default !== undefined ? h('code', item.default) : '-')
-                                            : null,
-                                    ])
-                                )
-                            ),
-                        ]),
+                                    ]),
+                                    h(
+                                        'tbody',
+                                        section.items.map((/** @type {ReferenceItem} */ item) =>
+                                            h('tr', [
+                                                h('td', [
+                                                    h('code', item.name),
+                                                    section.id === 'states' &&
+                                                    item.attribute &&
+                                                    item.attribute !== item.name
+                                                        ? h('span', { class: 'vp-csf-muted' }, [
+                                                              ' (',
+                                                              h('code', item.attribute),
+                                                              ')',
+                                                          ])
+                                                        : null,
+                                                    item.deprecated
+                                                        ? h(VPBadge, { type: 'danger', text: 'deprecated' })
+                                                        : null,
+                                                ]),
+                                                h(
+                                                    'td',
+                                                    `${item.description ?? ''}${typeof item.deprecated === 'string' ? ` ${item.deprecated}` : ''}`
+                                                ),
+                                                typed ? h('td', item.type ? h('code', item.type) : '-') : null,
+                                                defaults
+                                                    ? h(
+                                                          'td',
+                                                          item.default !== undefined ? h('code', item.default) : '-'
+                                                      )
+                                                    : null,
+                                            ])
+                                        )
+                                    ),
+                                ]),
+                            ]
+                        ),
                     ]);
                 })
             );

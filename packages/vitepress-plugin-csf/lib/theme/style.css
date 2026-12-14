@@ -357,12 +357,22 @@ select.vp-csf-field {
     margin-top: 1.5rem;
 }
 
-/* The tables scroll on their own, like the other tables of the docs: they never widen the page. */
-.vp-doc .vp-csf-argtypes table {
-    display: block;
-    width: 100%;
+/* The wide tables scroll in their wrapper, like the other tables of the docs: they never widen the page. */
+.vp-csf-argtypes-scroll {
+    margin: 16px 0;
     max-width: 100%;
     overflow-x: auto;
+}
+
+.vp-csf-argtypes-scroll:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+.vp-doc .vp-csf-argtypes table {
+    display: table;
+    width: 100%;
+    margin: 0;
 }
 
 .vp-doc .vp-csf-argtypes th,

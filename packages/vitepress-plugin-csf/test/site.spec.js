@@ -171,7 +171,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await expect(framed.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Framed');
             await tab.getByRole('link', { name: 'Open Primary Action' }).click();
             await tab.waitForURL('**/components/fixture/button/primary-action.html');
-            await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
+            await tab.frameLocator('.vp-csf-frame > iframe').locator('button').waitFor({ timeout: 10_000 });
             expect(errors).toEqual([]);
         });
 
@@ -197,7 +197,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
 
         it('shows a story in a frame, with its controls in the address of the page', async () => {
             const { tab, errors } = await page('/components/fixture/button/danger.html');
-            const frame = tab.frameLocator('iframe.vp-csf-frame');
+            const frame = tab.frameLocator('.vp-csf-frame > iframe');
             await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Delete');
             const control = tab.getByLabel('label', { exact: true });
             await expect(control.inputValue()).resolves.toBe('Delete');
@@ -230,7 +230,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
 
         it('shows the tools of the configuration, in a panel that collapses', async () => {
             const { tab, errors } = await page('/components/fixture/button/danger.html');
-            await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
+            await tab.frameLocator('.vp-csf-frame > iframe').locator('button').waitFor({ timeout: 10_000 });
             const panel = tab.locator('#vp-csf-panel');
             await expect(panel.getByLabel('Viewport').count()).resolves.toBe(1);
             await expect(panel.getByLabel('Theme').count()).resolves.toBe(1);
@@ -277,7 +277,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
 
         it('checks the accessibility of a story', async () => {
             const { tab, errors } = await page('/components/fixture/button/danger.html');
-            await tab.frameLocator('iframe.vp-csf-frame').locator('button').waitFor({ timeout: 10_000 });
+            await tab.frameLocator('.vp-csf-frame > iframe').locator('button').waitFor({ timeout: 10_000 });
             // Closed by default: its actions are at the end of its content.
             const section = tab.locator('.vp-csf-section', { hasText: 'Accessibility' });
             await section.locator('summary').click();
@@ -298,7 +298,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
 
         it('opens the page of the story of a link of the sidebar, with its component open', async () => {
             const { tab, errors } = await page('/components/fixture/button/danger.html');
-            const frame = tab.frameLocator('iframe.vp-csf-frame');
+            const frame = tab.frameLocator('.vp-csf-frame > iframe');
             await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Delete');
             const sidebar = tab.locator('.VPSidebar');
             const active = sidebar.locator('.is-active > .item > a');

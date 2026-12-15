@@ -74,7 +74,7 @@ The `type` of a card, or of a table, is one of:
 
 A card of a DTCG token takes its type from the `$type` of the token. A `dimension` is shown as `spacing` and a `number` has no preview: set `type` for the others, such as `radius` or `line-height`.
 
-A card also shows what the browser computes: the pixels of a length, and, at the foot of a `background` card with a `color` card nested in it, the contrast of the two colors with the level of WCAG it reaches.
+On a `background` card the value is not written: a button with an icon, next to the name, copies it, and its title is the value. A card also shows what the browser computes: the pixels of a length, and, for a `color` card nested in a `background` card, the contrast of the two colors. The swatch shows a sample of the text, and the row of the text token has an icon of success (AA reached) or failure on the line of its name; the ratio and the level of WCAG are read on hover and focus, and `Escape` dismisses it.
 
 Tokens are listed in the order they are written in the files, and sRGB colors are shown in hexadecimal when that is exact.
 

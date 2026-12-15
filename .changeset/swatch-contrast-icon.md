@@ -1,0 +1,5 @@
+---
+"@chialab/vitepress-plugin-dtcg": patch
+---
+
+Change the swatch card of a `background` design token with `color` tokens nested in it. Before, the contrast of each text color was written in full in a footer at the bottom of the card, and the nested text cards were painted on the swatch. Now the swatch shows a sample ("Ag") of every text color, and each text color is a row under the name of the swatch: its name, an icon of success or failure of the contrast on the same line, and the button to copy the value. The icon says whether the pair reaches AA for normal text, and the ratio with the WCAG level (`12.6:1, AAA`) is not written: it is shown on hover and focus, until `Escape` dismisses it. A grid with swatches has cards at least 12rem wide, so that the names of the colors fit. On a swatch the value is not written: a second button with an icon, next to the name, copies it (`Copy value`, with the value as its title); the name is copied by a click on it, which underlines it on hover. The footer (`vp-dtcg-footer`) and the `swatchContrastsOf` helper are gone.

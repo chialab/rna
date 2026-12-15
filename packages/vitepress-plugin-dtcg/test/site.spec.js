@@ -55,7 +55,7 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
         });
         const tab = await context.newPage();
         await tab.goto(url);
-        await tab.locator('.vp-dtcg-token', { hasText: '#036' }).first().waitFor({ timeout: 10_000 });
+        await tab.locator('.vp-dtcg-row').first().waitFor({ timeout: 10_000 });
         return tab;
     };
 
@@ -66,16 +66,35 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
         await tab.locator('button.VPSwitchAppearance').first().click();
         await surface.getByText('#000000').waitFor();
         await tab.evaluate(() => document.documentElement.style.setProperty('--fixture-primary', '#f00'));
-        await tab.getByRole('button', { name: '#f00' }).waitFor();
+        await tab.getByRole('button', { name: 'Copy value #f00' }).waitFor();
         await tab.context().close();
     });
 
-    it('shows the contrast of a text color with its swatch, and the pixels of a length', async () => {
+    it('shows the contrast of a text color with its swatch as an icon, and the pixels of a length', async () => {
         const tab = await open();
-        await tab.getByText('Contrast 12.6:1, AAA').waitFor();
+        const row = tab.locator('.vp-dtcg-row').first();
+        await row.locator('.vp-dtcg-status-pass').waitFor();
+        await row.getByRole('img', { name: 'Contrast 12.6:1, AAA' }).waitFor();
         await tab.getByText('= 20px').waitFor();
         await tab.evaluate(() => document.documentElement.style.setProperty('--fixture-text', '#047'));
-        await tab.locator('.vp-dtcg-footer').getByText('fails AA').waitFor();
+        await row.locator('.vp-dtcg-status-fail').waitFor();
+        await row.getByRole('img', { name: /fails AA/ }).waitFor();
+        await tab.context().close();
+    });
+
+    it('shows the result of the contrast on hover and focus until it is dismissed', async () => {
+        const tab = await open();
+        const badge = tab.locator('.vp-dtcg-row .vp-dtcg-status').first();
+        const tip = badge.locator('.vp-dtcg-status-tip');
+        const opacity = () => tip.evaluate((element) => getComputedStyle(element).opacity);
+        expect(await opacity()).toBe('0');
+        await badge.hover();
+        expect(await opacity()).toBe('1');
+        await tab.keyboard.press('Escape');
+        await badge.focus();
+        expect(await opacity()).toBe('1');
+        await tab.keyboard.press('Escape');
+        expect(await opacity()).toBe('0');
         await tab.context().close();
     });
 
@@ -124,6 +143,16 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
         await tab.context().close();
     });
 
+    it('copies the value of a swatch with a button, instead of writing it', async () => {
+        const tab = await open();
+        const swatch = tab.locator('.vp-dtcg-token-background').first();
+        expect(await swatch.locator('.vp-dtcg-plate').innerText()).not.toContain('#036');
+        await swatch.getByRole('button', { name: 'Copy value #036' }).click();
+        await tab.getByRole('status').filter({ hasText: 'Copied' }).waitFor();
+        expect(await tab.evaluate(() => navigator.clipboard.readText())).toBe('#036');
+        await tab.context().close();
+    });
+
     it('copies a name and announces it', async () => {
         const tab = await open();
         await tab.getByRole('button', { name: '--fixture-text', exact: true }).first().click();
@@ -132,19 +161,10 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
         await tab.context().close();
     });
 
-    it('keeps the foot of a swatch inside the rounded corners of its card', async () => {
+    it('keeps the rows of the texts inside the rounded corners of the swatch card', async () => {
         const tab = await open();
-        await tab.locator('.vp-dtcg-footer').first().waitFor();
-        const gap = await tab
-            .locator('.vp-dtcg-token-background')
-            .first()
-            .evaluate((element) => {
-                const rectOf = (/** @type {string} */ part) =>
-                    /** @type {Element} */ (element.querySelector(`:scope > .vp-dtcg-${part}`)).getBoundingClientRect();
-                return rectOf('footer').top - rectOf('plate').bottom;
-            });
-        expect(gap).toBe(0);
-        const [radius, border, plate, foot] = await tab
+        await tab.locator('.vp-dtcg-row').first().waitFor();
+        const [radius, border, plate, row] = await tab
             .locator('.vp-dtcg-token-background')
             .first()
             .evaluate((element) => {
@@ -152,9 +172,7 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
                 const inner = getComputedStyle(
                     /** @type {Element} */ (element.querySelector(':scope > .vp-dtcg-plate'))
                 );
-                const last = getComputedStyle(
-                    /** @type {Element} */ (element.querySelector(':scope > .vp-dtcg-footer'))
-                );
+                const last = getComputedStyle(/** @type {Element} */ (element.querySelector(':scope > .vp-dtcg-row')));
                 return [
                     Number.parseFloat(style.borderBottomLeftRadius),
                     Number.parseFloat(style.borderBottomWidth),
@@ -163,7 +181,7 @@ describe('a VitePress site with design tokens', { timeout: 60_000 }, () => {
                 ];
             });
         expect(plate).toEqual(['0px', '0px', '0px']);
-        expect(foot).toEqual([`${radius - border}px`, `${radius - border}px`]);
+        expect(row).toEqual([`${radius - border}px`, `${radius - border}px`]);
         await tab.context().close();
     });
 });

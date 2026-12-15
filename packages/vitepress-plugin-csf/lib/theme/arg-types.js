@@ -77,7 +77,7 @@ export default defineComponent({
                                             h('tr', [
                                                 h('td', [
                                                     h('code', item.name),
-                                                    item.attribute
+                                                    item.attribute && item.attribute !== item.name
                                                         ? h('span', { class: 'vp-csf-muted' }, [
                                                               ' ',
                                                               h('code', `[${item.attribute}]`),

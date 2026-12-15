@@ -23,7 +23,7 @@ function bullet(section, item) {
     const meta = [item.default !== undefined ? `default: ${inlineCode(item.default)}` : '', deprecated]
         .filter(Boolean)
         .join(', ');
-    const attribute = item.attribute ? ` ${inlineCode(`[${item.attribute}]`)}` : '';
+    const attribute = item.attribute && item.attribute !== item.name ? ` ${inlineCode(`[${item.attribute}]`)}` : '';
     return `- **${item.name}**${attribute}${item.type ? ` ${inlineCode(item.type)}` : ''}${meta ? ` (${meta})` : ''}${description}`;
 }
 

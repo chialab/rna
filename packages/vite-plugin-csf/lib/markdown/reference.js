@@ -7,11 +7,8 @@ import { inlineCode } from './utils.js';
 /** The sections of the methods: their type is their signature, after their name. */
 const METHODS = new Set(['methods', 'static-methods']);
 
-/** The sections whose items name their attribute when it is not their name: the states (`:loading`). */
-const WITH_ATTRIBUTE = new Set(['states']);
-
 /**
- * `- **name** \`type\` (attribute: \`x\`, default: \`x\`, deprecated: why) — description`
+ * `- **name** \`[attribute]\` \`type\` (default: \`x\`, deprecated: why) — description`
  * @param {ReferenceSection} section
  * @param {ReferenceItem} item
  * @returns {string}
@@ -23,16 +20,11 @@ function bullet(section, item) {
     if (METHODS.has(section.id)) {
         return `- **${item.name}${item.type ? inlineCode(item.type) : ''}**${deprecated ? ` (${deprecated})` : ''}${description}`;
     }
-    const attribute =
-        WITH_ATTRIBUTE.has(section.id) && item.attribute && item.attribute !== item.name ? item.attribute : undefined;
-    const meta = [
-        attribute ? `attribute: ${inlineCode(attribute)}` : '',
-        item.default !== undefined ? `default: ${inlineCode(item.default)}` : '',
-        deprecated,
-    ]
+    const meta = [item.default !== undefined ? `default: ${inlineCode(item.default)}` : '', deprecated]
         .filter(Boolean)
         .join(', ');
-    return `- **${item.name}**${item.type ? ` ${inlineCode(item.type)}` : ''}${meta ? ` (${meta})` : ''}${description}`;
+    const attribute = item.attribute ? ` ${inlineCode(`[${item.attribute}]`)}` : '';
+    return `- **${item.name}**${attribute}${item.type ? ` ${inlineCode(item.type)}` : ''}${meta ? ` (${meta})` : ''}${description}`;
 }
 
 /**

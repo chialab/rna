@@ -40,14 +40,14 @@ describe('the markdown of the API of an element', () => {
         expect(markdown.startsWith('\n\n### Element: `<dna-ajax>`\n\nAn ajax view.\n\n#### Properties\n')).toBe(true);
     });
 
-    it('names the attribute of a state when it is not its name', () => {
+    it('names the attribute of a state in square brackets, after its name', () => {
         expect(markdown).toContain(
-            '#### States\n\n- **loading** `boolean` (attribute: `:loading`, default: `false`) — The loading state.\n- **busy** (deprecated: Use loading.)\n'
+            '#### States\n\n- **loading** `[:loading]` `boolean` (default: `false`) — The loading state.\n- **busy** `[busy]` (deprecated: Use loading.)\n'
         );
     });
 
-    it('writes the properties without their attribute, and the methods with their signature', () => {
-        expect(markdown).toContain('- **base** `string` — The base url.\n');
+    it('writes the properties with their attribute, and the methods with their signature', () => {
+        expect(markdown).toContain('- **base** `[base]` `string` — The base url.\n');
         expect(markdown).toContain('- **navigate`(url: string): void`**');
     });
 });

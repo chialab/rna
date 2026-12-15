@@ -77,13 +77,10 @@ export default defineComponent({
                                             h('tr', [
                                                 h('td', [
                                                     h('code', item.name),
-                                                    section.id === 'states' &&
-                                                    item.attribute &&
-                                                    item.attribute !== item.name
+                                                    item.attribute
                                                         ? h('span', { class: 'vp-csf-muted' }, [
-                                                              ' (',
-                                                              h('code', item.attribute),
-                                                              ')',
+                                                              ' ',
+                                                              h('code', `[${item.attribute}]`),
                                                           ])
                                                         : null,
                                                     item.deprecated

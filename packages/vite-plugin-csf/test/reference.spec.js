@@ -36,7 +36,11 @@ const manifest = {
                         },
                         { kind: 'method', name: 'create', static: true },
                     ],
-                    attributes: [{ name: 'open', type: { text: 'boolean' } }, { name: ':busy' }],
+                    attributes: [
+                        { name: 'open', type: { text: 'boolean' } },
+                        { name: ':busy' },
+                        { name: 'theme', type: { text: 'string' }, description: 'Not linked to a property.' },
+                    ],
                     events: [{ name: 'change', type: { text: 'CustomEvent' }, description: 'Fired on change.' }],
                     slots: [{ name: '', description: 'Content.' }, { name: 'icon' }],
                     cssProperties: [{ name: '--foo-color', default: 'red' }],
@@ -64,7 +68,7 @@ describe('buildReferenceIndex', () => {
     });
 
     it('lists attributes, methods with their signature, events, slots and CSS', () => {
-        expect(section('attributes')?.items.map((item) => item.name)).toEqual(['open']);
+        expect(section('attributes')?.items.map((item) => item.name)).toEqual(['theme']);
         expect(section('methods')?.items[0]).toMatchObject({ name: 'toggle', type: '(force?: boolean): void' });
         expect(section('static-methods')?.items.map((item) => item.name)).toEqual(['create']);
         expect(section('events')?.items[0]).toMatchObject({ name: 'change', type: 'CustomEvent' });
@@ -78,6 +82,15 @@ describe('buildReferenceIndex', () => {
             { name: 'busy', type: 'boolean', default: 'false', description: 'The busy state.', attribute: ':busy' },
         ]);
         expect(reference?.sections.map((item) => item.id).slice(0, 3)).toEqual(['properties', 'states', 'attributes']);
+    });
+
+    it('leaves the attributes of the properties out of the attributes, and the section when they are all linked', () => {
+        const linked = structuredClone(manifest);
+        const declaration = linked.modules[0].declarations[0];
+        declaration.attributes = declaration.attributes.filter((attribute) => attribute.name !== 'theme');
+        const sections = buildReferenceIndex(linked)['dna-foo']?.sections ?? [];
+        expect(sections.find((item) => item.id === 'attributes')).toBeUndefined();
+        expect(sections.find((item) => item.id === 'properties')?.items[0]).toMatchObject({ attribute: 'open' });
     });
 
     it('leaves empty sections out', () => {

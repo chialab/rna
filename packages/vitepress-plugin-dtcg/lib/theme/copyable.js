@@ -25,7 +25,6 @@ export const Copyable = defineComponent({
     name: 'DtcgCopyable',
     props: {
         text: { type: String, required: true },
-        /** A button with the icon only, for a value that is not written on the card: it is the title of the button. */
         value: { type: Boolean, default: false },
     },
     setup(props) {

@@ -387,10 +387,13 @@ select.vp-csf-field {
 /* The stories of the docs pages. */
 .vp-csf-canvas {
     --vp-csf-radius: 8px;
-    position: relative;
     margin: 1rem 0;
     border: 1px solid var(--vp-c-divider);
     border-radius: 8px;
+}
+
+.vp-csf-canvas.vp-csf-loading {
+    position: relative;
 }
 
 .vp-csf-canvas.vp-csf-loading::after {
@@ -399,12 +402,12 @@ select.vp-csf-field {
 
 .vp-csf-canvas-stage {
     border-radius: 7px 7px 0 0;
-    overflow: hidden;
 }
 
 .vp-csf-canvas-story {
     padding: 1.5rem;
     background: var(--vp-c-bg);
+    border-radius: inherit;
 }
 
 .vp-csf-canvas-frame {
@@ -413,6 +416,7 @@ select.vp-csf-field {
     min-height: 4rem;
     border: 0;
     background: var(--vp-c-bg);
+    border-radius: inherit;
 }
 
 .vp-doc .vp-csf-canvas-open {

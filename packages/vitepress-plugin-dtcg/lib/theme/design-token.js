@@ -8,10 +8,21 @@ import { useComputed } from './page.js';
 import { LENGTHS, previewOf, SAMPLE, styleOf, TYPES, TYPOGRAPHY } from './previews.js';
 
 /**
+ * @import { InjectionKey, Ref } from 'vue'
  * @import { TokenType } from './previews.js'
  */
 
-/** The swatch that a color card is nested in, and the colors of the texts nested in it. */
+/**
+ * @typedef {object} Swatch
+ * @property {Ref<HTMLElement | undefined>} card The element of the card.
+ * @property {(() => string | undefined)[]} texts The CSS colors of the texts nested in it.
+ * @property {() => TokenType | undefined} type How the card is shown.
+ */
+
+/**
+ * The swatch that a color card is nested in, and the colors of the texts nested in it.
+ * @type {InjectionKey<Swatch>}
+ */
 const SWATCH = Symbol('dtcg-swatch');
 
 /**
@@ -58,7 +69,8 @@ export const DesignToken = defineComponent({
                 computed.value = getComputedStyle(card.value).getPropertyValue(props.name).trim();
             }
             pixels.value = pixelsOf(card.value, typeOf());
-            contrast.value = nestedIn() ? contrastIn(card.value, nestedIn()) : undefined;
+            const swatchCard = nestedIn();
+            contrast.value = swatchCard ? contrastIn(card.value, swatchCard) : undefined;
         };
         const { isDark } = useComputed(read);
         provide(SWATCH, { card, texts, type: typeOf });

@@ -5,6 +5,11 @@
     margin: 1rem 0;
 }
 
+/* The names of the colors in a swatch are on one line, with its icons: they need a wider card. */
+.vp-dtcg-grid:has(> .vp-dtcg-token-background) {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
 .vp-dtcg-list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -23,6 +28,7 @@
 }
 
 .vp-dtcg-token-background {
+    gap: 0;
     min-height: 7rem;
     border-color: var(--vp-c-border);
     padding: 0;
@@ -185,32 +191,117 @@
     white-space: nowrap;
 }
 
-.vp-dtcg-footer {
+.vp-dtcg-specimen-area {
     display: flex;
-    flex-direction: column;
-    order: 2;
-    /* The gap of the card would show a stripe of the swatch above the foot. */
-    margin-top: -0.5rem;
-    border-top: 1px solid var(--vp-c-divider);
-    border-radius: 0 0 7px 7px;
-    padding: 0.5rem 1rem;
-    color: var(--vp-c-text-1);
-    background: var(--vp-c-bg);
-    font-size: 0.75rem;
+    /* The swatch takes the height that the cards of a row do not need. */
+    flex: 1;
+    align-items: center;
+    justify-content: space-evenly;
+    min-height: 4.5rem;
+    border-radius: 7px 7px 0 0;
 }
 
-/* The cards nested in a swatch are above its plate, on its background: a text color is read on the color it goes with. */
+.vp-dtcg-specimen-text {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+/* The plate and the rows of the texts are on the page, under the swatch: the corners of the card, inside its border. */
 .vp-dtcg-token-background > .vp-dtcg-plate {
-    order: 1;
-}
-
-.vp-dtcg-token-background:has(> .vp-dtcg-footer) > .vp-dtcg-plate {
     border-radius: 0;
 }
 
-/* A swatch without nested cards stays visible above a tall plate. */
-.vp-dtcg-token-background:has(> .vp-dtcg-plate:only-child) {
-    padding-top: 3.5rem;
+.vp-dtcg-token-background > :last-child:not(.vp-dtcg-specimen-area) {
+    border-radius: 0 0 7px 7px;
+}
+
+.vp-dtcg-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border-top: 1px solid var(--vp-c-divider);
+    padding: 0.5rem 0.75rem;
+    color: var(--vp-c-text-1);
+    background: var(--vp-c-bg);
+}
+
+.vp-dtcg-row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.vp-dtcg-names {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+}
+
+/* The button of a value is an icon, next to the name. */
+.vp-dtcg-copy-value {
+    color: var(--vp-c-text-3);
+}
+
+.vp-dtcg-copy-value .vp-dtcg-icon {
+    margin-top: 0.1875rem;
+}
+
+.vp-dtcg-status {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-inline: 0.25rem;
+    border-radius: 50%;
+    color: var(--vp-c-bg);
+    cursor: help;
+}
+
+.vp-dtcg-status svg {
+    width: 0.5rem;
+    height: 0.5rem;
+}
+
+.vp-dtcg-status-pass {
+    background: var(--vp-c-green-1);
+}
+
+.vp-dtcg-status-fail {
+    background: var(--vp-c-red-1);
+}
+
+.vp-dtcg-status:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+.vp-dtcg-status-tip {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.375rem);
+    z-index: 10;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 4px;
+    padding: 0.125rem 0.5rem;
+    color: var(--vp-c-text-1);
+    background: var(--vp-c-bg-elv);
+    box-shadow: var(--vp-shadow-2);
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.vp-dtcg-status:not(.vp-dtcg-status-dismissed):hover .vp-dtcg-status-tip,
+.vp-dtcg-status:not(.vp-dtcg-status-dismissed):focus .vp-dtcg-status-tip {
+    opacity: 1;
 }
 
 /* The table scrolls, its names do not break. */
@@ -508,4 +599,33 @@
     font-family: var(--vp-font-family-mono);
     font-size: 0.75rem;
     white-space: normal;
+}
+
+/* On a swatch only the button of the value has an icon, at the end of the line: a name is copied by a click on it. */
+.vp-dtcg-token-background .vp-dtcg-copy:not(.vp-dtcg-copy-value) .vp-dtcg-icon {
+    display: none;
+}
+
+/* A name is on one line, with an ellipsis: the whole of it is the title of its button, on hover. */
+.vp-dtcg-names .vp-dtcg-copyable:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.vp-dtcg-names .vp-dtcg-copyable:first-child .vp-dtcg-copy {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.vp-dtcg-grid .vp-dtcg-names .vp-dtcg-copy-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vp-dtcg-token-background .vp-dtcg-copy:not(.vp-dtcg-copy-value):hover .vp-dtcg-copy-text {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
 }

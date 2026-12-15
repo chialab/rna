@@ -33,16 +33,6 @@ export function contrastIn(text, swatch) {
 }
 
 /**
- * The contrasts of the text colors nested in a swatch.
- * @param {Element} card
- */
-export function swatchContrastsOf(card) {
-    return Array.from(card.querySelectorAll(':scope > .vp-dtcg-token-color'), (text) => contrastIn(text, card)).filter(
-        (ratio) => ratio !== undefined
-    );
-}
-
-/**
  * The length in pixels that the browser computes for a card, from any expression of its token.
  * @param {Element} card
  * @param {string | undefined} type

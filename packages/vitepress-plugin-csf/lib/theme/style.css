@@ -297,10 +297,23 @@ select.vp-csf-field {
 }
 
 @media (max-width: 959px) {
-    /* The story takes the space that the header and the panel leave, also without the panel. */
+    /* The page fills the screen under the bars of the site (`--vp-csf-story-top`, measured by the page): the story
+       takes the space that its header leaves, and the panel stays at the bottom, with 40% of it. The story and the
+       panel scroll each on its own. */
     .vp-csf-story-page {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) 40%;
+        height: calc(100dvh - var(--vp-csf-story-top, var(--vp-nav-height)));
+        min-height: 20rem;
+    }
+
+    .vp-csf-story-page-collapsed {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    /* The frame fills the stage: the story scrolls in it. */
+    .vp-csf-frame {
+        min-height: 0;
     }
 
     .vp-csf-panel {

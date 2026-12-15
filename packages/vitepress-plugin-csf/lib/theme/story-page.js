@@ -284,21 +284,33 @@ export default defineComponent({
                     ]),
                     h('div', { class: ['vp-csf-stage', fixed && 'vp-csf-stage-viewport'] }, [
                         frameSrc.value
-                            ? h('iframe', {
-                                  key: frameSrc.value,
-                                  ref: frame,
-                                  src: frameSrc.value,
-                                  title: `Preview of ${current.title} / ${current.name}`,
-                                  class: ['vp-csf-frame', fixed && 'vp-csf-frame-fixed'],
-                                  style: {
-                                      width: width ? `${width}px` : '100%',
-                                      // A length also without a viewport, so that the change of size is animated.
-                                      height: height ? `${height}px` : '100%',
-                                      filter: filter?.matrix ? `url(#vp-csf-${filter.id})` : (filter?.css ?? 'none'),
+                            ? h(
+                                  'div',
+                                  {
+                                      class: [
+                                          'vp-csf-frame',
+                                          fixed && 'vp-csf-frame-fixed',
+                                          !info.value && 'vp-csf-loading',
+                                      ],
+                                      'aria-busy': info.value ? 'false' : 'true',
+                                      style: {
+                                          width: width ? `${width}px` : '100%',
+                                          // A length also without a viewport, so that the change of size is animated.
+                                          height: height ? `${height}px` : '100%',
+                                      },
                                   },
-                                  // The globals may have changed since the address was made, or the frame was loaded again.
-                                  onLoad: () => post({ type: 'csf:update-globals', globals: storyGlobals.value }),
-                              })
+                                  h('iframe', {
+                                      key: frameSrc.value,
+                                      ref: frame,
+                                      src: frameSrc.value,
+                                      title: `Preview of ${current.title} / ${current.name}`,
+                                      style: {
+                                          filter: filter?.matrix ? `url(#vp-csf-${filter.id})` : (filter?.css ?? 'none'),
+                                      },
+                                      // The globals may have changed since the address was made, or the frame was loaded again.
+                                      onLoad: () => post({ type: 'csf:update-globals', globals: storyGlobals.value }),
+                                  })
+                              )
                             : null,
                     ]),
                     h(

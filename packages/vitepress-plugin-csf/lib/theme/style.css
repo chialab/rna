@@ -139,11 +139,11 @@ select.vp-csf-field {
 }
 
 .vp-csf-frame {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
     min-height: 480px;
-    border: 0;
     background: var(--vp-c-bg);
     transition:
         width 0.3s ease,
@@ -156,10 +156,75 @@ select.vp-csf-field {
     min-height: 0;
 }
 
+.vp-csf-frame > iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* The loader: a light that runs around the edge of the frame until the story is rendered. The angle is a registered
+   property, so that the gradient can be animated; without support for it the ring is still, and partial. */
+@property --vp-csf-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.vp-csf-loading::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    /* Outside the edge of the frame: the ring wraps it, it does not cover the story. */
+    inset: -4px;
+    padding: 3px;
+    border-radius: calc(var(--vp-csf-radius, 0px) + 4px);
+    background: conic-gradient(
+        from var(--vp-csf-angle),
+        transparent 0deg,
+        transparent 200deg,
+        color-mix(in srgb, var(--vp-c-brand-1) 35%, transparent) 280deg,
+        var(--vp-c-brand-1) 360deg
+    );
+    /* Only the ring: the content box is cut out of the padding box. */
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+    pointer-events: none;
+    animation: vp-csf-orbit 1.2s linear infinite;
+}
+
+@keyframes vp-csf-orbit {
+    to {
+        --vp-csf-angle: 360deg;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .vp-csf-stage,
     .vp-csf-frame {
         transition: none;
+    }
+
+    /* No motion: the ring pulses softly. */
+    .vp-csf-loading::after {
+        animation: vp-csf-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes vp-csf-pulse {
+        50% {
+            opacity: 0.3;
+        }
+    }
+}
+
+@media (forced-colors: active) {
+    .vp-csf-loading::after {
+        background: Highlight;
     }
 }
 
@@ -324,9 +389,20 @@ select.vp-csf-field {
 
 /* The stories of the docs pages. */
 .vp-csf-canvas {
+    --vp-csf-radius: 8px;
+    position: relative;
     margin: 1rem 0;
     border: 1px solid var(--vp-c-divider);
     border-radius: 8px;
+}
+
+/* The ring is outside the border of the canvas (the border is 1px wide). */
+.vp-csf-canvas.vp-csf-loading::after {
+    inset: -5px;
+}
+
+.vp-csf-canvas-stage {
+    border-radius: 7px 7px 0 0;
     overflow: hidden;
 }
 
@@ -345,6 +421,7 @@ select.vp-csf-field {
 
 .vp-doc .vp-csf-canvas-open {
     display: block;
+    border-radius: 0 0 7px 7px;
     border-top: 1px solid var(--vp-c-divider);
     padding: 0.375rem 1rem;
     background: var(--vp-c-bg-soft);

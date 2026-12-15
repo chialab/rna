@@ -33,7 +33,6 @@ export default defineComponent({
         const story = shallowRef(/** @type {ComposedStory | undefined} */ (undefined));
         const error = ref('');
         const frameHeight = ref('');
-        /** The story is not rendered yet: the canvas shows the loader. */
         const loading = ref(true);
         /** @type {(() => Promise<void>) | undefined} */
         let cleanup;

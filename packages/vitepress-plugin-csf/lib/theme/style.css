@@ -175,7 +175,6 @@ select.vp-csf-field {
     content: '';
     position: absolute;
     z-index: 1;
-    /* Outside the edge of the frame: the ring wraps it, it does not cover the story. */
     inset: -4px;
     padding: 3px;
     border-radius: calc(var(--vp-csf-radius, 0px) + 4px);
@@ -186,7 +185,6 @@ select.vp-csf-field {
         color-mix(in srgb, var(--vp-c-brand-1) 35%, transparent) 280deg,
         var(--vp-c-brand-1) 360deg
     );
-    /* Only the ring: the content box is cut out of the padding box. */
     -webkit-mask:
         linear-gradient(#000 0 0) content-box,
         linear-gradient(#000 0 0);
@@ -210,7 +208,6 @@ select.vp-csf-field {
         transition: none;
     }
 
-    /* No motion: the ring pulses softly. */
     .vp-csf-loading::after {
         animation: vp-csf-pulse 1.6s ease-in-out infinite;
     }
@@ -396,7 +393,6 @@ select.vp-csf-field {
     border-radius: 8px;
 }
 
-/* The ring is outside the border of the canvas (the border is 1px wide). */
 .vp-csf-canvas.vp-csf-loading::after {
     inset: -5px;
 }

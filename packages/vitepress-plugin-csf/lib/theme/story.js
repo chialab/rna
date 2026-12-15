@@ -143,36 +143,38 @@ export default defineComponent({
                     'data-story': props.of,
                 },
                 [
-                h(
-                    'div',
-                    { class: 'vp-csf-canvas-stage' },
-                    error.value
-                        ? h('p', { class: 'vp-csf-danger vp-csf-pad' }, error.value)
-                        : framed
-                          ? h('iframe', {
-                                ref: frame,
-                                class: 'vp-csf-canvas-frame',
-                                title: name,
-                                loading: 'lazy',
-                                src: previewUrl(previewPage(), props.of, {
-                                    globals: globals.value,
-                                    globalTypes,
-                                    globalParams,
-                                    embed: true,
-                                    viewMode: 'docs',
-                                }),
-                                style: { height: docsHeight(composed.parameters) ?? (frameHeight.value || undefined) },
-                            })
-                          : h('div', {
-                                ref: canvas,
-                                // Out of the styles of the docs, with the `postcssIsolateStyles` of VitePress.
-                                class: 'vp-csf-canvas-story vp-raw',
-                                dir: globals.value.direction,
-                                lang: globals.value.locale,
-                                'data-theme': globals.value.theme,
-                            })
-                ),
-                h('a', { class: 'vp-csf-canvas-open', href: pageUrl(props.of) }, `Open ${name}`),
+                    h(
+                        'div',
+                        { class: 'vp-csf-canvas-stage' },
+                        error.value
+                            ? h('p', { class: 'vp-csf-danger vp-csf-pad' }, error.value)
+                            : framed
+                              ? h('iframe', {
+                                    ref: frame,
+                                    class: 'vp-csf-canvas-frame',
+                                    title: name,
+                                    loading: 'lazy',
+                                    src: previewUrl(previewPage(), props.of, {
+                                        globals: globals.value,
+                                        globalTypes,
+                                        globalParams,
+                                        embed: true,
+                                        viewMode: 'docs',
+                                    }),
+                                    style: {
+                                        height: docsHeight(composed.parameters) ?? (frameHeight.value || undefined),
+                                    },
+                                })
+                              : h('div', {
+                                    ref: canvas,
+                                    // Out of the styles of the docs, with the `postcssIsolateStyles` of VitePress.
+                                    class: 'vp-csf-canvas-story vp-raw',
+                                    dir: globals.value.direction,
+                                    lang: globals.value.locale,
+                                    'data-theme': globals.value.theme,
+                                })
+                    ),
+                    h('a', { class: 'vp-csf-canvas-open', href: pageUrl(props.of) }, `Open ${name}`),
                 ]
             );
         };

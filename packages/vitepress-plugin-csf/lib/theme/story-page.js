@@ -305,7 +305,9 @@ export default defineComponent({
                                       src: frameSrc.value,
                                       title: `Preview of ${current.title} / ${current.name}`,
                                       style: {
-                                          filter: filter?.matrix ? `url(#vp-csf-${filter.id})` : (filter?.css ?? 'none'),
+                                          filter: filter?.matrix
+                                              ? `url(#vp-csf-${filter.id})`
+                                              : (filter?.css ?? 'none'),
                                       },
                                       // The globals may have changed since the address was made, or the frame was loaded again.
                                       onLoad: () => post({ type: 'csf:update-globals', globals: storyGlobals.value }),

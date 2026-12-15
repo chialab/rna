@@ -16,7 +16,7 @@ import { isCustomElement, isPublicMember, isStateAttribute } from './cem.js';
  * @property {string} [type] Type of a property, attribute or event; signature of a method.
  * @property {string} [default]
  * @property {string | boolean} [deprecated]
- * @property {string} [attribute] The attribute that reflects a property.
+ * @property {string} [attribute] The attribute of a property (or of a state), shown next to its name.
  */
 
 /**
@@ -100,6 +100,10 @@ export function referenceOf(declaration) {
     const fields = members.filter((member) => member.kind === 'field');
     const methods = members.filter((member) => member.kind === 'method');
     const extras = /** @type {CustomElementDeclaration & { icons?: Named[]; locale?: Named[] }} */ (declaration);
+    // The attributes of the properties are shown next to them: the section of the attributes keeps only the others.
+    const linked = new Set(
+        fields.filter((member) => !member.static && member.attribute).map((member) => member.attribute)
+    );
 
     /** @type {ReferenceSection[]} */
     const sections = [
@@ -120,7 +124,11 @@ export function referenceOf(declaration) {
         {
             id: 'attributes',
             title: 'Attributes',
-            items: named((declaration.attributes ?? []).filter((attribute) => !isStateAttribute(attribute.name))),
+            items: named(
+                (declaration.attributes ?? []).filter(
+                    (attribute) => !isStateAttribute(attribute.name) && !linked.has(attribute.name)
+                )
+            ),
         },
         {
             id: 'methods',

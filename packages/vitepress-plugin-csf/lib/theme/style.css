@@ -163,42 +163,41 @@ select.vp-csf-field {
     border: 0;
 }
 
-/* The loader: a light that runs around the edge of the frame until the story is rendered. The angle is a registered
-   property, so that the gradient can be animated; without support for it the ring is still, and partial. */
-@property --vp-csf-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-}
-
-.vp-csf-loading::after {
-    content: '';
+/* The loader: a light that runs around the edge of the box until the story is rendered, at the same speed along the
+   whole edge. Every rectangle is a dash, with its head where the others have theirs: the dash moves by the length of the
+   edge, 100. */
+.vp-csf-loader {
+    --vp-csf-loader-offset: 2.5px;
     position: absolute;
     z-index: 1;
-    inset: -4px;
-    padding: 3px;
-    border-radius: calc(var(--vp-csf-radius, 0px) + 4px);
-    background: conic-gradient(
-        from var(--vp-csf-angle),
-        transparent 0deg,
-        transparent 200deg,
-        color-mix(in srgb, var(--vp-c-brand-1) 35%, transparent) 280deg,
-        var(--vp-c-brand-1) 360deg
-    );
-    -webkit-mask:
-        linear-gradient(#000 0 0) content-box,
-        linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-        linear-gradient(#000 0 0) content-box exclude,
-        linear-gradient(#000 0 0);
+    top: calc(-1 * var(--vp-csf-loader-offset));
+    left: calc(-1 * var(--vp-csf-loader-offset));
+    width: calc(100% + 2 * var(--vp-csf-loader-offset));
+    height: calc(100% + 2 * var(--vp-csf-loader-offset));
+    overflow: visible;
     pointer-events: none;
-    animation: vp-csf-orbit 1.2s linear infinite;
+}
+
+.vp-csf-loader rect {
+    rx: max(0px, calc(var(--vp-csf-radius, 0px) + var(--vp-csf-loader-offset)));
+    fill: none;
+    stroke: var(--vp-c-brand-1);
+    stroke-width: 3px;
+    stroke-linecap: round;
+    stroke-dasharray: calc(var(--vp-csf-dash) * 1px) calc((100 - var(--vp-csf-dash)) * 1px);
+    stroke-dashoffset: calc(var(--vp-csf-dash) * 1px);
+    opacity: 0.15;
+    animation: vp-csf-orbit 1.6s linear infinite;
+}
+
+/* A frame that fills the stage has the light just inside its edge: out of it the stage would clip it. */
+.vp-csf-frame:where(:not(.vp-csf-frame-fixed)) > .vp-csf-loader {
+    --vp-csf-loader-offset: -1.5px;
 }
 
 @keyframes vp-csf-orbit {
     to {
-        --vp-csf-angle: 360deg;
+        stroke-dashoffset: calc((var(--vp-csf-dash) - 100) * 1px);
     }
 }
 
@@ -208,8 +207,13 @@ select.vp-csf-field {
         transition: none;
     }
 
-    .vp-csf-loading::after {
+    .vp-csf-loader {
         animation: vp-csf-pulse 1.6s ease-in-out infinite;
+    }
+
+    .vp-csf-loader rect {
+        stroke-dasharray: none;
+        animation: none;
     }
 
     @keyframes vp-csf-pulse {
@@ -220,8 +224,8 @@ select.vp-csf-field {
 }
 
 @media (forced-colors: active) {
-    .vp-csf-loading::after {
-        background: Highlight;
+    .vp-csf-loader rect {
+        stroke: Highlight;
     }
 }
 
@@ -396,12 +400,35 @@ select.vp-csf-field {
     position: relative;
 }
 
-.vp-csf-canvas.vp-csf-loading::after {
-    inset: -5px;
+.vp-csf-canvas .vp-csf-loader {
+    --vp-csf-loader-offset: 3.5px;
 }
 
 .vp-csf-canvas-stage {
     border-radius: 7px 7px 0 0;
+}
+
+/* While the story loads the stage keeps the height of the loader and clips the story; then it grows to the height of
+   the story, `auto`, with a transition where the keywords of the sizes can be interpolated (elsewhere it does not
+   move). The clip lasts as long as the transition, then the floating panels of the story can exit the canvas. */
+@supports (interpolate-size: allow-keywords) {
+    .vp-csf-canvas-stage {
+        interpolate-size: allow-keywords;
+        transition:
+            height 0.3s ease,
+            overflow 0s 0.3s allow-discrete;
+    }
+
+    .vp-csf-loading > .vp-csf-canvas-stage {
+        height: 4rem;
+        overflow: hidden;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .vp-csf-canvas-stage {
+            transition: none;
+        }
+    }
 }
 
 .vp-csf-canvas-story {

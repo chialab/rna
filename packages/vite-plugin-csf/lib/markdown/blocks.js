@@ -226,6 +226,31 @@ export const Alert = ({ type, children }) => {
     return `\n> [!${type.toUpperCase()}]\n> ${body}\n`;
 };
 
+/** The GitHub-flavored alert of each custom container of VitePress. */
+const CONTAINER_ALERTS = /** @type {Record<string, string>} */ ({
+    info: 'NOTE',
+    tip: 'TIP',
+    warning: 'WARNING',
+    danger: 'CAUTION',
+});
+
+/**
+ * A custom container of VitePress (`::: tip Title`): in markdown a GitHub-flavored alert with its title in bold, or a
+ * `<details>` element for `::: details`.
+ * @type {FC<{ type: string; title?: string; children?: ReactNode }>}
+ */
+export const Container = ({ type, title, children }) => {
+    const body = renderToString(children).trim();
+    if (type === 'details') {
+        return `\n<details>\n<summary>${title || 'Details'}</summary>\n\n${body}\n\n</details>\n`;
+    }
+    const content = (title ? `**${title}**\n\n${body}` : body)
+        .split('\n')
+        .map((line) => (line ? `> ${line}` : '>'))
+        .join('\n');
+    return `\n> [!${CONTAINER_ALERTS[type] ?? 'NOTE'}]\n${content}\n`;
+};
+
 /**
  * Link to another page: in text, its label.
  * @type {FC<{ children?: ReactNode }>}

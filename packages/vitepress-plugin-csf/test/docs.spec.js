@@ -41,6 +41,11 @@ describe('the markdown of the docs pages', { timeout: 60_000 }, () => {
         expect(page).not.toMatch(/^#+ (Element|Properties)/m);
     });
 
+    it('keeps the custom containers of VitePress', async () => {
+        const page = (await renderDocs(options)).get('fixture-button--docs');
+        expect(page).toContain('::: warning Careful\n\nDo not press it **twice**.\n\n:::');
+    });
+
     it('keeps the render for the pages and the search of the same build, until the build forgets it', async () => {
         render.calls.length = 0;
         const docs = await renderDocs(options);

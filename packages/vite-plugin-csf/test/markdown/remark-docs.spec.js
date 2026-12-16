@@ -31,6 +31,29 @@ describe('remarkDocs', () => {
         expect(code).toContain('[!UNKNOWN]');
     });
 
+    it('turns a custom container into a Container block, with its type and its title', async () => {
+        const code = await run('::: tip A *title*\nUse it **well**.\n:::\n');
+        expect(code).toMatch(/\{Container\} = (_components|props\.components)/);
+        expect(code).toContain('type: "tip"');
+        expect(code).toContain('title: "A title"');
+        expect(code).toContain('well');
+        expect(code).not.toContain(':::');
+    });
+
+    it('turns a custom container with blank lines and blocks into a Container block, with its alerts', async () => {
+        const code = await run('::: danger\n\nFirst.\n\n> [!NOTE]\n> Inner.\n\n- an item\n\n:::\n');
+        expect(code).toContain('type: "danger"');
+        expect(code).not.toContain('title:');
+        expect(code).toMatch(/Container[\s\S]*Alert/);
+        expect(code).toContain('an item');
+        expect(code).not.toContain(':::');
+    });
+
+    it('leaves an unclosed or unknown custom container alone', async () => {
+        expect(await run('::: tip\n\nText.\n')).not.toContain('Container');
+        expect(await run('::: unknown\nText.\n:::\n')).not.toContain('Container');
+    });
+
     it('leaves an unclosed code group alone', async () => {
         expect(await run('::: code-group\n\n```sh [npm]\nx\n```\n')).not.toContain('CodeGroup');
     });

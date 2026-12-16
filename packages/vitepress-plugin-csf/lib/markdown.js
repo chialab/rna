@@ -106,6 +106,17 @@ export const CodeGroup = ({ items }) => {
 };
 
 /**
+ * `::: tip Title` of the markdown: the custom containers of VitePress. The fence is longer than the ones in the content.
+ * @param {{ type: string; title?: string; children?: Children }} props
+ */
+export const Container = ({ type, title, children }) => {
+    const body = renderToString(children).trim();
+    const longest = Math.max(2, ...[...body.matchAll(/^:+/gm)].map(([match]) => match.length));
+    const fence = ':'.repeat(longest + 1);
+    return `\n${fence} ${type}${title ? ` ${title}` : ''}\n\n${body}\n\n${fence}\n`;
+};
+
+/**
  * `<LinkTo kind="Forms/Button" story="Primary">…</LinkTo>`: a link to a docs page or to a story (`<LinkTo>` of the
  * theme).
  * @param {{ kind?: string; story?: string; children?: Children }} props

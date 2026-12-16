@@ -3,6 +3,7 @@ import { globalParams, globalTypes } from 'virtual:vitepress-plugin-csf/config';
 import { docsAutoplay, docsHeight, docsInline } from '@chialab/vite-plugin-csf/preview';
 import { isMessage, previewUrl } from '@chialab/vite-plugin-csf/protocol';
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { Loader } from './loader.js';
 import { previewPage, usePageUrl, useStoryGlobals } from './state.js';
 
 /**
@@ -175,6 +176,7 @@ export default defineComponent({
                                 })
                     ),
                     h('a', { class: 'vp-csf-canvas-open', href: pageUrl(props.of) }, `Open ${name}`),
+                    busy ? Loader() : null,
                 ]
             );
         };

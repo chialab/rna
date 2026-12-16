@@ -8,6 +8,7 @@ import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowR
 import { AccessibilityPanel } from './accessibility.js';
 import { CodeBlock } from './code-block.js';
 import { renderControls } from './controls.js';
+import { Loader } from './loader.js';
 import { Section, SectionAction } from './section.js';
 import {
     globals,
@@ -299,19 +300,23 @@ export default defineComponent({
                                           height: height ? `${height}px` : '100%',
                                       },
                                   },
-                                  h('iframe', {
-                                      key: frameSrc.value,
-                                      ref: frame,
-                                      src: frameSrc.value,
-                                      title: `Preview of ${current.title} / ${current.name}`,
-                                      style: {
-                                          filter: filter?.matrix
-                                              ? `url(#vp-csf-${filter.id})`
-                                              : (filter?.css ?? 'none'),
-                                      },
-                                      // The globals may have changed since the address was made, or the frame was loaded again.
-                                      onLoad: () => post({ type: 'csf:update-globals', globals: storyGlobals.value }),
-                                  })
+                                  [
+                                      h('iframe', {
+                                          key: frameSrc.value,
+                                          ref: frame,
+                                          src: frameSrc.value,
+                                          title: `Preview of ${current.title} / ${current.name}`,
+                                          style: {
+                                              filter: filter?.matrix
+                                                  ? `url(#vp-csf-${filter.id})`
+                                                  : (filter?.css ?? 'none'),
+                                          },
+                                          // The globals may have changed since the address was made, or the frame was loaded again.
+                                          onLoad: () =>
+                                              post({ type: 'csf:update-globals', globals: storyGlobals.value }),
+                                      }),
+                                      info.value ? null : Loader(),
+                                  ]
                               )
                             : null,
                     ]),

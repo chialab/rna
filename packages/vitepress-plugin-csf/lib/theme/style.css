@@ -404,6 +404,29 @@ select.vp-csf-field {
     border-radius: 7px 7px 0 0;
 }
 
+/* While the story loads the stage keeps the height of the loader and clips the story; then it grows to the height of
+   the story, `auto`, with a transition where the keywords of the sizes can be interpolated (elsewhere it does not
+   move). The clip lasts as long as the transition, then the floating panels of the story can exit the canvas. */
+@supports (interpolate-size: allow-keywords) {
+    .vp-csf-canvas-stage {
+        interpolate-size: allow-keywords;
+        transition:
+            height 0.3s ease,
+            overflow 0s 0.3s allow-discrete;
+    }
+
+    .vp-csf-loading > .vp-csf-canvas-stage {
+        height: 4rem;
+        overflow: hidden;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .vp-csf-canvas-stage {
+            transition: none;
+        }
+    }
+}
+
 .vp-csf-canvas-story {
     padding: 1.5rem;
     background: var(--vp-c-bg);

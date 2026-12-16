@@ -78,6 +78,14 @@ const post = (message) => {
     }
 };
 
+/** The height of the story, for the framed canvases of the docs. */
+const postSize = () =>
+    post({
+        type: 'csf:resize',
+        height: element.getBoundingClientRect().height,
+        layout: element.getAttribute('layout') ?? undefined,
+    });
+
 /** @param {unknown} reason */
 function showError(reason) {
     console.error(reason);
@@ -111,6 +119,10 @@ async function load() {
         play: viewMode !== 'docs' || docsAutoplay(story.parameters),
         onRendered: (info) => {
             element.setAttribute('ready', '');
+            // The page shows the story once it is rendered: it gets its height first, so that it grows to it.
+            if (embed) {
+                postSize();
+            }
             post({ type: 'csf:rendered', id, args: info.args, argTypes: story.argTypes, source });
         },
     });
@@ -194,13 +206,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => appl
 
 if (embed) {
     element.setAttribute('embed', '');
-    new ResizeObserver(() =>
-        post({
-            type: 'csf:resize',
-            height: element.getBoundingClientRect().height,
-            layout: element.getAttribute('layout') ?? undefined,
-        })
-    ).observe(element);
+    new ResizeObserver(postSize).observe(element);
 }
 
 // The story is rendered again when its module changes.

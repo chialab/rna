@@ -151,11 +151,6 @@ select.vp-csf-field {
         min-height 0.3s ease;
 }
 
-/* A frame that fills the stage has the light just inside its edge: out of it the stage would clip it. */
-.vp-csf-frame:not(.vp-csf-frame-fixed) > .vp-csf-loader {
-    --vp-csf-loader-offset: -1.5px;
-}
-
 .vp-csf-frame-fixed {
     flex: none;
     min-height: 0;
@@ -193,6 +188,11 @@ select.vp-csf-field {
     stroke-dashoffset: calc(var(--vp-csf-dash) * 1px);
     opacity: 0.15;
     animation: vp-csf-orbit 1.6s linear infinite;
+}
+
+/* A frame that fills the stage has the light just inside its edge: out of it the stage would clip it. */
+.vp-csf-frame:where(:not(.vp-csf-frame-fixed)) > .vp-csf-loader {
+    --vp-csf-loader-offset: -1.5px;
 }
 
 @keyframes vp-csf-orbit {

@@ -526,3 +526,8 @@ select.vp-csf-field {
     outline: 2px solid var(--vp-c-brand-1);
     outline-offset: -2px;
 }
+
+/* The scroll of the sidebar, at its end, goes on to the page, as everywhere else in the site. */
+.Layout > aside.VPSidebar {
+    overscroll-behavior: auto;
+}

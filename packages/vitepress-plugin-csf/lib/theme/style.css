@@ -527,7 +527,10 @@ select.vp-csf-field {
     outline-offset: -2px;
 }
 
-/* The scroll of the sidebar, at its end, goes on to the page, as everywhere else in the site. */
+/* The scroll of the sidebar, at its end, goes on to the page, as everywhere else in the site. Its scrollbar is thin, on
+   a transparent track. */
 .Layout > aside.VPSidebar {
     overscroll-behavior: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--vp-c-divider) transparent;
 }

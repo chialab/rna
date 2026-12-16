@@ -534,3 +534,10 @@ select.vp-csf-field {
     scrollbar-width: thin;
     scrollbar-color: var(--vp-c-divider) transparent;
 }
+
+/* The same for the outline of a page, in the aside: the default theme hides its scrollbar and contains its scroll. */
+.VPDoc .aside > .aside-container {
+    overscroll-behavior: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--vp-c-divider) transparent;
+}

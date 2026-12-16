@@ -526,18 +526,3 @@ select.vp-csf-field {
     outline: 2px solid var(--vp-c-brand-1);
     outline-offset: -2px;
 }
-
-/* The scroll of the sidebar, at its end, goes on to the page, as everywhere else in the site. Its scrollbar is thin, on
-   a transparent track. */
-.Layout > aside.VPSidebar {
-    overscroll-behavior: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--vp-c-divider) transparent;
-}
-
-/* The same for the outline of a page, in the aside: the default theme hides its scrollbar and contains its scroll. */
-.VPDoc .aside > .aside-container {
-    overscroll-behavior: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--vp-c-divider) transparent;
-}

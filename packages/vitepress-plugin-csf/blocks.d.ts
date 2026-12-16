@@ -36,5 +36,7 @@ export declare function ArgTypes(props: { of?: string }): unknown;
 export declare function LinkTo(props: { kind?: string; story?: string; children?: unknown }): unknown;
 /** A code group of the page. */
 export declare function CodeGroup(props: { items: string }): unknown;
+/** A custom container of the page: `::: info`, `::: tip`, `::: warning`, `::: danger` or `::: details`. */
+export declare function Container(props: { type: string; title?: string; children?: unknown }): unknown;
 /** An alert of the page: a note, a tip, a warning. */
 export declare function Alert(props: { type?: string; children?: unknown }): unknown;

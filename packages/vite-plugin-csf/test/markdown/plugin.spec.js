@@ -86,6 +86,12 @@ describe('markdown of the MDX docs', async () => {
     it('writes a code group as a heading for every tab', () => {
         expect(markdown).toContain('#### npm\n\n```sh\nnpm install button\n```');
     });
+
+    it('writes a custom container as a GitHub alert with its title, and a details container as a disclosure', () => {
+        expect(markdown).toContain('> [!TIP]\n> **Pairing**\n>\n> Use it with a **form**.\n');
+        expect(markdown).toContain('<details>\n<summary>Details</summary>\n\nSome notes.\n\n</details>');
+        expect(markdown).not.toMatch(/^:::/m);
+    });
 });
 
 describe('markdown of the stories of CSF 4', async () => {

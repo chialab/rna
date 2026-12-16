@@ -236,17 +236,19 @@
 
 .vp-dtcg-names {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     width: 100%;
 }
 
-/* The button of a value is an icon, next to the name. */
+/* The button of a value is an icon, next to the name: a square as tall as the line of the name. */
 .vp-dtcg-copy-value {
+    justify-content: center;
+    padding: 0.1875rem;
     color: var(--vp-c-text-3);
 }
 
 .vp-dtcg-copy-value .vp-dtcg-icon {
-    margin-top: 0.1875rem;
+    margin-top: 0;
 }
 
 .vp-dtcg-status {

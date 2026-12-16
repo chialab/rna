@@ -1,5 +1,12 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.4.6
+
+### Patch Changes
+
+- ff38986: The stories of the docs pages grow to their height when they are rendered, instead of jumping to it. While a story loads, its canvas keeps the height of the loader and clips the story. It then grows to the height of the story with a transition, in the browsers that can interpolate `height: auto`, and only after the transition do the floating panels of the story exit the canvas again. Browsers without that support, and users who prefer reduced motion, get the height at once. A framed story now posts its height before it reports that it has rendered, so the canvas grows straight to the final height.
+- ff38986: The loader of a story runs around the edge of its box at the same speed along the whole edge. It was a conic gradient that turned around the center: on a wide box the light sped up along the long sides and slowed down at the corners, as if it had an easing. It is now a dash on the stroke of a rectangle whose length is normalized to 100, moved with a linear animation, and its trail fades smoothly. On the page of a story whose frame fills the stage, the light is drawn just inside the edge of the frame, so that the stage no longer clips it. With reduced motion the whole edge pulses, and in forced colors it uses `Highlight`.
+
 ## 0.4.5
 
 ### Patch Changes

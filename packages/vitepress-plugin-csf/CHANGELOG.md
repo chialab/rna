@@ -1,5 +1,11 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.4.8
+
+### Patch Changes
+
+- 87ba668: The side panel of a story page scrolls on its own: its controls, source and accessibility report no longer make the page taller than the story.
+
 ## 0.4.7
 
 ### Patch Changes

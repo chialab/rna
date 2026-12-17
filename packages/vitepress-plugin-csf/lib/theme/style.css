@@ -229,11 +229,14 @@ select.vp-csf-field {
     }
 }
 
+/* The panel takes the height of the stage and scrolls on its own: its content does not size the row of the grid, so it
+   does not make the page taller than the story. */
 .vp-csf-panel {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     overflow: auto;
+    contain: size;
     border-inline-start: 1px solid var(--vp-c-divider);
     padding: 1rem;
     font-size: 0.875rem;

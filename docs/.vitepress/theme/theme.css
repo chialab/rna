@@ -270,6 +270,11 @@ body {
             }
         }
 
+        /* The code of the custom blocks (tip, warning…) takes the color of their text. */
+        .custom-block code {
+            color: currentColor;
+        }
+
         tr {
             border-top: 0;
 

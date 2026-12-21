@@ -72,6 +72,7 @@ Read the [documentation](https://chialab.github.io/rna/) for the full list of pa
 | [`@chialab/vitepress-plugin-csf`](packages/vitepress-plugin-csf)                                | Navigate CSF stories and MDX docs of web components as pages of a VitePress site.    |
 | [`@chialab/vitest-axe`](packages/vitest-axe)                                                    | Axe matchers for Vitest.                                                             |
 | [`@chialab/vitest-csf-visual-regression`](packages/vitest-csf-visual-regression)                | A Vitest plugin to perform visual regression testing on CSF stories.                 |
+| [`@chialab/vitest-plugin-guidepup`](packages/vitest-plugin-guidepup)                            | Record what a screen reader says in Vitest browser tests, virtual or real.           |
 | [`@chialab/vitest-provider-browserstack`](packages/vitest-provider-browserstack)                | A BrowserStack provider for Vitest browser runner.                                   |
 | [`@chialab/storybook-dna`](packages/storybook-dna)                                              | The library used to render Storybook stories with DNA.                               |
 | [`@chialab/storybook-dna-vite`](packages/storybook-dna-vite)                                    | Storybook for DNA and Vite.                                                          |

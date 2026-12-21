@@ -1,0 +1,10 @@
+# Toggle › Keyboard toggle (virtual)
+
+## Tab to the toggle
+- button, Bold, not pressed
+
+## Press it
+- button, Bold, pressed
+
+## Tab out
+- button, After

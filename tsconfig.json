@@ -143,6 +143,9 @@
       "path": "./packages/vitest-csf-visual-regression"
     },
     {
+      "path": "./packages/vitest-plugin-guidepup"
+    },
+    {
       "path": "./packages/vitest-provider-browserstack"
     },
     {

@@ -1,0 +1,59 @@
+{
+  "name": "@chialab/vitest-plugin-guidepup",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "A Vitest plugin to record what a screen reader says in browser tests, on the Guidepup virtual screen reader or on NVDA, VoiceOver and Orca.",
+  "main": "lib/index.js",
+  "typings": "types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./types/client.d.ts",
+      "default": "./lib/client.js"
+    }
+  },
+  "author": "Chialab <dev@chialab.io> (https://www.chialab.it)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chialab/rna",
+    "directory": "packages/vitest-plugin-guidepup"
+  },
+  "keywords": [
+    "vitest",
+    "screen reader",
+    "guidepup",
+    "accessibility",
+    "a11y",
+    "voiceover",
+    "nvda",
+    "orca"
+  ],
+  "files": [
+    "lib",
+    "types",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@guidepup/guidepup": "^0.41.0",
+    "@guidepup/playwright": "^0.21.0",
+    "@guidepup/virtual-screen-reader": "^0.33.0"
+  },
+  "peerDependencies": {
+    "@vitest/browser-playwright": "^4.0.0 || ^5.0.0",
+    "vite": "^6.0.0 || ^7.0.0 || ^8.0.0",
+    "vitest": "^4.0.0 || ^5.0.0"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "^4.1.11",
+    "playwright": "^1.63.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11"
+  }
+}

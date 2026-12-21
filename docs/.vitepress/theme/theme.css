@@ -325,6 +325,15 @@ body {
         }
     }
 
+    /* The scroll of the sidebar and of the outline, at their end, goes on to the page, and their scrollbar is thin, on a
+       transparent track. */
+    .VPSidebar,
+    .VPDoc .aside-container {
+        overscroll-behavior: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--vp-c-divider) transparent;
+    }
+
     .VPSidebar {
         @media (min-width: 60rem) {
             padding-right: 0;

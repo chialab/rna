@@ -1,0 +1,256 @@
+/// <reference lib="dom" />
+import { expect, inject } from 'vitest';
+import { commands, server } from 'vitest/browser';
+
+/**
+ * @typedef {import('./types.js').Recording} Recording
+ * @typedef {import('./types.js').ScreenReaderName} ScreenReaderName
+ */
+
+/**
+ * Phrases that a screen reader speaks for reasons unrelated to the page (hints, mode changes, window focus). They
+ * change between runs and machines, so they are dropped from the recordings.
+ * @type {Record<ScreenReaderName, RegExp[]>}
+ */
+const NOISE = {
+    virtual: [],
+    nvda: [/^clipboard /i, /^document$/i],
+    voiceover: [/^you are currently on /i, /^to (?:select|click|interact|begin|exit)/i],
+    orca: [/^browse mode$/i, /^focus mode$/i],
+};
+
+const context = inject('guidepup');
+if (!context) {
+    throw new Error('@chialab/vitest-plugin-guidepup/client needs the plugin of @chialab/vitest-plugin-guidepup.');
+}
+const noise = [...NOISE[context.screenReader], ...context.ignore.map(({ source, flags }) => new RegExp(source, flags))];
+
+/**
+ * Wait for the page to update after a command: two animation frames, so that the renders and the positioning that the
+ * command triggers are done.
+ */
+async function settleFrames() {
+    for (let i = 0; i < 2; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+}
+
+/**
+ * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise.
+ * @param {string[]} phrases
+ * @returns {string[]}
+ */
+function normalizePhrases(phrases) {
+    return phrases
+        .map((phrase) => phrase.replace(/\s+/g, ' ').trim())
+        .filter((phrase) => phrase && !noise.some((pattern) => pattern.test(phrase)));
+}
+
+/**
+ * The commands of the virtual screen reader, or of the real one through the browser commands of the plugin.
+ * @typedef {Object} Driver
+ * @property {() => Promise<void>} next
+ * @property {() => Promise<void>} previous
+ * @property {() => Promise<void>} act
+ * @property {(key: string) => Promise<void>} press
+ * @property {(text: string) => Promise<void>} type
+ * @property {() => Promise<string[]>} spokenPhraseLog
+ * @property {() => Promise<void>} clearSpokenPhraseLog
+ * @property {() => Promise<void>} stop
+ */
+
+/**
+ * Start the virtual screen reader of Guidepup on a container.
+ * @param {Element} container
+ * @returns {Promise<Driver>}
+ */
+async function startVirtual(container) {
+    const { virtual } = await import('@guidepup/virtual-screen-reader');
+    await settleFrames();
+    await virtual.start({ container });
+
+    /**
+     * @template {unknown[]} A
+     * @param {(...args: A) => Promise<void>} run
+     * @returns {(...args: A) => Promise<void>}
+     */
+    const command =
+        (run) =>
+        async (...args) => {
+            await run(...args);
+            await settleFrames();
+        };
+
+    return {
+        next: command(() => virtual.next()),
+        previous: command(() => virtual.previous()),
+        act: command(() => virtual.act()),
+        press: command((key) => virtual.press(key)),
+        type: command((text) => virtual.type(text)),
+        spokenPhraseLog: () => virtual.spokenPhraseLog(),
+        clearSpokenPhraseLog: () => virtual.clearSpokenPhraseLog(),
+        stop: () => virtual.stop(),
+    };
+}
+
+/**
+ * Move the real screen reader into the page.
+ * @returns {Promise<Driver>}
+ */
+async function startReal() {
+    await settleFrames();
+    await commands._guidepupStart();
+
+    return {
+        next: async () => void (await commands._guidepupCommand('next')),
+        previous: async () => void (await commands._guidepupCommand('previous')),
+        act: async () => void (await commands._guidepupCommand('act')),
+        press: async (key) => void (await commands._guidepupCommand('press', key)),
+        type: async (text) => void (await commands._guidepupCommand('type', text)),
+        spokenPhraseLog: async () => (await commands._guidepupCommand('spokenPhraseLog')) ?? [],
+        clearSpokenPhraseLog: async () => void (await commands._guidepupCommand('clearSpokenPhraseLog')),
+        // The real screen reader stays on for the next tests: the plugin stops it when Vitest closes.
+        stop: async () => {},
+    };
+}
+
+/** @type {Driver | null} */
+let driver = null;
+/** @type {Recording[]} */
+let recordings = [];
+
+/** @returns {Driver} */
+function current() {
+    if (!driver) {
+        throw new Error('The screen reader is not started: call screenReader.start() first.');
+    }
+    return driver;
+}
+
+/**
+ * The slug of a name, for the file name of a snapshot.
+ * @param {string} name
+ * @returns {string}
+ */
+const slug = (name) =>
+    name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+
+/**
+ * The screen reader of the project, as the plugin of `@chialab/vitest-plugin-guidepup` configures it.
+ *
+ * Tests drive it as a user would (`next`, `previous`, `act`, `press`, `type`) and do not touch the DOM, so the same
+ * test runs on the virtual screen reader and on the real ones. Keys use the `KeyboardEvent.key` names, joined by `+`
+ * for combinations (`Shift+Tab`).
+ */
+export const screenReader = {
+    /**
+     * The name of the screen reader, used in the names of the snapshots: `virtual`, or a real screen reader followed by
+     * the browser (`voiceover-webkit`), since the real ones say different things in different browsers.
+     */
+    get name() {
+        return context.screenReader === 'virtual' ? 'virtual' : `${context.screenReader}-${server.browser}`;
+    },
+
+    /**
+     * Start the screen reader and forget the recordings of the previous test.
+     * @param {{ container?: Element }} [options] The element where the virtual screen reader starts. The real ones
+     * start in the web content of the page.
+     */
+    async start({ container = document.body } = {}) {
+        await screenReader.stop();
+        recordings = [];
+        driver = context.screenReader === 'virtual' ? await startVirtual(container) : await startReal();
+    },
+
+    /** Stop the screen reader. */
+    async stop() {
+        const running = driver;
+        driver = null;
+        await running?.stop();
+    },
+
+    /** Move the screen reader cursor to the next item. */
+    next: () => current().next(),
+
+    /** Move the screen reader cursor to the previous item. */
+    previous: () => current().previous(),
+
+    /** Perform the default action of the item under the cursor (a click). */
+    act: () => current().act(),
+
+    /**
+     * Press a key, or a combination joined by `+`.
+     * @param {string} key
+     */
+    press: (key) => current().press(key),
+
+    /**
+     * Type text in the focused field.
+     * @param {string} text
+     */
+    type: (text) => current().type(text),
+
+    /**
+     * The phrases spoken since the last clear, normalized and without the noise of the screen reader.
+     * @returns {Promise<string[]>}
+     */
+    spokenPhraseLog: async () => normalizePhrases(await current().spokenPhraseLog()),
+
+    /** Forget the phrases spoken so far. */
+    clearSpokenPhraseLog: () => current().clearSpokenPhraseLog(),
+
+    /**
+     * Run some commands and record what the screen reader says meanwhile, under a heading of the snapshot. Commands
+     * outside a step move the screen reader without recording anything.
+     * @param {string} label What the step does, as a user would describe it.
+     * @param {() => Promise<void>} action The commands of the step.
+     */
+    async step(label, action) {
+        await screenReader.clearSpokenPhraseLog();
+        await action();
+        recordings.push({ label, phrases: await screenReader.spokenPhraseLog() });
+    },
+
+    /**
+     * The recordings of the steps since the start.
+     * @returns {Recording[]}
+     */
+    recordings: () => recordings.map(({ label, phrases }) => ({ label, phrases: [...phrases] })),
+
+    /**
+     * The text of the snapshot of the recordings.
+     * @param {string} title The title of the snapshot.
+     * @returns {string}
+     */
+    speech(title) {
+        const lines = [`# ${title} (${screenReader.name})`];
+        for (const { label, phrases } of recordings) {
+            lines.push('', `## ${label}`, ...(phrases.length ? phrases.map((phrase) => `- ${phrase}`) : ['(silence)']));
+        }
+        return `${lines.join('\n')}\n`;
+    },
+};
+
+expect.extend({
+    /**
+     * @param {unknown} received
+     */
+    async toMatchSpeechSnapshot(received) {
+        if (received !== screenReader) {
+            throw new TypeError('toMatchSpeechSnapshot() expects the screenReader of @chialab/vitest-plugin-guidepup.');
+        }
+        const { currentTestName, testPath } = this;
+        if (!currentTestName || !testPath) {
+            throw new Error('toMatchSpeechSnapshot() must be called in a test.');
+        }
+        const names = currentTestName.split(' > ');
+        const file = testPath.split(/[\\/]/).pop();
+        await expect(screenReader.speech(names.join(' › '))).toMatchFileSnapshot(
+            `./__speech__/${file}/${slug(names[names.length - 1] ?? currentTestName)}.${screenReader.name}.txt`
+        );
+        return { pass: true, message: () => '' };
+    },
+});

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./types",
+    "declarationDir": "./types",
+    "rootDir": "./lib",
+    "types": ["node", "vitest"]
+  },
+  "include": ["lib/**/*"],
+  "references": []
+}

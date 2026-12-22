@@ -1,0 +1,14 @@
+# Field › Keyboard navigation (virtual)
+
+## Tab to the field
+- textbox, Name
+
+## Type a name
+- textbox, Name, Neil
+
+## Move to the button and press it
+- button, Commander, not pressed
+- button, Commander, pressed
+
+## Go back
+- textbox, Name, Neil

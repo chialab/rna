@@ -90,7 +90,43 @@ singleton of the operating system and follows one window. It starts on the first
 Vitest closes. Run one browser at a time (`--browser`), and use `retry` to absorb the timing of the real screen
 readers: Vitest reports the tests that pass on a retry as flaky.
 
+## Recording a page
+
+`recording` and `reading` define a test each, which renders a page, drives the screen reader and compares what it says
+with a snapshot:
+
+```ts
+import { reading, recording } from '@chialab/vitest-plugin-guidepup/client';
+import { describe } from 'vitest';
+
+const render = (container) => {
+    container.innerHTML = '<label>Name <input type="text"></label>';
+};
+
+describe('Field', () => {
+    // The whole page, item by item.
+    reading('Reading order', render);
+
+    // What a user does with the keyboard.
+    recording('Keyboard navigation', render, [
+        ['Tab to the field', 'Tab'],
+        ['Type a name', 'type:Neil'],
+        ['Go to the start and delete a letter', 'Home', 'Delete'],
+    ]);
+});
+```
+
+- `render(container)` fills the container, with any library: `(container) => render(<Field />, container)`. If it
+  returns a promise, the test waits for it. The container is removed at the end of the test; what else the library needs
+  to clean goes in an `afterEach`.
+- The container is between a "Before" and an "After" button. The focus is on the first one, so the first `Tab` enters the
+  page, and the reading stops at the second one. It fails if it does not get there in 100 items.
+- A step is a label, which is a heading of the snapshot, and the keys to press one after the other. The space bar is
+  `Space`, and `type:` types the text that follows.
+
 ## Writing tests
+
+When a recording needs something else, drive the screen reader:
 
 ```ts
 import { screenReader } from '@chialab/vitest-plugin-guidepup/client';

@@ -6,8 +6,10 @@ browser, which is what the browser tells the assistive technologies. A reporter 
 docs.
 
 Axe checks find ARIA attributes that are missing or wrong; these tests check the behavior: where the focus goes, what
-changes when a key is pressed, what is announced. To record what a screen reader says, see
-[vitest-plugin-guidepup](./vitest-plugin-guidepup).
+changes when a key is pressed, what is announced.
+
+See [Testing accessibility](./testing-accessibility) to choose between this package and the others about
+accessibility.
 
 ## Install
 

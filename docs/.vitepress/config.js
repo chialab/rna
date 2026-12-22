@@ -110,12 +110,20 @@ export default defineConfig({
                         link: '/guide/vitepress-plugin-dtcg',
                     },
                     {
+                        text: 'Testing accessibility',
+                        link: '/guide/testing-accessibility',
+                    },
+                    {
                         text: 'vitest-axe',
                         link: '/guide/vitest-axe',
                     },
                     {
                         text: 'vitest-csf-visual-regression',
                         link: '/guide/vitest-csf-visual-regression',
+                    },
+                    {
+                        text: 'vitest-plugin-a11y',
+                        link: '/guide/vitest-plugin-a11y',
                     },
                     {
                         text: 'vitest-plugin-guidepup',

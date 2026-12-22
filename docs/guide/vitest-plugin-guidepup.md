@@ -15,6 +15,9 @@ The virtual screen reader computes the speech from the DOM: it is fast and gives
 so it fits the checks of every pull request. The real ones catch how each browser exposes the page to the operating
 system and how each screen reader reads it, so they fit a nightly job.
 
+See [Testing accessibility](./testing-accessibility) to choose between this package and the others about
+accessibility.
+
 ## Install
 
 ::: code-group

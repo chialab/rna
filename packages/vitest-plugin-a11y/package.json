@@ -1,0 +1,59 @@
+{
+  "name": "@chialab/vitest-plugin-a11y",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "A Vitest plugin to test the accessibility criteria of a page, with the keyboard and the accessibility tree of the browser, and to keep a table of their outcomes in the docs.",
+  "main": "lib/index.js",
+  "typings": "types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./types/client.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./reporter": {
+      "types": "./types/reporter.d.ts",
+      "default": "./lib/reporter.js"
+    }
+  },
+  "author": "Chialab <dev@chialab.io> (https://www.chialab.it)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chialab/rna",
+    "directory": "packages/vitest-plugin-a11y"
+  },
+  "keywords": [
+    "vitest",
+    "accessibility",
+    "a11y",
+    "wcag",
+    "aria",
+    "accessibility tree",
+    "keyboard",
+    "screen reader"
+  ],
+  "files": [
+    "lib",
+    "types",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "@vitest/browser-playwright": "^4.1.0 || ^5.0.0",
+    "vite": "^6.0.0 || ^7.0.0 || ^8.0.0",
+    "vitest": "^4.1.0 || ^5.0.0"
+  },
+  "devDependencies": {
+    "@siteimprove/alfa-wcag": "^0.121.0",
+    "@vitest/browser-playwright": "^4.1.11",
+    "playwright": "^1.63.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11"
+  }
+}

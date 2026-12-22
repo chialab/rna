@@ -2,6 +2,9 @@
 
 [Axe](https://github.com/dequelabs/axe-core) matchers for [Vitest](https://vitest.dev/).
 
+See [Testing accessibility](./testing-accessibility) to choose between this package and the others about
+accessibility.
+
 ## Install
 
 ::: code-group

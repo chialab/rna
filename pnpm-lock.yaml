@@ -1213,6 +1213,27 @@ importers:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.1)(@vitest/browser-playwright@4.1.11)(@vitest/coverage-v8@4.1.11)(jsdom@30.1.0)(vite@8.4.2(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1))
 
+  packages/vitest-plugin-a11y:
+    devDependencies:
+      '@siteimprove/alfa-wcag':
+        specifier: ^0.121.0
+        version: 0.121.0
+      '@vitest/browser-playwright':
+        specifier: ^4.1.11
+        version: 4.1.11(playwright@1.63.0)(vite@8.4.2(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1))(vitest@4.1.11)
+      playwright:
+        specifier: ^1.63.0
+        version: 1.63.0
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.2.2
+        version: 8.4.2(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1)
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.1)(@vitest/browser-playwright@4.1.11)(@vitest/coverage-v8@4.1.11)(jsdom@30.1.0)(vite@8.4.2(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1))
+
   packages/vitest-plugin-guidepup:
     dependencies:
       '@guidepup/guidepup':
@@ -3561,6 +3582,178 @@ packages:
   '@shikijs/vscode-textmate@10.0.2':
     resolution: {integrity: sha512-83yeghZ2xxin3Nj8z1NMd/NCuca+gsYXswywDy5bHvwlWL8tpTQmzGeUuHd9FC3E/SBEMvzJRwWEOz5gGes9Qg==}
 
+  '@siteimprove/alfa-act@0.121.0':
+    resolution: {integrity: sha512-dEm+mfb2NrMmuq/v+n+x2isigIoWqRKEUfPZdNTd47jjS3J8Ny3oAscAUO8la2EwfXAoaOcVo1Sj7YXgEDjk9w==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-applicative@0.121.0':
+    resolution: {integrity: sha512-67NPJXfi5UD9iCxE+S+gyfZri62mpcQ/rt+7SCdPaKmUyh763LyFJsqDPV6OnAx14r1fcuVLeQDok1dN3FMPnw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-array@0.121.0':
+    resolution: {integrity: sha512-WNVqzwQGhKYSU6RnqqxtaaY1ttwHo+/PXUkuKSbP01WVT7129w15LKSP3+EIGNwLfJ2rZrT+4d064zF1YyESvQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-bits@0.121.0':
+    resolution: {integrity: sha512-qtRvA/ExmDwFRWHQ00t0e4QM6BaOiiDhJbQvksKMKR4weaL56tHxCuVkcYjN+y5iQsLiFsocViTaWC6D49ZQJA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-branched@0.121.0':
+    resolution: {integrity: sha512-arQVo4GfAUDYX/WJafYGBKUurqyGF2FWs+NgXk1s3gh90qz2Zi4R3PT1dyMknYY/5ABldwHPQLHgvwNmt0NXQg==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-callback@0.121.0':
+    resolution: {integrity: sha512-Pll6TRrMhS2j14YQTxOlqh7Akd6VKgGVVXc5hemGkQL4hM4JkFzcNfiiU+F3OfTGLy39erm3m9SjVOD9Pk4kXw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-clone@0.121.0':
+    resolution: {integrity: sha512-G+mG41l4CTUd9pH24e6p5eqJCz9U5RhG6e0jtI2GYRPznnNGNheSOwG78mWUNNUTMtoUp6J5hw4/msskyX2/1w==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-collection@0.121.0':
+    resolution: {integrity: sha512-wyfD2roGnfnew+45RD/+4SLK65qf0zIFP1i2IYr9lR55heHUtoUYqmrRLbROFZwRotTTMb70iL2gn23LVB6TaQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-comparable@0.121.0':
+    resolution: {integrity: sha512-j5YRE2WaHEh2W4M1JIyd9DT55GAK+1grSVEgmVITeT8ZyyKQ4l1VtQ8baUgEDuTcZMrb7XBXV3422vNJyNk5qg==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-continuation@0.121.0':
+    resolution: {integrity: sha512-dHWQ1yTI5aTOdtW1iFZ0c4bXS7WVNEwg9utETV+mSDnoE7ppTsKDgoD8qhzQjSlC8owL3VvvlbZK6DFZhsh10g==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-earl@0.121.0':
+    resolution: {integrity: sha512-DJOG9RNL9CODOMR3Dl5J3/5dpZQaj9rVp9ocSjUfJX292/UI8FX/vBwNRvq9F/ykc/xG7fAtPJZLDjRhfm1HvQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-either@0.121.0':
+    resolution: {integrity: sha512-pp3pL9nmBrUdZzazOrGbs+XwwLD2eLzErdTUII8TbcJInOZfHXs+bnlW65ngkYr3aPvA2bHaZQEolS9J4yUX8w==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-emitter@0.121.0':
+    resolution: {integrity: sha512-mvDg1QAfgM/plMtPs+VkGdB+L9Xv4aiFJ/fBUb7FXta8ERTb1+T9EzRxl4V82VuRTaTW/yfqD3Z4XeDIaCTx9Q==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-encoding@0.121.0':
+    resolution: {integrity: sha512-5gtGyLXg86IkF9WQIEuwhxh2QjLAUJ0hJb27q9lLsNkMIKTm1xFtAi1hm/3Vpt17qa22S5gGw681QvExw5E9Kw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-equatable@0.121.0':
+    resolution: {integrity: sha512-L2PwR2c9klidjn718+5dcF5+om+Kc3Mbklh6dzc+QcNpwwmDFphbscZwZ0aliT8+7IdtiXkOsgVxcu8ohmCMYQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-fnv@0.121.0':
+    resolution: {integrity: sha512-436jmeKi0WoJwJEM2WrVnZwqUk0RxW0niFGAhns2aGLMchDLhlo/pulVX9le1GiE0bSTgnEgFNcdA3fbazasLg==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-foldable@0.121.0':
+    resolution: {integrity: sha512-MFxKQOGHNzOt1/flmdRrjjWYi/eQmSYDOvgNO3q5ushZyEX8WGnYieLPPqXEdZi9OSGSEaslJztDaXLTCing1g==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-functor@0.121.0':
+    resolution: {integrity: sha512-0+Co9STn4rjWFXdJI7hWietJepYpUMA4XJB6szx4cVhYA6uoX77gQ0FbvJ9cEk+AYFBRhpy/xSYx5wlLJmfBcQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-hash@0.121.0':
+    resolution: {integrity: sha512-qtwt7gQHVGO824DUPVUAHvKvbpxHA+hnfuFdAKSYTmtytqogBDip5mmlaoMdY2yIuFdAl/uupxw/WXYjrbZWfA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-iterable@0.121.0':
+    resolution: {integrity: sha512-MlX2kumfvARzCye6syyJebh8MVTYGEy5kpKHV7MNUCcPAUAAw2elZV23izVftwgPKuZKqP797znyuyNgcjUxwA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-json-ld@0.121.0':
+    resolution: {integrity: sha512-CVr9v9K615oG9itV8mAgVwQUxhE3G9sAy61MYL11bRxWyAqO5nR9A1oFWFSFUcqmQWiBR2HmnbeT5+zOtu8Cjw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-json@0.121.0':
+    resolution: {integrity: sha512-eBiq05M+xz2Ns1e9HHyxvYpyFXTwpCGewAgvi5NsmCQX0qGWJxbMSyG7VwwuAwvD/e7BAZ3kK/FpOY29T6nilQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-lazy@0.121.0':
+    resolution: {integrity: sha512-uU39fjhg6Cb0/HI7IEcFPer16T2shL8k7HacV1hNEq4SdlSnMQN8FnMBvZqTecEEAm0fNQ1anUZBb8G0oIt07w==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-list@0.121.0':
+    resolution: {integrity: sha512-q9Id4L5tSaq1QZt76ffXnvpXwnddFOdy1xuQ7W1pndtR0fyOrEC0xA5J6NfRxpOcwnnazbUhbw67UWKcD//anQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-map@0.121.0':
+    resolution: {integrity: sha512-Dorq77Q+w7hBAxYCVtHzzxbgG1SD1zsutt/sYkVdSLRNWelVmHy7N5VuxRhKtelmaQNQ8Y0K5o/7Pu0zcvX7Kw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-mapper@0.121.0':
+    resolution: {integrity: sha512-FlwME6EdYsyN3Ek9MZRGpRI3Gfln5/bvKIAQrJiG9UN1aZWq4i8QbCX2hZE9l7QRsp7yOZhSsD8vSXbjH6XvvQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-monad@0.121.0':
+    resolution: {integrity: sha512-ks8bkd4ddNeFlpiQj3EHc4hExI05pjUbTLbCd8fvtvPMrkQQGyUWvk1GEJdHrEMUeQgPxRfu6HrOrfh8l0yYrw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-option@0.121.0':
+    resolution: {integrity: sha512-DO68S+Hbk17RjbUseXcid/phBDNFROU004TAs48vnTsp2czieOJ8wmhztGONjUn9rGI6VuximvJXRqPOGutgyA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-performance@0.121.0':
+    resolution: {integrity: sha512-w/+H6FGhiA1Xkwi0XuG6GsQfqXsaZnuZhs4K+TJYdepM3wDOxgHDs0AziGtWMbufh2p2vKnnBSWUCH2b05iLoA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-predicate@0.121.0':
+    resolution: {integrity: sha512-pLksOR4jWlk79Ou482lB8YaK9Ce4GUUqWBLLBeB3GVfwEiJpYI8372KAv0r/B1A6p1hYammoSItcFIyA6UyY/Q==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-record@0.121.0':
+    resolution: {integrity: sha512-jd9573lIQ7WqBEbmfQIEPEKyn9U+uL1L7NZaqg0d7jnJMiKF2xGqYPN1TSmLAQ6Q33C+dhsiqa9VSpfJmMmP2A==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-reducer@0.121.0':
+    resolution: {integrity: sha512-1ByRY9Qo/IvIa7eFIF8SBkXrLTjIgwLKhJilbsbn2l3Q5YgKlyi5VqMj55wO0ZrLBSxwXBWSuVVbDFcjW5YF8Q==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-refinement@0.121.0':
+    resolution: {integrity: sha512-3tCUeUv0NWQ4RpOxBO7H6nlanJwBP735ecq7FHZvFg8I07/SoSZ6S9xq7NTsO6spWFF4GBYQ9HfMI7eLrFA0YA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-result@0.121.0':
+    resolution: {integrity: sha512-fAT8nRQvBelllCO4YaAXzoRUYcEoHpeRi83o5ACD613XAyxvJx5LTCcojU5pqs4uxoB+bVgrG6RlIYb8Y1AETQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-sarif@0.121.0':
+    resolution: {integrity: sha512-HAunm/531SyfnHDGA+Np3W1CrX3zKgDFefSWHkcnaWD1wbrSXMrH042R70b4MK1W0qbvWBNeEmLaT1hi/A50rg==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-sequence@0.121.0':
+    resolution: {integrity: sha512-2z9iQU0PYCQHuB4MUwlfTTRDuxTRWjkaFB8HgFAizzGx0Wj5ifTydUnijJC7AYP5Yz4wgD8vWRGHqQS9EumoIg==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-set@0.121.0':
+    resolution: {integrity: sha512-X1YqFpmNrbPPj2Lyi6M5GOs8715BLJhJPvQ1k2uoM7GR/UG/BTImHE7EvnHOgxXACs/9yFO4VyTF5v443LN4DA==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-string@0.121.0':
+    resolution: {integrity: sha512-NmEMMOFpKxIj603c7BScUbCp6EgzQ/FqIuW4LkCw0od+zDKSXYMj6KFppX8+S9o/TlAVV02Pq5HOxMn/npIxKg==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-thunk@0.121.0':
+    resolution: {integrity: sha512-MluhRhvyS1Qmm4WSyOI1ghZ1+I3HQuCvqcx6K3TGcFlgbON2WgBq0WIV0BXg1r+88Ek7sss2anww1UtB8L3I6w==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-trampoline@0.121.0':
+    resolution: {integrity: sha512-6qidp375HYi2iD3ofiE/t5uS1D/yZ2Vz/HXR1qVc5BYUjIXSzpcX7vZmempAkcRbPrzA0ondB+oXGb/iE+KPBQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-trilean@0.121.0':
+    resolution: {integrity: sha512-/o788kD9ZGe6G0YYgfOGhpKCvADAN/wlgJLI++wRi/wb5Kdaj/8l2P89cOLobFHixKmEaleReX7frjs5e0Angw==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-tuple@0.121.0':
+    resolution: {integrity: sha512-mYd29Am0cMy4mXVrgbtnVXmQ/xFBtdk7lSWfCeA0bI3v5rFXsOaGajHpzEnYL8prE3JZvq4NzMOQaMPuCg6E2A==}
+    engines: {node: '>=22.0.0'}
+
+  '@siteimprove/alfa-wcag@0.121.0':
+    resolution: {integrity: sha512-dpXb5sX+txdYTXmRpKAo3TCqr0Ckp1F0sOAat0470iRwnDFPQ5VxiXEiDNgyQgrYGuCRaY8eowkT23A/wwbhdA==}
+    engines: {node: '>=22.0.0'}
+
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
@@ -3777,6 +3970,9 @@ packages:
 
   '@types/relateurl@0.2.33':
     resolution: {integrity: sha512-bTQCKsVbIdzLqZhLkF5fcJQreE4y1ro4DIyVrlDNSCJRRwHhB8Z+4zXXa8jN6eDvc2HbRsEYgbvrnGvi54EpSw==}
+
+  '@types/sarif@2.1.7':
+    resolution: {integrity: sha512-kRz0VEkJqWLf1LLVN4pT1cg1Z9wAuvI6L97V3m2f5B76Tg8d413ddvLBPTEHAZJlnn4XSvu0FkZtViCQGVyrXQ==}
 
   '@types/send@1.2.1':
     resolution: {integrity: sha512-arsCikDvlU99zl1g69TcAB3mzZPpxgw0UQnaHeC1Nwb015xp8bknZv5rIfri9xTOcMuaVgvabfIRA7PSZVuZIQ==}
@@ -9626,6 +9822,381 @@ snapshots:
 
   '@shikijs/vscode-textmate@10.0.2': {}
 
+  '@siteimprove/alfa-act@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-applicative': 0.121.0
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-earl': 0.121.0
+      '@siteimprove/alfa-either': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-list': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-performance': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-record': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+      '@siteimprove/alfa-result': 0.121.0
+      '@siteimprove/alfa-sarif': 0.121.0
+      '@siteimprove/alfa-sequence': 0.121.0
+      '@siteimprove/alfa-string': 0.121.0
+      '@siteimprove/alfa-thunk': 0.121.0
+      '@siteimprove/alfa-trilean': 0.121.0
+      '@siteimprove/alfa-tuple': 0.121.0
+
+  '@siteimprove/alfa-applicative@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-array@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-clone': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-bits@0.121.0': {}
+
+  '@siteimprove/alfa-branched@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-collection': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-list': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-callback@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-clone@0.121.0': {}
+
+  '@siteimprove/alfa-collection@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-applicative': 0.121.0
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-foldable': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-comparable@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-continuation@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+
+  '@siteimprove/alfa-earl@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-json-ld': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-either@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-applicative': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-foldable': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+
+  '@siteimprove/alfa-emitter@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-continuation': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-encoding@0.121.0': {}
+
+  '@siteimprove/alfa-equatable@0.121.0': {}
+
+  '@siteimprove/alfa-fnv@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-hash': 0.121.0
+
+  '@siteimprove/alfa-foldable@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-reducer': 0.121.0
+
+  '@siteimprove/alfa-functor@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-hash@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-encoding': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-iterable@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-json-ld@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-json': 0.121.0
+
+  '@siteimprove/alfa-json@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-lazy@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-applicative': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-thunk': 0.121.0
+      '@siteimprove/alfa-trampoline': 0.121.0
+
+  '@siteimprove/alfa-list@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-bits': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-collection': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-map': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+      '@siteimprove/alfa-set': 0.121.0
+
+  '@siteimprove/alfa-map@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-bits': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-collection': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-fnv': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-mapper@0.121.0': {}
+
+  '@siteimprove/alfa-monad@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-applicative': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-option@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-foldable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+      '@siteimprove/alfa-thunk': 0.121.0
+
+  '@siteimprove/alfa-performance@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-emitter': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-thunk': 0.121.0
+
+  '@siteimprove/alfa-predicate@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-record@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-foldable': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-list': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+
+  '@siteimprove/alfa-reducer@0.121.0': {}
+
+  '@siteimprove/alfa-refinement@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+
+  '@siteimprove/alfa-result@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-foldable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+      '@siteimprove/alfa-thunk': 0.121.0
+
+  '@siteimprove/alfa-sarif@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+      '@types/sarif': 2.1.7
+
+  '@siteimprove/alfa-sequence@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-collection': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-equatable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-lazy': 0.121.0
+      '@siteimprove/alfa-map': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+      '@siteimprove/alfa-set': 0.121.0
+
+  '@siteimprove/alfa-set@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-collection': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-json': 0.121.0
+      '@siteimprove/alfa-map': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-string@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+
+  '@siteimprove/alfa-thunk@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+
+  '@siteimprove/alfa-trampoline@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-applicative': 0.121.0
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-foldable': 0.121.0
+      '@siteimprove/alfa-functor': 0.121.0
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-monad': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-thunk': 0.121.0
+
+  '@siteimprove/alfa-trilean@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-iterable': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+
+  '@siteimprove/alfa-tuple@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-array': 0.121.0
+      '@siteimprove/alfa-callback': 0.121.0
+      '@siteimprove/alfa-comparable': 0.121.0
+      '@siteimprove/alfa-hash': 0.121.0
+      '@siteimprove/alfa-mapper': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-reducer': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
+  '@siteimprove/alfa-wcag@0.121.0':
+    dependencies:
+      '@siteimprove/alfa-act': 0.121.0
+      '@siteimprove/alfa-branched': 0.121.0
+      '@siteimprove/alfa-option': 0.121.0
+      '@siteimprove/alfa-predicate': 0.121.0
+      '@siteimprove/alfa-refinement': 0.121.0
+
   '@standard-schema/spec@1.1.0': {}
 
   '@storybook/builder-vite@10.6.0(storybook@10.6.0(@types/react@19.3.0)(react@19.3.1))(vite@8.4.2(@types/node@26.6.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.104.1)(tsx@4.23.13)(yaml@2.9.1))':
@@ -9876,6 +10447,8 @@ snapshots:
       csstype: 3.2.3
 
   '@types/relateurl@0.2.33': {}
+
+  '@types/sarif@2.1.7': {}
 
   '@types/send@1.2.1':
     dependencies:

@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vitest-plugin-guidepup",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A Vitest plugin to record what a screen reader says in browser tests, on the Guidepup virtual screen reader or on NVDA, VoiceOver and Orca.",
   "main": "lib/index.js",
   "typings": "types/index.d.ts",

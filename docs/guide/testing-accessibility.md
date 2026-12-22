@@ -56,5 +56,5 @@ export default defineConfig({
 ```
 
 Both plugins have `press` and `type`. The ones of `@chialab/vitest-plugin-a11y/client` use the keyboard of the browser:
-use them in the criteria. The ones of `screenReader` go through the screen reader, which can take some keys for itself:
-use them in the recordings.
+use them in the criteria. The ones of `screenReader`, and the steps of `recording`, go through the screen reader, which
+can take some keys for itself: use them in the recordings.

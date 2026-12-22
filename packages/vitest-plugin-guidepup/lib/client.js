@@ -1,9 +1,11 @@
 /// <reference lib="dom" />
-import { expect, inject } from 'vitest';
+import { expect, inject, test } from 'vitest';
 import { commands, server } from 'vitest/browser';
 
 /**
  * @typedef {import('./types.js').Recording} Recording
+ * @typedef {import('./types.js').RecordingStep} RecordingStep
+ * @typedef {import('./types.js').RenderPage} RenderPage
  * @typedef {import('./types.js').ScreenReaderName} ScreenReaderName
  */
 
@@ -254,3 +256,81 @@ expect.extend({
         return { pass: true, message: () => '' };
     },
 });
+
+/** The text to type in a step of a recording, instead of a key. */
+const TEXT_PREFIX = 'type:';
+
+/** The most items that a reading goes through, in case the screen reader never gets to the end. */
+const MAX_ITEMS = 100;
+
+/**
+ * Define the test of a recording. The page is rendered between two buttons and the focus is on the first one: they are
+ * where a recording starts and where a reading ends, whatever the page and the screen reader are.
+ * @param {string} title
+ * @param {RenderPage} render
+ * @param {() => Promise<void>} record
+ */
+function testRecording(title, render, record) {
+    test(title, async () => {
+        const main = document.createElement('main');
+        main.innerHTML = '<button type="button">Before</button><div></div><button type="button">After</button>';
+        const [before, container] = /** @type {HTMLCollectionOf<HTMLElement>} */ (main.children);
+        document.body.append(main);
+        try {
+            await render(container);
+            await settleFrames();
+            before.focus();
+            await screenReader.start({ container: main });
+            // The start of a screen reader can move the focus.
+            before.focus();
+            await record();
+            await expect(screenReader).toMatchSpeechSnapshot();
+        } finally {
+            await screenReader.stop();
+            main.remove();
+        }
+    });
+}
+
+/**
+ * Define a test that records what the screen reader says while a user goes through a page with the keyboard, and
+ * compares it with its snapshot. The page is between a "Before" and an "After" button, with the focus on the first one.
+ * @param {string} title The title of the test and of the snapshot.
+ * @param {RenderPage} render Render the page in the container. The container is removed at the end of the test.
+ * @param {RecordingStep[]} steps What the user does: a label, then the keys to press, or `type:text` to type a text.
+ */
+export function recording(title, render, steps) {
+    testRecording(title, render, async () => {
+        for (const [label, ...keys] of steps) {
+            await screenReader.step(label, async () => {
+                for (const key of keys) {
+                    if (key.startsWith(TEXT_PREFIX)) {
+                        await screenReader.type(key.slice(TEXT_PREFIX.length));
+                    } else {
+                        await screenReader.press(key === 'Space' ? ' ' : key);
+                    }
+                }
+            });
+        }
+    });
+}
+
+/**
+ * Define a test that records a page as the screen reader reads it item by item, from the "Before" button to the "After"
+ * one, and compares it with its snapshot.
+ * @param {string} title The title of the test and of the snapshot.
+ * @param {RenderPage} render Render the page in the container. The container is removed at the end of the test.
+ */
+export function reading(title, render) {
+    testRecording(title, render, () =>
+        screenReader.step('Read to the "After" button', async () => {
+            for (let i = 0; i < MAX_ITEMS; i++) {
+                await screenReader.next();
+                if ((await screenReader.spokenPhraseLog()).at(-1)?.includes('After')) {
+                    return;
+                }
+            }
+            throw new Error(`The screen reader did not get to the "After" button in ${MAX_ITEMS} items.`);
+        })
+    );
+}

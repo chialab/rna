@@ -20,6 +20,16 @@ export interface Recording {
     phrases: string[];
 }
 
+/**
+ * A step of a recording: what it does, as a user would describe it, and the keys that it presses. Keys use the
+ * `KeyboardEvent.key` names, joined by `+` for combinations (`Shift+Tab`); the space bar is `Space`, and `type:text`
+ * types a text in the focused field.
+ */
+export type RecordingStep = [label: string, ...keys: string[]];
+
+/** Render the page of a recording in a container. A promise is awaited; any other result is ignored. */
+export type RenderPage = (container: HTMLElement) => unknown;
+
 interface SpeechMatchers<R = unknown> {
     /**
      * Compare what the screen reader said in the steps of the test with the snapshot

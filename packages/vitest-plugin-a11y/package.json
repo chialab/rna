@@ -1,7 +1,7 @@
 {
   "name": "@chialab/vitest-plugin-a11y",
   "type": "module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A Vitest plugin to test the accessibility criteria of a page, with the keyboard and the accessibility tree of the browser, and to keep a table of their outcomes in the docs.",
   "main": "lib/index.js",
   "typings": "types/index.d.ts",

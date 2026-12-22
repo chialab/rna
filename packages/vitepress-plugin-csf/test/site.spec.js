@@ -313,6 +313,22 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             expect(errors).toEqual([]);
         });
 
+        it('gives the text of a story a line height relative to its font size', async () => {
+            const { tab } = await page('/__csf/preview.html?id=fixture-button--danger');
+            const lineHeights = await tab.evaluate(() =>
+                ['16px', '32px'].map((fontSize) => {
+                    const title = document.createElement('h1');
+                    title.style.fontSize = fontSize;
+                    document.body.append(title);
+                    const { lineHeight } = getComputedStyle(title);
+                    title.remove();
+                    return lineHeight;
+                })
+            );
+            expect(lineHeights).toEqual(['24px', '48px']);
+            await tab.close();
+        });
+
         it('renders a story with the styles of its modules and of the theme', async () => {
             const { tab, errors } = await page('/__csf/preview.html?id=fixture-button--danger');
             const button = tab.locator('button', { hasText: 'Delete' });

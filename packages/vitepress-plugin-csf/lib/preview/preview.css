@@ -22,16 +22,19 @@
         height: 100%;
     }
 
-    /* The text of the pages of VitePress (`base.css` of its default theme); its dark scheme follows the `dark` class. */
+    /*
+     * The text of the pages of VitePress (`base.css` of its default theme); its dark scheme follows the `dark` class.
+     * The line height is relative to the font size: with a fixed one, the lines of the large titles of a story overlap.
+     */
     body {
         min-height: 100%;
         margin: 0;
         background: var(--vp-c-bg);
         color: var(--vp-c-text-1);
         font-family: var(--vp-font-family-base);
-        font-size: 16px;
+        font-size: 1rem;
         font-weight: 400;
-        line-height: 24px;
+        line-height: 1.5;
         font-synthesis: style;
         text-rendering: optimizeLegibility;
         -webkit-font-smoothing: antialiased;

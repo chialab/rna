@@ -1,5 +1,6 @@
 /**
- * The success criteria of WCAG 2.2, with the names of their pages in "Understanding WCAG 2.2".
+ * The success criteria of WCAG 2.2, with the names of their pages in "Understanding WCAG 2.2". They come from
+ * `@siteimprove/alfa-wcag`, and a test compares them with it.
  */
 export const SUCCESS_CRITERIA = /** @type {const} */ ({
     '1.1.1': 'non-text-content',

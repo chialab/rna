@@ -118,6 +118,10 @@ export default defineConfig({
                         link: '/guide/vitest-csf-visual-regression',
                     },
                     {
+                        text: 'vitest-plugin-a11y',
+                        link: '/guide/vitest-plugin-a11y',
+                    },
+                    {
                         text: 'vitest-plugin-guidepup',
                         link: '/guide/vitest-plugin-guidepup',
                     },

@@ -7,6 +7,9 @@ import { createVitest } from 'vitest/node';
 import a11yPlugin from '../lib/index.js';
 import CriteriaReporter from '../lib/reporter.js';
 
+/** Every test starts a browser, some of them twice, and the runners of Windows are slow. */
+const timeout = 60_000;
+
 const root = fileURLToPath(new URL('./fixture', import.meta.url));
 
 /**
@@ -42,7 +45,7 @@ async function run(filter, options) {
     }
 }
 
-describe('a11yPlugin', () => {
+describe('a11yPlugin', { timeout }, () => {
     test('runs the criteria', async () => {
         const { tests, errors } = await run('toggle');
         expect(errors).toEqual([]);
@@ -78,7 +81,7 @@ describe('a11yPlugin', () => {
     });
 });
 
-describe('CriteriaReporter', () => {
+describe('CriteriaReporter', { timeout }, () => {
     /** @type {string} */
     let folder;
 

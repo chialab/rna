@@ -1,5 +1,5 @@
 ---
-"@chialab/vitest-plugin-guidepup": minor
+"@chialab/vitest-plugin-guidepup": patch
 ---
 
 The client exports `recording` and `reading`, which define a test each. `recording(title, render, steps)` records what

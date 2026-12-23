@@ -60,7 +60,7 @@ export default class BrowserStackProvider extends WebdriverBrowserProvider {
     _browserPromise = null;
 
     /**
-     * @type {Promise<() => Promise<void>> | null}
+     * @type {Promise<unknown> | null}
      * @private
      */
     _tunnelPromise = null;
@@ -91,7 +91,7 @@ export default class BrowserStackProvider extends WebdriverBrowserProvider {
      * @param {WebdriverProviderOptions} options Webdriverio options.
      * @param {BrowserStackProviderData} data The provider data.
      * @param {Partial<Options>} bsOptions BrowserStack local options.
-     * @param {Promise<() => Promise<void>>} tunnelPromise Promise that resolves to a function to close the tunnel.
+     * @param {Promise<unknown>} tunnelPromise Promise that resolves when the tunnel is open.
      * @param {(closeSelf: () => Promise<void>) => Promise<void>} takeTurn Waits for, and closes, the previously active session (shared across all providers of the same `createBrowserStackProvider` call).
      */
     constructor(project, options, data, bsOptions, tunnelPromise, takeTurn) {
@@ -165,6 +165,9 @@ export default class BrowserStackProvider extends WebdriverBrowserProvider {
         const browser = await this.openBrowser();
         const networkAddress = ip.address();
 
+        // the parent class needs it to set the viewport
+        // @ts-expect-error it is private, and only set by the `openPage` of the parent class
+        this.topLevelContext = await browser.getWindowHandle();
         await browser.navigateTo(
             networkAddress ? url.replace(/(localhost|127\.0\.0\.1|0\.0\.0\.0)/, networkAddress) : url
         );
@@ -219,20 +222,12 @@ export default class BrowserStackProvider extends WebdriverBrowserProvider {
     };
 
     /**
-     * Close the browser and tunnel.
+     * Close the browser. The tunnel is shared with the other instances, and Vitest 5 closes the provider of an
+     * instance as soon as its tests are done: the tunnel is closed with Vitest (see `createBrowserStackProvider`).
      * @returns {Promise<void>}
      */
     close = async () => {
         await this._closeSession();
-
-        try {
-            if (this._tunnelPromise) {
-                const closeTunnel = await this._tunnelPromise;
-                await closeTunnel();
-            }
-        } catch {
-            //
-        }
     };
 }
 
@@ -289,11 +284,23 @@ export const createBrowserStackProvider = (data = {}, options = {}) => {
         return handoffQueue;
     };
 
+    let closesTunnel = false;
+
     return (options) =>
         defineBrowserProvider({
             name: 'browserstack',
             options,
-            providerFactory: (project) =>
-                new BrowserStackProvider(project, options || {}, data || {}, bsOptions, tunnelPromise, takeTurn),
+            providerFactory: (project) => {
+                if (!closesTunnel) {
+                    closesTunnel = true;
+                    project.vitest.onClose(async () => {
+                        // a tunnel that failed to open has nothing to close
+                        const closeTunnel = await tunnelPromise.catch(() => null);
+                        await closeTunnel?.();
+                    });
+                }
+
+                return new BrowserStackProvider(project, options || {}, data || {}, bsOptions, tunnelPromise, takeTurn);
+            },
         });
 };

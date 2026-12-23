@@ -45,15 +45,16 @@ const browserstack = createBrowserStackProvider(
 
 export default {
     test: {
+        // We need to expose the server to the network in order to let Browserstack access it.
+        // With Vitest 4, set it in `test.browser.api` instead.
+        api: {
+            host: '0.0.0.0',
+            port: 5176,
+        },
         browser: {
             name: 'browserstack:chrome-latest',
             // Use the browserstack provider.
             provider: browserstack(),
-            // We need to expose the server to the network in order to let Browserstack access it.
-            api: {
-                host: '0.0.0.0',
-                port: 5176,
-            },
             // Hijack ESM imports is unstable on older browsers.
             slowHijackESM: false,
             instances: [
@@ -126,4 +127,4 @@ By default, sessions are opened with `idleTimeout: 300` and `video: false` in `b
 
 When a project's tests are done, the provider reports the outcome (pass or fail) to BrowserStack as the session status, so failed runs are flagged in the BrowserStack Automate dashboard.
 
-This provider does not support running instances in parallel: instances configured under the same `createBrowserStackProvider()` call run one after another, and each session is closed as soon as its tests finish, before the next instance's session is opened. This frees up the BrowserStack concurrency slot immediately, instead of holding it until the whole suite is over.
+This provider does not support running instances in parallel: instances configured under the same `createBrowserStackProvider()` call run one after another, and each session is closed as soon as its tests finish, before the next instance's session is opened. This frees up the BrowserStack concurrency slot immediately, instead of holding it until the whole suite is over. The tunnel is shared by all the instances and is closed with Vitest.

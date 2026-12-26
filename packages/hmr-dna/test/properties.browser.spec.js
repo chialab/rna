@@ -219,6 +219,40 @@ describe('properties', () => {
         expect(observer).toHaveBeenLastCalledWith('v2', undefined, 3);
     });
 
+    test('keeps the observers inherited from an unchanged superclass', () => {
+        const name = uniqueName();
+        const spy = vi.fn();
+        const properties = {
+            value: {
+                type: Number,
+                /**
+                 * @param {number | undefined} oldValue
+                 * @param {number} newValue
+                 */
+                observe(oldValue, newValue) {
+                    spy(newValue);
+                },
+            },
+        };
+        class Base extends Component {
+            // the same declaration, with the same observer, for every definition
+            static get properties() {
+                return properties;
+            }
+        }
+        define(name, class extends Base {});
+        const element = /** @type {any} */ (document.createElement(name));
+        createContainer().appendChild(element);
+
+        for (let version = 1; version <= 2; version++) {
+            define(name, class extends Base {});
+            spy.mockClear();
+            element.value = version;
+            /** @type {any} */ (document.createElement(name)).value = version;
+            expect(spy.mock.calls).toEqual([[version], [version]]);
+        }
+    });
+
     test('keeps the observers added at runtime', () => {
         const name = uniqueName();
         define(

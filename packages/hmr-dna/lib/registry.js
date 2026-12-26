@@ -37,14 +37,20 @@ export function readRegistry(prototype) {
 
 /**
  * Remove the entries of previous definitions from the registries of a component.
- * DNA keeps the registries by tag name, and every definition of the same name appends its own entries:
+ * Up to version 4.12, DNA keeps the registries by tag name, and every definition of the same name appends its own entries:
  * without pruning, new instances would set up the listeners and observers of every previous definition.
+ * Later versions have a registry for each definition, with nothing to remove.
  * @param {object} prototype The prototype of the new definition.
+ * @param {object} previousPrototype The prototype of the previous definition.
  * @param {RegistryEntries} previous The entries of the previous definition.
  * @returns {RegistryEntries} The entries of the new definition.
  */
-export function pruneRegistry(prototype, previous) {
+export function pruneRegistry(prototype, previousPrototype, previous) {
     const component = /** @type {ComponentInstance} */ (prototype);
+    if (getListeners(component) !== getListeners(/** @type {ComponentInstance} */ (previousPrototype))) {
+        return readRegistry(prototype);
+    }
+
     getListeners(component).splice(0, previous.listeners.length);
 
     const observers = /** @type {Record<string, PropertyObserver[]>} */ (getObservers(component));

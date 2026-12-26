@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { useRna } from '@chialab/esbuild-rna';
+import { Build, useRna } from '@chialab/esbuild-rna';
 import { getLocation, parse, walk } from '@chialab/estransform';
 import mime from 'mime-types';
 
@@ -70,6 +70,15 @@ export default function ({ emit = true } = {}) {
                 }
 
                 const { ast, helpers } = await parse(code, path.relative(workingDir, args.path));
+                const entryPoints = build.getOption('entryPoints') || [];
+                const entries = Array.isArray(entryPoints) ? entryPoints : Object.values(entryPoints);
+                const isEntry = entries.some((entry) => {
+                    const entryPath = typeof entry === 'string' ? entry : entry.in;
+                    return entryPath && build.resolvePath(entryPath) === args.path;
+                });
+                const outputDir = path.dirname(
+                    build.resolveOutputFile(args.path, Buffer.alloc(0), isEntry ? Build.ENTRY : Build.CHUNK)
+                );
 
                 /**
                  * @type {import('esbuild').Message[]}
@@ -225,7 +234,7 @@ export default function ({ emit = true } = {}) {
                                 }
                             }
 
-                            const outputPath = build.resolveRelativePath(entryPoint);
+                            const outputPath = build.resolveRelativePath(entryPoint, outputDir);
                             const searchParamsString = searchParams.toString();
                             helpers.overwrite(
                                 node.start,

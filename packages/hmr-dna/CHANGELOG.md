@@ -1,5 +1,11 @@
 # @chialab/hmr-dna
 
+## 4.1.1
+
+### Patch Changes
+
+- dd60f1d: Support the versions of DNA that keep the listeners and the observers of each class apart, instead of sharing them by tag name. With them, a hot update removed the listeners and the observers of the new definition, as if they were the ones of the previous definition.
+
 ## 4.1.0
 
 ### Minor Changes

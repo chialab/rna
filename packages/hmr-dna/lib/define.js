@@ -507,8 +507,8 @@ function register(name, ctr, options, nativeDefine) {
 function update(record, ctr) {
     const { name, registered } = record;
 
-    // DNA appended the listeners and observers of the new definition to the ones of the previous definition.
-    const registry = pruneRegistry(ctr.prototype, record.registry);
+    // DNA may have appended the listeners and observers of the new definition to the ones of the previous definition.
+    const registry = pruneRegistry(ctr.prototype, record.current.prototype, record.registry);
 
     // DNA replaced the properties declared by the new definition, but kept the removed ones.
     const previousProperties = record.properties;

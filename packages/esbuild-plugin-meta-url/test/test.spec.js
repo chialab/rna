@@ -339,4 +339,46 @@ export {
         expect(file.text).toBe('test\n');
         expect(path.join(path.dirname(result.path), '_.._')).toBe(path.dirname(file.path));
     });
+
+    test('should resolve assets and chunks relative to nested outputs', async () => {
+        const fixtures = fileURLToPath(new URL('fixtures/splitting/', import.meta.url));
+        const outdir = path.join(fixtures, 'out');
+        const { outputFiles } = await esbuild.build({
+            absWorkingDir: fixtures,
+            entryPoints: ['pages/index.js', 'admin/index.js'],
+            format: 'esm',
+            outdir: 'out',
+            entryNames: '[dir]/[name]',
+            assetNames: '[dir]/[name]-[hash]',
+            bundle: true,
+            splitting: true,
+            write: false,
+            plugins: [metaUrl()],
+        });
+
+        const files = new Map(
+            outputFiles.map((file) => [path.relative(outdir, file.path).split(path.sep).join('/'), file])
+        );
+        const page = files.get('pages/index.js');
+        const worker = files.get('worker.js');
+        const lazy = [...files.entries()].find(([name]) => /^lazy-.*\.js$/.test(name))?.[1];
+
+        expect(page).toBeDefined();
+        expect(worker).toBeDefined();
+        expect(lazy).toBeDefined();
+        expect(page.text).toContain('new URL("./page-');
+        expect(page.text).toContain('new URL("../worker.js?');
+        expect(lazy.text).toContain('new URL("./shared/lazy-');
+
+        for (const [name, file] of files) {
+            if (!name.endsWith('.js')) {
+                continue;
+            }
+            for (const match of file.text.matchAll(/new URL\("([^"]+)", import\.meta\.url\)/g)) {
+                const url = match[1].split('?')[0];
+                const target = path.posix.normalize(path.posix.join(path.posix.dirname(name), url));
+                expect(files.has(target), `${name} -> ${match[1]}`).toBe(true);
+            }
+        }
+    });
 });

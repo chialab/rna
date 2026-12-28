@@ -121,6 +121,8 @@ describe('Field', () => {
   to clean goes in an `afterEach`.
 - The container is between a "Before" and an "After" button. The focus is on the first one, so the first `Tab` enters the
   page, and the reading stops at the second one. It fails if it does not get there in 100 items.
+- The virtual screen reader reads the whole body, so a recording also has the messages of the live regions that a library
+  adds outside the container.
 - A step is a label, which is a heading of the snapshot, and the keys to press one after the other. The space bar is
   `Space`, and `type:` types the text that follows.
 

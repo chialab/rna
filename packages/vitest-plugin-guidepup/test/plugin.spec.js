@@ -67,6 +67,7 @@ describe('guidepupPlugin', () => {
         const { tests, errors } = await run('recording');
         expect(errors).toEqual([]);
         expect(tests).toEqual({
+            'Live region > Outside of the page': 'passed',
             'Field > Keyboard navigation': 'passed',
             'Field > Reading order': 'passed',
             'Field > The page is removed': 'passed',

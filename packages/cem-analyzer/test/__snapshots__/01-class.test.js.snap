@@ -190,6 +190,10 @@ exports[`01-class > 03-jsdoc 1`] = `
             {
               "name": "container",
               "description": "You can put some elements here"
+            },
+            {
+              "name": "drop-indicator",
+              "description": "The name has a dash"
             }
           ],
           "events": [

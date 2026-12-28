@@ -307,7 +307,7 @@ const EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js'];
  * @param {string} specifier
  * @returns {string | undefined}
  */
-function resolveModule(from, specifier) {
+export function resolveModule(from, specifier) {
     if (!specifier.startsWith('.')) {
         return undefined;
     }

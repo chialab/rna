@@ -150,6 +150,17 @@ describe('the stories of another module', () => {
         expect(markdown).toContain('```html [Related Story]\n<button>Related</button>\n```');
         expect(markdown.match(/^title: .*$/gm)).toEqual(['title: Button']);
     });
+
+    it('are the ones of the stories of the config', async () => {
+        const stories = (globs) =>
+            build(
+                { components: './vitepress-blocks.js' },
+                [csfPlugin({ project: './project.js', stories: globs })],
+                'related'
+            );
+        expect(await stories(['*.stories.js'])).toContain('<Story of="fixture-related--related-story" />');
+        expect(await stories(['button.stories.js'])).toContain('<Story of="undefined" />');
+    });
 });
 
 describe('variants of the blocks', () => {

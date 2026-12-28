@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { createProcessor } from '@mdx-js/mdx';
-import { normalizePath } from 'vite';
-import { findMeta } from '../mdx.js';
-import { literal } from '../plugin.js';
+import { createFilter, normalizePath } from 'vite';
+import { findMeta, resolveModule } from '../mdx.js';
+import { csfApiOf, literal } from '../plugin.js';
 import remarkDocs from './remark-docs.js';
 import { escapeRegExp } from './utils.js';
 
 /**
- * @import { Plugin } from 'vite'
+ * @import { FilterPattern, Plugin } from 'vite'
  */
 
 /**
@@ -46,20 +46,24 @@ function remarkArgTypes() {
     };
 }
 
-const STORIES_MODULE = /\.stories(?:\.[cm]?[jt]sx?)?$/;
+/** The stories modules, without the `stories` of `@chialab/vite-plugin-csf`. */
+const DEFAULT_STORIES = ['**/*.stories.{js,jsx,ts,tsx}'];
 
 /**
  * The names of the stories modules that a page imports (`import * as Stories from './button.stories'`), in
  * `file.data.stories`: the page registers them before it renders, so that a `<Canvas>` shows the stories of all of them.
- * @returns {(tree: Node, file: { data: Record<string, unknown> }) => void}
+ * @param {FilterPattern} stories The files of the stories modules.
+ * @param {string} root The folder of the relative patterns.
+ * @returns {(tree: Node, file: { path: string; data: Record<string, unknown> }) => void}
  */
-function remarkStories() {
+function remarkStories(stories, root) {
+    const filter = createFilter(stories, null, { resolve: root });
     return (tree, file) => {
         file.data.stories = tree.children
             .flatMap((/** @type {Node} */ node) => (node.type === 'mdxjsEsm' ? (node.data?.estree?.body ?? []) : []))
             .filter(
                 (/** @type {Node} */ statement) =>
-                    statement.type === 'ImportDeclaration' && STORIES_MODULE.test(statement.source.value)
+                    statement.type === 'ImportDeclaration' && filter(resolveModule(file.path, statement.source.value))
             )
             .flatMap((/** @type {Node} */ statement) => statement.specifiers)
             .filter((/** @type {Node} */ specifier) => specifier.type === 'ImportNamespaceSpecifier')
@@ -119,15 +123,25 @@ const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.ur
  * @returns {Plugin}
  */
 export default function mdxPlugin(blocks, aliases = []) {
-    // One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
-    const processor = createProcessor({
-        remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes, remarkStories],
-        jsxImportSource: JSX_SOURCE,
-    });
+    /**
+     * One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
+     * @type {ReturnType<typeof createProcessor>}
+     */
+    let processor;
     return {
         name: 'csf-markdown-compile',
 
         enforce: 'pre',
+
+        configResolved(config) {
+            const csf = csfApiOf(config.plugins);
+            const stories = csf?.options.stories?.length ? csf.options.stories : DEFAULT_STORIES;
+            const root = csf?.options.root ? csf.root() : config.root;
+            processor = createProcessor({
+                remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes, [remarkStories, stories, root]],
+                jsxImportSource: JSX_SOURCE,
+            });
+        },
 
         resolveId: {
             filter: { id: aliases.length ? new RegExp(`^(${aliases.map(escapeRegExp).join('|')})$`) : /^$/ },

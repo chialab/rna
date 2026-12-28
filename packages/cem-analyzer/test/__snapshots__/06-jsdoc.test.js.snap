@@ -195,7 +195,11 @@ exports[`06-jsdoc > ignore-internal 1`] = `
             "name": "HTMLElement"
           },
           "tagName": "include-me",
-          "customElement": true
+          "customElement": true,
+          "ignoredMembers": [
+            "sneaky",
+            "hideMe"
+          ]
         },
         {
           "kind": "variable",

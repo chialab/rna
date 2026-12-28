@@ -13,6 +13,7 @@
  *   Event,
  * } from 'custom-elements-manifest'
  * @import { Context } from '../generate'
+ * @import { ClassWithIgnoredMembers } from '../helpers.js'
  */
 import { decorateClassFieldWithJSDoc, decorateWithJSDoc, hasIgnoreJSDoc, literalToType, print } from '../utils.js';
 import { createFunction } from './create-function.js';
@@ -24,7 +25,7 @@ import { createFunction } from './create-function.js';
  * @returns {ClassDeclaration}
  */
 export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
-    /** @type {ClassDeclaration & Partial<CustomElement>} */
+    /** @type {ClassWithIgnoredMembers & Partial<CustomElement>} */
     const classTemplate = {
         kind: 'class',
         name: node.id?.type === 'Identifier' ? node.id.name : '',
@@ -86,10 +87,16 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
         }
     });
 
+    /** @type {Set<string>} */
+    const ignored = new Set();
+
     // collect members
     node.body.body.forEach((member) => {
         const jsdoc = context.parseJSDoc(member);
         if (hasIgnoreJSDoc(jsdoc)) {
+            if ('key' in member && member.key.type === 'Identifier' && member.key.name !== 'constructor') {
+                ignored.add(member.key.name);
+            }
             return;
         }
 
@@ -237,6 +244,14 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
             name: node.superClass.name,
             ...context.resolveModuleOrPackageSpecifier(node.superClass.name),
         };
+
+        // A superclass may have them: the inheritance must not add them again. Not the accessors with a documented half.
+        const ignoredMembers = [...ignored].filter(
+            (name) => !classTemplate.members?.some((member) => member.name === name)
+        );
+        if (ignoredMembers.length) {
+            classTemplate.ignoredMembers = ignoredMembers;
+        }
     }
 
     decorateWithJSDoc(classTemplate, jsdoc);

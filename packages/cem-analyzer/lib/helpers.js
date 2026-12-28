@@ -15,6 +15,24 @@ export const customElementKeys = [
 ];
 
 /**
+ * A class with the members of its superclasses that it declares again with `@internal` or `@ignore`: they are not in its
+ * manifest, nor in the ones of its subclasses.
+ * @typedef {ClassDeclaration & { ignoredMembers?: string[] }} ClassWithIgnoredMembers
+ */
+
+/**
+ * Whether an item of a superclass is a member, or the attribute of a member, that a subclass ignores.
+ * @param {Iterable<string>} ignored
+ * @param {string} type The key of the item in the declaration.
+ * @param {{ name: string; fieldName?: string }} item
+ * @returns {boolean}
+ */
+export function isIgnored(ignored, type, item) {
+    const name = type === 'members' ? item.name : type === 'attributes' ? item.fieldName : undefined;
+    return name !== undefined && [...ignored].includes(name);
+}
+
+/**
  * Apply inheritance for all classes in the manifest, merging properties and members from superclasses into subclasses, and marking inherited items with their source class and module.
  * @param {Package} manifest - The custom elements manifest to apply inheritance to.
  * @return {void}
@@ -31,6 +49,7 @@ export function applyInheritance(manifest) {
                  * @type {ClassDeclaration | null}
                  */
                 let klass = declaration;
+                const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (declaration).ignoredMembers);
                 while (klass?.superclass?.name) {
                     const specifier = klass.superclass.module || klass.superclass.package || module.path;
                     klass = findDeclaration(manifest, klass.superclass.name, specifier);
@@ -55,7 +74,7 @@ export function applyInheritance(manifest) {
                                             existing[/** @type {'name'} */ (key)] = item[/** @type {'name'} */ (key)];
                                         }
                                     }
-                                } else {
+                                } else if (!isIgnored(ignored, type, item)) {
                                     arr.push({
                                         ...item,
                                         // The class that declares it, which is not the superclass when it inherits it too.
@@ -69,6 +88,9 @@ export function applyInheritance(manifest) {
                             arr.sort((a, b) => a.name?.localeCompare(b.name || '') || 0);
                             declaration[/** @type {'members'} */ (type)] = arr;
                         });
+                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass).ignoredMembers ?? []) {
+                            ignored.add(name);
+                        }
                     }
                 }
             }

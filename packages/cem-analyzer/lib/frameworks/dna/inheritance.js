@@ -1,7 +1,9 @@
 /**
  * @import { CustomElementDeclaration } from 'custom-elements-manifest'
  * @import { Plugin } from '../../generate.js'
+ * @import { ClassWithIgnoredMembers } from '../../helpers.js'
  */
+import { isIgnored } from '../../helpers.js';
 
 /** @returns {Plugin} */
 export function inheritancePlugin() {
@@ -53,8 +55,13 @@ export function inheritancePlugin() {
                         }
                         if (decl.members) {
                             const members = elementDecl.members ?? [];
+                            const ignored = /** @type {ClassWithIgnoredMembers} */ (declaration).ignoredMembers ?? [];
                             members.unshift(
-                                ...decl.members.filter((member) => !members.some((m) => m.name === member.name))
+                                ...decl.members.filter(
+                                    (member) =>
+                                        !members.some((m) => m.name === member.name) &&
+                                        !isIgnored(ignored, 'members', member)
+                                )
                             );
                             elementDecl.members = members;
                         }

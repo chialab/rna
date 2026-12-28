@@ -1,8 +1,9 @@
 /**
  * @import { ClassDeclaration, Module } from 'custom-elements-manifest'
  * @import { Context, Plugin } from '../../generate.js'
+ * @import { ClassWithIgnoredMembers } from '../../helpers.js'
  */
-import { customElementKeys } from '../../helpers.js';
+import { customElementKeys, isIgnored } from '../../helpers.js';
 
 /**
  * @param {Context} context
@@ -54,6 +55,7 @@ export function applyInheritancePlugin() {
                         continue;
                     }
                     const tree = getInheritanceTree(this, customElement);
+                    const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (customElement).ignoredMembers);
                     tree.forEach((klass) => {
                         customElementKeys.forEach((type) => {
                             const items = klass[/** @type {'members'} */ (type)] || [];
@@ -83,7 +85,7 @@ export function applyInheritancePlugin() {
                                             ] = newItem[key];
                                         }
                                     }
-                                } else {
+                                } else if (!isIgnored(ignored, type, newItem)) {
                                     // The class that declares it, which is not the superclass when it inherits it too.
                                     newItem.inheritedFrom = currItem.inheritedFrom ?? {
                                         name: klass.name,
@@ -94,6 +96,9 @@ export function applyInheritancePlugin() {
                                 }
                             });
                         });
+                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass).ignoredMembers ?? []) {
+                            ignored.add(name);
+                        }
                     });
                 }
             }

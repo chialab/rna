@@ -67,3 +67,39 @@ await writeFile(
     JSON.stringify(customElementsManifest, null, 2)
 );
 ```
+
+## Hide an inherited member
+
+A class inherits the members of its superclass in the manifest. To hide one of them, declare it again with `@internal` or `@ignore`:
+
+```ts
+export class Menu extends Floating {
+    /** @internal */
+    declare autoFocus: boolean;
+}
+```
+
+The inherited member does not change. The `superclass` of the class has an `overrides` key, with what changes by the name of the member:
+
+```json
+{
+    "superclass": {
+        "name": "Floating",
+        "module": "src/floating.ts",
+        "overrides": {
+            "autoFocus": { "privacy": "private" }
+        }
+    }
+}
+```
+
+The classes that extend `Menu` have the same overrides, unless they document the member again. A member is declared again with `declare` or `override`, or with the `@override` or `@inheritdoc` tags.
+
+To show the members, merge the overrides first. `mergeOverrides` returns the declaration with the overrides in its members, and in their attributes:
+
+```ts
+import { mergeOverrides } from '@chialab/cem-analyzer/helpers';
+
+const { members = [] } = mergeOverrides(declaration);
+const publicMembers = members.filter((member) => !member.privacy || member.privacy === 'public');
+```

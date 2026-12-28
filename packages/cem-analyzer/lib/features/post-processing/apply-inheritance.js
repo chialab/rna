@@ -2,7 +2,7 @@
  * @import { ClassDeclaration, Module } from 'custom-elements-manifest'
  * @import { Context, Plugin } from '../../generate.js'
  */
-import { customElementKeys } from '../../helpers.js';
+import { customElementKeys, inheritOverrides } from '../../helpers.js';
 
 /**
  * @param {Context} context
@@ -94,6 +94,7 @@ export function applyInheritancePlugin() {
                                 }
                             });
                         });
+                        inheritOverrides(customElement, klass);
                     });
                 }
             }

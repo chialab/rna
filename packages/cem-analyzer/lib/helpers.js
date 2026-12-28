@@ -1,5 +1,5 @@
 /**
- * @import { ClassDeclaration, Package } from 'custom-elements-manifest'
+ * @import { ClassDeclaration, CustomElement, Package, Privacy, Reference } from 'custom-elements-manifest'
  */
 
 export const customElementKeys = [
@@ -13,6 +13,51 @@ export const customElementKeys = [
     'icons',
     'locale',
 ];
+
+/**
+ * The superclass of a class, with what the class changes of the members it inherits (not the static ones), by their name.
+ * @typedef {Reference & { overrides?: Record<string, { privacy?: Privacy }> }} Superclass
+ */
+
+/**
+ * Add to a class the overrides of one of its superclasses: not the ones of the members that the class declares.
+ * @param {ClassDeclaration} declaration
+ * @param {ClassDeclaration} klass
+ */
+export function inheritOverrides(declaration, klass) {
+    const superclass = /** @type {Superclass | undefined} */ (declaration.superclass);
+    const inherited = Object.entries(/** @type {Superclass | undefined} */ (klass.superclass)?.overrides ?? {}).filter(
+        ([name]) =>
+            !declaration.members?.some((member) => member.name === name && !member.static && !member.inheritedFrom)
+    );
+    if (superclass && inherited.length) {
+        superclass.overrides = { ...Object.fromEntries(inherited), ...superclass.overrides };
+    }
+}
+
+/**
+ * The declaration of a class with the overrides of its superclass merged in the members it inherits, and in their
+ * attributes: to show it.
+ * @template {ClassDeclaration | CustomElement} T
+ * @param {T} declaration
+ * @returns {T}
+ */
+export function mergeOverrides(declaration) {
+    const overrides = /** @type {Superclass | undefined} */ (declaration.superclass)?.overrides;
+    if (!overrides) {
+        return declaration;
+    }
+    const result = { ...declaration };
+    result.members = result.members?.map((member) =>
+        member.inheritedFrom && !member.static ? { ...member, ...overrides[member.name] } : member
+    );
+    if ('attributes' in result) {
+        result.attributes = result.attributes?.map((attribute) =>
+            attribute.inheritedFrom ? { ...attribute, ...overrides[attribute.fieldName ?? ''] } : attribute
+        );
+    }
+    return result;
+}
 
 /**
  * Apply inheritance for all classes in the manifest, merging properties and members from superclasses into subclasses, and marking inherited items with their source class and module.
@@ -69,6 +114,7 @@ export function applyInheritance(manifest) {
                             arr.sort((a, b) => a.name?.localeCompare(b.name || '') || 0);
                             declaration[/** @type {'members'} */ (type)] = arr;
                         });
+                        inheritOverrides(declaration, klass);
                     }
                 }
             }

@@ -1,8 +1,8 @@
 /**
- * @import { Attribute, ClassMember, CustomElement, Package, PropertyLike, FunctionLike } from 'custom-elements-manifest'
+ * @import { Attribute, ClassMember, CustomElement, CustomElementDeclaration, Package, PropertyLike, FunctionLike } from 'custom-elements-manifest'
  * @import { PropDef } from 'storybook/internal/docs-tools'
  */
-import { getCustomElementDeclaration, getCustomElementsManifest } from '../framework-api.js';
+import { getCustomElementDeclaration, getCustomElementsManifest, mergeOverrides } from '../framework-api.js';
 
 /**
  * @typedef {PropDef & { table?: { category?: string; defaultValue?: { summary: string } }, control?: { type?: string } | false, defaultValue?: { summary: string } }} CustomElementPropDef
@@ -95,16 +95,16 @@ export const extractArgTypesFromElements = (tagName, customElements) => {
 
     const customMetaData =
         /** @type {CustomElement & { locale?: { name: string, description: string }[], icons?: { name: string, description: string }[] }} */ (
-            metaData
+            mergeOverrides(/** @type {CustomElementDeclaration} */ (metaData))
         );
+    const isPublic = (/** @type {{ name: string; privacy?: string }} */ item) =>
+        !item.privacy || item.privacy === 'public';
 
     return Object.assign(
         /** @type {{ [key: string]: PropDef }} */ ({}),
         customMetaData.members
             ? mapData(
-                  customMetaData.members.filter(
-                      (m) => m.kind === 'field' && !m.static && !m.static && (!m.privacy || m.privacy === 'public')
-                  ),
+                  customMetaData.members.filter((m) => m.kind === 'field' && !m.static && isPublic(m)),
                   'properties'
               )
             : {},
@@ -116,26 +116,26 @@ export const extractArgTypesFromElements = (tagName, customElements) => {
                   'states'
               )
             : {},
-        customMetaData.attributes ? mapData(customMetaData.attributes, 'attributes') : {},
+        customMetaData.attributes ? mapData(customMetaData.attributes.filter(isPublic), 'attributes') : {},
         customMetaData.events ? mapData(customMetaData.events, 'events') : {},
         customMetaData.slots ? mapData(customMetaData.slots, 'slots') : {},
         customMetaData.cssProperties ? mapData(customMetaData.cssProperties, 'css custom properties') : {},
         customMetaData.cssParts ? mapData(customMetaData.cssParts, 'css shadow parts') : {},
         customMetaData.members
             ? mapData(
-                  customMetaData.members.filter((m) => m.kind === 'method' && !m.static),
+                  customMetaData.members.filter((m) => m.kind === 'method' && !m.static && isPublic(m)),
                   'methods'
               )
             : {},
         customMetaData.members
             ? mapData(
-                  customMetaData.members.filter((m) => m.kind === 'field' && m.static),
+                  customMetaData.members.filter((m) => m.kind === 'field' && m.static && isPublic(m)),
                   'static properties'
               )
             : {},
         customMetaData.members
             ? mapData(
-                  customMetaData.members.filter((m) => m.kind === 'method' && m.static),
+                  customMetaData.members.filter((m) => m.kind === 'method' && m.static && isPublic(m)),
                   'static methods'
               )
             : {},

@@ -13,11 +13,28 @@
  *   Event,
  * } from 'custom-elements-manifest'
  * @import { Context } from '../generate'
- * @import { ClassWithIgnoredMembers } from '../helpers.js'
+ * @import { Superclass } from '../helpers.js'
  */
-import { IGNORED_MEMBERS } from '../helpers.js';
 import { decorateClassFieldWithJSDoc, decorateWithJSDoc, hasIgnoreJSDoc, literalToType, print } from '../utils.js';
 import { createFunction } from './create-function.js';
+
+/**
+ * The name of a member of a superclass, not a static one, that a class declares again: with `declare` or `override`, or with `@override` or
+ * `@inheritdoc`.
+ * @param {Class['body']['body'][number]} member
+ * @param {Block[]} jsdoc
+ * @returns {string | undefined}
+ */
+function overriddenName(member, jsdoc) {
+    if (!('key' in member) || member.static || member.key.type !== 'Identifier') {
+        return undefined;
+    }
+    const isOverride =
+        ('declare' in member && member.declare) ||
+        ('override' in member && member.override) ||
+        jsdoc.some((block) => block.tags.some((tag) => ['override', 'inheritdoc'].includes(tag.tag.toLowerCase())));
+    return isOverride ? member.key.name : undefined;
+}
 
 /**
  * @param {Context} context
@@ -26,7 +43,7 @@ import { createFunction } from './create-function.js';
  * @returns {ClassDeclaration}
  */
 export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
-    /** @type {ClassWithIgnoredMembers & Partial<CustomElement>} */
+    /** @type {ClassDeclaration & Partial<CustomElement>} */
     const classTemplate = {
         kind: 'class',
         name: node.id?.type === 'Identifier' ? node.id.name : '',
@@ -88,15 +105,16 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
         }
     });
 
-    /** @type {Set<string>} */
-    const ignored = new Set();
+    /** @type {NonNullable<Superclass['overrides']>} */
+    const overrides = {};
 
     // collect members
     node.body.body.forEach((member) => {
         const jsdoc = context.parseJSDoc(member);
         if (hasIgnoreJSDoc(jsdoc)) {
-            if ('key' in member && member.key.type === 'Identifier' && member.key.name !== 'constructor') {
-                ignored.add(member.key.name);
+            const name = overriddenName(member, jsdoc);
+            if (name) {
+                overrides[name] = { privacy: 'private' };
             }
             return;
         }
@@ -241,18 +259,15 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
     });
 
     if (node.superClass?.type === 'Identifier') {
-        classTemplate.superclass = {
+        /** @type {Superclass} */
+        const superclass = {
             name: node.superClass.name,
             ...context.resolveModuleOrPackageSpecifier(node.superClass.name),
         };
-
-        // A superclass may have them: the inheritance must not add them again. Not the accessors with a documented half.
-        const ignoredMembers = [...ignored].filter(
-            (name) => !classTemplate.members?.some((member) => member.name === name)
-        );
-        if (ignoredMembers.length) {
-            classTemplate[IGNORED_MEMBERS] = ignoredMembers;
+        if (Object.keys(overrides).length) {
+            superclass.overrides = overrides;
         }
+        classTemplate.superclass = superclass;
     }
 
     decorateWithJSDoc(classTemplate, jsdoc);

@@ -1,5 +1,5 @@
 /**
- * @import { ClassDeclaration, Declaration, Module, Package } from 'custom-elements-manifest'
+ * @import { ClassDeclaration, CustomElement, Package, Privacy, Reference } from 'custom-elements-manifest'
  */
 
 export const customElementKeys = [
@@ -15,51 +15,48 @@ export const customElementKeys = [
 ];
 
 /**
- * The names of the members that a class declares with `@internal` or `@ignore`: it does not inherit them, nor do its
- * subclasses. A symbol, so that they are not in the JSON of the manifest.
- */
-export const IGNORED_MEMBERS = Symbol('ignoredMembers');
-
-/**
- * @typedef {ClassDeclaration & { [IGNORED_MEMBERS]?: string[] }} ClassWithIgnoredMembers
+ * The superclass of a class, with what the class changes of the members it inherits (not the static ones), by their name.
+ * @typedef {Reference & { overrides?: Record<string, { privacy?: Privacy }> }} Superclass
  */
 
 /**
- * Clone a declaration, with its ignored members: `structuredClone` leaves out the symbols.
- * @template {Declaration} T
+ * Add to a class the overrides of one of its superclasses: not the ones of the members that the class declares.
+ * @param {ClassDeclaration} declaration
+ * @param {ClassDeclaration} klass
+ */
+export function inheritOverrides(declaration, klass) {
+    const superclass = /** @type {Superclass | undefined} */ (declaration.superclass);
+    const inherited = Object.entries(/** @type {Superclass | undefined} */ (klass.superclass)?.overrides ?? {}).filter(
+        ([name]) =>
+            !declaration.members?.some((member) => member.name === name && !member.static && !member.inheritedFrom)
+    );
+    if (superclass && inherited.length) {
+        superclass.overrides = { ...Object.fromEntries(inherited), ...superclass.overrides };
+    }
+}
+
+/**
+ * The declaration of a class with the overrides of its superclass merged in the members it inherits, and in their
+ * attributes: to show it.
+ * @template {ClassDeclaration | CustomElement} T
  * @param {T} declaration
  * @returns {T}
  */
-export function cloneDeclaration(declaration) {
-    const clone = structuredClone(declaration);
-    const ignored = /** @type {ClassWithIgnoredMembers} */ (declaration)[IGNORED_MEMBERS];
-    if (ignored) {
-        /** @type {ClassWithIgnoredMembers} */ (clone)[IGNORED_MEMBERS] = ignored;
+export function mergeOverrides(declaration) {
+    const overrides = /** @type {Superclass | undefined} */ (declaration.superclass)?.overrides;
+    if (!overrides) {
+        return declaration;
     }
-    return clone;
-}
-
-/**
- * Clone a module, with the ignored members of its classes.
- * @param {Module} module
- * @returns {Module}
- */
-export function cloneModule(module) {
-    const clone = structuredClone(module);
-    clone.declarations = module.declarations?.map(cloneDeclaration);
-    return clone;
-}
-
-/**
- * Whether an item of a superclass is a member, or the attribute of a member, that a subclass ignores.
- * @param {Iterable<string>} ignored
- * @param {string} type The key of the item in the declaration.
- * @param {{ name: string; fieldName?: string }} item
- * @returns {boolean}
- */
-export function isIgnored(ignored, type, item) {
-    const name = type === 'members' ? item.name : type === 'attributes' ? item.fieldName : undefined;
-    return name !== undefined && [...ignored].includes(name);
+    const result = { ...declaration };
+    result.members = result.members?.map((member) =>
+        member.inheritedFrom && !member.static ? { ...member, ...overrides[member.name] } : member
+    );
+    if ('attributes' in result) {
+        result.attributes = result.attributes?.map((attribute) =>
+            attribute.inheritedFrom ? { ...attribute, ...overrides[attribute.fieldName ?? ''] } : attribute
+        );
+    }
+    return result;
 }
 
 /**
@@ -79,7 +76,6 @@ export function applyInheritance(manifest) {
                  * @type {ClassDeclaration | null}
                  */
                 let klass = declaration;
-                const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (declaration)[IGNORED_MEMBERS]);
                 while (klass?.superclass?.name) {
                     const specifier = klass.superclass.module || klass.superclass.package || module.path;
                     klass = findDeclaration(manifest, klass.superclass.name, specifier);
@@ -104,7 +100,7 @@ export function applyInheritance(manifest) {
                                             existing[/** @type {'name'} */ (key)] = item[/** @type {'name'} */ (key)];
                                         }
                                     }
-                                } else if (!isIgnored(ignored, type, item)) {
+                                } else {
                                     arr.push({
                                         ...item,
                                         // The class that declares it, which is not the superclass when it inherits it too.
@@ -118,9 +114,7 @@ export function applyInheritance(manifest) {
                             arr.sort((a, b) => a.name?.localeCompare(b.name || '') || 0);
                             declaration[/** @type {'members'} */ (type)] = arr;
                         });
-                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass)[IGNORED_MEMBERS] ?? []) {
-                            ignored.add(name);
-                        }
+                        inheritOverrides(declaration, klass);
                     }
                 }
             }

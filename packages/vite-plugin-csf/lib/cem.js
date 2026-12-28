@@ -1,3 +1,5 @@
+import { mergeOverrides } from '@chialab/cem-analyzer/helpers';
+
 /**
  * @import { ClassField, CustomElementDeclaration, Declaration, Package } from 'custom-elements-manifest'
  * @import { ArgTypes } from './types.js'
@@ -188,7 +190,7 @@ const isField = (member) => /** @type {{ kind?: string }} */ (member).kind === '
 export function extractArgTypes(declaration) {
     /** @type {ArgTypes} */
     const argTypes = {};
-    for (const member of declaration.members ?? []) {
+    for (const member of mergeOverrides(declaration).members ?? []) {
         if (!isField(member) || member.static || !isPublicMember(member)) {
             continue;
         }

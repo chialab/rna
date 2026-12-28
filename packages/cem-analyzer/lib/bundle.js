@@ -4,7 +4,7 @@
  * @import { SourceFile } from './source-file.js'
  */
 import { generate } from './generate.js';
-import { applyInheritance, cloneDeclaration, cloneModule, customElementKeys } from './helpers.js';
+import { applyInheritance, customElementKeys } from './helpers.js';
 import { createResolve } from './resolve.js';
 import { isBareModuleSpecifier, sortPackage } from './utils.js';
 
@@ -147,7 +147,7 @@ export async function bundle(modules, options = {}) {
         const entries = (manifest.modules || []).filter((module) => module !== entrypoint);
         /** @type {Module} */
         const mod = {
-            ...cloneModule(entrypoint),
+            ...structuredClone(entrypoint),
             kind: 'javascript-module',
             path: packageName,
             exports: [],
@@ -175,7 +175,7 @@ export async function bundle(modules, options = {}) {
                 }
 
                 renamed.set(declaration.name, name);
-                const clone = Object.assign(cloneDeclaration(declaration), {
+                const clone = Object.assign(structuredClone(declaration), {
                     name,
                 });
 

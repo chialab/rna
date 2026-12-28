@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, posix, relative, resolve } from 'node:path';
 import { bundle } from '@chialab/cem-analyzer';
-import { applyInheritance, cloneModule } from '@chialab/cem-analyzer/helpers';
+import { applyInheritance } from '@chialab/cem-analyzer/helpers';
 import picomatch from 'picomatch';
 import { globSync } from 'tinyglobby';
 import { createFilter, normalizePath, parse } from 'vite';
@@ -389,7 +389,7 @@ export default function cemPlugin({
         const order = [...analysis().scan.modules.keys()].filter((path) => paths.has(path));
         const modules = (await Promise.all(order.map(analyzeModule))).flat();
         /** @type {Package} */
-        const manifest = { schemaVersion: '2.1.0', modules: modules.map(cloneModule) };
+        const manifest = { schemaVersion: '2.1.0', modules: structuredClone(modules) };
         applyInheritance(manifest);
         return manifest;
     };

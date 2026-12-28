@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildArgTypesIndex } from '../lib/cem.js';
 import { buildReferenceIndex } from '../lib/reference.js';
 
 const manifest = {
@@ -96,5 +97,28 @@ describe('buildReferenceIndex', () => {
     it('leaves empty sections out', () => {
         expect(section('css-states')).toBeUndefined();
         expect(section('icons')).toBeUndefined();
+    });
+
+    it('leaves out the inherited members that the element hides, and their attributes', () => {
+        const [module] = manifest.modules;
+        const [foo] = module.declarations;
+        const inheritedFrom = { name: 'Base' };
+        const declaration = {
+            ...foo,
+            members: [
+                ...foo.members.map((member) => ({ ...member, inheritedFrom })),
+                { kind: 'field', name: 'own', type: { text: 'string' } },
+            ],
+            attributes: [{ name: 'open', fieldName: 'open', inheritedFrom }, { name: 'theme' }],
+            superclass: { name: 'Base', overrides: { open: { privacy: 'private' }, toggle: { privacy: 'private' } } },
+        };
+        const hidden = { ...manifest, modules: [{ ...module, declarations: [declaration] }] };
+        const { sections } = buildReferenceIndex(hidden)['dna-foo'];
+        const names = (id) => sections.find((item) => item.id === id)?.items.map((item) => item.name);
+        expect(names('properties')).toEqual(['size', 'own']);
+        expect(names('attributes')).toEqual(['theme']);
+        expect(names('methods')).toBeUndefined();
+        expect(buildArgTypesIndex(hidden)['dna-foo']).toHaveProperty('own');
+        expect(buildArgTypesIndex(hidden)['dna-foo']).not.toHaveProperty('open');
     });
 });

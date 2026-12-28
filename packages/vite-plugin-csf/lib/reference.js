@@ -1,3 +1,4 @@
+import { mergeOverrides } from '@chialab/cem-analyzer/helpers';
 import { isCustomElement, isPublicMember, isStateAttribute } from './cem.js';
 
 /**
@@ -92,10 +93,11 @@ const method = (member) =>
 
 /**
  * Sections of an element, in reading order. Empty ones are left out.
- * @param {CustomElementDeclaration} declaration
+ * @param {CustomElementDeclaration} source
  * @returns {ReferenceSection[]}
  */
-export function referenceOf(declaration) {
+export function referenceOf(source) {
+    const declaration = mergeOverrides(source);
     const members = /** @type {Member[]} */ (declaration.members ?? []).filter(isPublicMember);
     const fields = members.filter((member) => member.kind === 'field');
     const methods = members.filter((member) => member.kind === 'method');
@@ -126,7 +128,8 @@ export function referenceOf(declaration) {
             title: 'Attributes',
             items: named(
                 (declaration.attributes ?? []).filter(
-                    (attribute) => !isStateAttribute(attribute.name) && !linked.has(attribute.name)
+                    (attribute) =>
+                        isPublicMember(attribute) && !isStateAttribute(attribute.name) && !linked.has(attribute.name)
                 )
             ),
         },

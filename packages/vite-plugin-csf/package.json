@@ -90,6 +90,7 @@
     "LICENSE"
   ],
   "dependencies": {
+    "@chialab/cem-analyzer": "^0.2.2",
     "custom-elements-manifest": "^2.1.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm-strikethrough": "^2.0.1",

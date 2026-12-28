@@ -983,6 +983,9 @@ importers:
 
   packages/vite-plugin-csf:
     dependencies:
+      '@chialab/cem-analyzer':
+        specifier: ^0.2.2
+        version: link:../cem-analyzer
       custom-elements-manifest:
         specifier: ^2.1.0
         version: 2.1.0

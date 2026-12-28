@@ -1,7 +1,7 @@
 {
   "name": "@chialab/storybook-dna",
   "type": "module",
-  "version": "10.1.11",
+  "version": "10.1.12",
   "description": "The library used to render Storybook stories with DNA.",
   "exports": {
     ".": {
@@ -48,7 +48,7 @@
     "ts-dedent": "^2.0.0"
   },
   "devDependencies": {
-    "@chialab/cem-analyzer": "^0.2.0",
+    "@chialab/cem-analyzer": "^0.2.3",
     "@chialab/dna": "^4.0.0",
     "@types/node": "^26.4.0",
     "@types/react": "^19.2.18",

@@ -1,5 +1,17 @@
 # @chialab/vite-plugin-csf
 
+## 0.6.3
+
+### Patch Changes
+
+- 8d23fca: A class can hide a member that it inherits: it declares it again with `@internal` or `@ignore`, for example `/** @internal */ declare autoFocus: boolean;`. The `superclass` of the class has a new `overrides` key in the manifest, with what changes for the inherited members by their name (`{ "autoFocus": { "privacy": "private" } }`), also in the classes that extend it. The inherited members stay as they are in the superclass: who shows them merges the overrides, with `mergeOverrides(declaration)` of `@chialab/cem-analyzer/helpers`. The docs and the controls of the stories do it, and leave out these members and their attributes.
+  
+  A member is declared again with `declare`, `override`, `@override` or `@inheritdoc`: the other internal members are not in the manifest, as before.
+- 86c9d7b: A page can show the stories of more modules: `<Canvas>` has the id and the name of the stories of every stories module the page imports (`import * as Stories from './button.stories'`) among the `stories` of the config, not only of the one given to `<Meta of>`. In a VitePress site the others were "Unknown story: undefined".
+- Updated dependencies [8d23fca]
+- Updated dependencies [86c9d7b]
+  - @chialab/cem-analyzer@0.2.3
+
 ## 0.6.2
 
 ### Patch Changes

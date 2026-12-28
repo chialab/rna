@@ -7,5 +7,5 @@ reading('Without an end', (container) => {
 });
 
 test('The page is removed', () => {
-    expect(document.querySelector('main')).toBeNull();
+    expect(document.querySelector('button')).toBeNull();
 });

@@ -142,6 +142,27 @@ describe('blocks of the project', async () => {
     });
 });
 
+describe('the stories of another module', () => {
+    it('have their id and their name', async () => {
+        const markdown = await build({ components: './vitepress-blocks.js' }, [csf()], 'related');
+        expect(markdown).toContain('<Story of="fixture-button--primary-action" />');
+        expect(markdown).toContain('<Story of="fixture-related--related-story" />');
+        expect(markdown).toContain('```html [Related Story]\n<button>Related</button>\n```');
+        expect(markdown.match(/^title: .*$/gm)).toEqual(['title: Button']);
+    });
+
+    it('are the ones of the stories of the config', async () => {
+        const stories = (globs) =>
+            build(
+                { components: './vitepress-blocks.js' },
+                [csfPlugin({ project: './project.js', stories: globs })],
+                'related'
+            );
+        expect(await stories(['*.stories.js'])).toContain('<Story of="fixture-related--related-story" />');
+        expect(await stories(['button.stories.js'])).toContain('<Story of="undefined" />');
+    });
+});
+
 describe('variants of the blocks', () => {
     // The pages are by their paths with `/`, on Windows too.
     const page = normalizePath(join(fixture, 'button.mdx'));

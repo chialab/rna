@@ -272,22 +272,23 @@ const MAX_ITEMS = 100;
  */
 function testRecording(title, render, record) {
     test(title, async () => {
-        const main = document.createElement('main');
-        main.innerHTML = '<button type="button">Before</button><div></div><button type="button">After</button>';
-        const [before, container] = /** @type {HTMLCollectionOf<HTMLElement>} */ (main.children);
-        document.body.append(main);
+        const page = document.createElement('div');
+        page.innerHTML = '<button type="button">Before</button><div></div><button type="button">After</button>';
+        const [before, container] = /** @type {HTMLCollectionOf<HTMLElement>} */ (page.children);
+        document.body.prepend(page);
         try {
             await render(container);
             await settleFrames();
             before.focus();
-            await screenReader.start({ container: main });
+            // On the whole body: the live regions of a library are often outside the page.
+            await screenReader.start();
             // The start of a screen reader can move the focus.
             before.focus();
             await record();
             await expect(screenReader).toMatchSpeechSnapshot();
         } finally {
             await screenReader.stop();
-            main.remove();
+            page.remove();
         }
     });
 }

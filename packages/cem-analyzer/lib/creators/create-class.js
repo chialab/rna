@@ -346,7 +346,7 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
                 }
             }
             if (['slot'].includes(tag.tag)) {
-                const name = tag.name.replace('-', '');
+                const name = tag.name === '-' ? '' : tag.name;
                 const existingSlot = classTemplate.slots?.find((slot) => (slot.name || '') === name);
                 /** @type {{ name: string; description?: string }} */
                 const slotTemplate = {

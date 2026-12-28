@@ -71,18 +71,32 @@ export async function loadArgTypes(tags = keys) {
  * A story of a `<Canvas>`: what the markdown blocks write of it.
  * @typedef {Object} StoryInfo
  * @property {string} [id] The id of the story, as in the index of the stories, when its module was given to
- * `<Meta of>`.
+ * `<Meta of>` or the page imports it (`import * as Stories from './button.stories'`).
  * @property {string} [name]
  * @property {string} source The source of the story, as the adapter of the project writes it.
  */
 
 /**
- * The stories of the modules given to `<Meta of>`, composed with their meta as in the index of the stories (by
+ * The stories of the modules given to `<Meta of>` or imported by the pages, composed with their meta as in the index of the stories (by
  * `includeStories` and `excludeStories`, named after their export when they have no `name`): a `<Canvas>` gets the
  * story alone. The id is the one of the index, which has the stories of the metas with a title only.
  * @type {WeakMap<object, { composed: ComposedStory; id?: string }>}
  */
 const composedStories = new WeakMap();
+
+/**
+ * Compose the stories of a module, for the `<Canvas>` that show them. The pages register the stories modules they import.
+ * @param {Record<string, unknown>} module
+ */
+export function registerStories(module) {
+    const meta = metaOf(module);
+    for (const [exportName, composed] of Object.entries(composeStories(module, project))) {
+        const story = module[exportName];
+        if (story && typeof story === 'object') {
+            composedStories.set(story, { composed, id: (meta?.id ?? meta?.title) ? composed.id : undefined });
+        }
+    }
+}
 
 /**
  * A string as a YAML value: as it is when YAML reads it as the same string, quoted otherwise (a `: ` or a ` #` in it,
@@ -108,13 +122,7 @@ export const Meta = (props = {}) => {
     let meta;
     if (props.of) {
         meta = metaOf(props.of);
-        const stories = composeStories(props.of, project);
-        for (const [exportName, composed] of Object.entries(stories)) {
-            const story = props.of[exportName];
-            if (story && typeof story === 'object') {
-                composedStories.set(story, { composed, id: (meta?.id ?? meta?.title) ? composed.id : undefined });
-            }
-        }
+        registerStories(props.of);
     }
     const data = meta ?? props;
     /** @type {string[]} */

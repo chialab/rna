@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { createProcessor } from '@mdx-js/mdx';
-import { normalizePath } from 'vite';
-import { findMeta } from '../mdx.js';
-import { literal } from '../plugin.js';
+import { createFilter, normalizePath } from 'vite';
+import { findMeta, resolveModule } from '../mdx.js';
+import { csfApiOf, literal } from '../plugin.js';
 import remarkDocs from './remark-docs.js';
 import { escapeRegExp } from './utils.js';
 
 /**
- * @import { Plugin } from 'vite'
+ * @import { FilterPattern, Plugin } from 'vite'
  */
 
 /**
@@ -43,6 +43,31 @@ function remarkArgTypes() {
         };
         visit(tree);
         file.data.argTypes = all || [...tags];
+    };
+}
+
+/** The stories modules, without the `stories` of `@chialab/vite-plugin-csf`. */
+const DEFAULT_STORIES = ['**/*.stories.{js,jsx,ts,tsx}'];
+
+/**
+ * The names of the stories modules that a page imports (`import * as Stories from './button.stories'`), in
+ * `file.data.stories`: the page registers them before it renders, so that a `<Canvas>` shows the stories of all of them.
+ * @param {FilterPattern} stories The files of the stories modules.
+ * @param {string} root The folder of the relative patterns.
+ * @returns {(tree: Node, file: { path: string; data: Record<string, unknown> }) => void}
+ */
+function remarkStories(stories, root) {
+    const filter = createFilter(stories, null, { resolve: root });
+    return (tree, file) => {
+        file.data.stories = tree.children
+            .flatMap((/** @type {Node} */ node) => (node.type === 'mdxjsEsm' ? (node.data?.estree?.body ?? []) : []))
+            .filter(
+                (/** @type {Node} */ statement) =>
+                    statement.type === 'ImportDeclaration' && filter(resolveModule(file.path, statement.source.value))
+            )
+            .flatMap((/** @type {Node} */ statement) => statement.specifiers)
+            .filter((/** @type {Node} */ specifier) => specifier.type === 'ImportNamespaceSpecifier')
+            .map((/** @type {Node} */ specifier) => specifier.local.name);
     };
 }
 
@@ -91,22 +116,32 @@ const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.ur
 /**
  * Compile the MDX pages to modules whose default export is their markdown.
  * @param {string} blocks Module whose named exports are the components of the pages (MDX `components`): the ones a
- * page uses without importing them, written as React components that return markdown. It exports `loadArgTypes`, and
- * `__useBlocks(variant)` when the pages have variants: the page module exports `render(variant)`, its markdown with the
- * blocks of a variant, and its markdown with the default blocks as its default export.
+ * page uses without importing them, written as React components that return markdown. It exports `loadArgTypes`,
+ * `registerStories`, and `__useBlocks(variant)` when the pages have variants: the page module exports `render(variant)`,
+ * its markdown with the blocks of a variant, and its markdown with the default blocks as its default export.
  * @param {string[]} [aliases] Modules imported by the pages that are replaced by the blocks.
  * @returns {Plugin}
  */
 export default function mdxPlugin(blocks, aliases = []) {
-    // One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
-    const processor = createProcessor({
-        remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes],
-        jsxImportSource: JSX_SOURCE,
-    });
+    /**
+     * One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
+     * @type {ReturnType<typeof createProcessor>}
+     */
+    let processor;
     return {
         name: 'csf-markdown-compile',
 
         enforce: 'pre',
+
+        configResolved(config) {
+            const csf = csfApiOf(config.plugins);
+            const stories = csf?.options.stories?.length ? csf.options.stories : DEFAULT_STORIES;
+            const root = csf?.options.root ? csf.root() : config.root;
+            processor = createProcessor({
+                remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes, [remarkStories, stories, root]],
+                jsxImportSource: JSX_SOURCE,
+            });
+        },
 
         resolveId: {
             filter: { id: aliases.length ? new RegExp(`^(${aliases.map(escapeRegExp).join('|')})$`) : /^$/ },
@@ -120,11 +155,13 @@ export default function mdxPlugin(blocks, aliases = []) {
             async handler(value, path) {
                 const compiled = await processor.process({ path, value });
                 const argTypes = /** @type {string[] | true} */ (compiled.data.argTypes);
+                const stories = /** @type {string[]} */ (compiled.data.stories);
                 return `import { renderToString } from ${literal(HELPERS)};
 import * as __components from ${literal(blocks)};
 ${String(compiled.value).replace(/export\s+default\s+function\s+MDXContent\s*\(/, 'function MDXContent(')}
 
 await __components.loadArgTypes(${argTypes === true ? '' : literal(argTypes)});
+${stories.map((name) => `__components.registerStories(${name});`).join('\n')}
 
 /** The markdown of the page, with the blocks of the given variant (the default ones without it). */
 export function render(variant) {

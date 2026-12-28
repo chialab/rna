@@ -46,6 +46,27 @@ function remarkArgTypes() {
     };
 }
 
+const STORIES_MODULE = /\.stories(?:\.[cm]?[jt]sx?)?$/;
+
+/**
+ * The names of the stories modules that a page imports (`import * as Stories from './button.stories'`), in
+ * `file.data.stories`: the page registers them before it renders, so that a `<Canvas>` shows the stories of all of them.
+ * @returns {(tree: Node, file: { data: Record<string, unknown> }) => void}
+ */
+function remarkStories() {
+    return (tree, file) => {
+        file.data.stories = tree.children
+            .flatMap((/** @type {Node} */ node) => (node.type === 'mdxjsEsm' ? (node.data?.estree?.body ?? []) : []))
+            .filter(
+                (/** @type {Node} */ statement) =>
+                    statement.type === 'ImportDeclaration' && STORIES_MODULE.test(statement.source.value)
+            )
+            .flatMap((/** @type {Node} */ statement) => statement.specifiers)
+            .filter((/** @type {Node} */ specifier) => specifier.type === 'ImportNamespaceSpecifier')
+            .map((/** @type {Node} */ specifier) => specifier.local.name);
+    };
+}
+
 /**
  * The file of a page, as the compiler gives it to its plugins: it fails with a message at a place of the page.
  * @typedef {{ fail: (reason: string, options: { place?: Node; ruleId: string; source: string }) => never }} CompiledFile
@@ -91,16 +112,16 @@ const JSX_SOURCE = normalizePath(fileURLToPath(new URL('./react', import.meta.ur
 /**
  * Compile the MDX pages to modules whose default export is their markdown.
  * @param {string} blocks Module whose named exports are the components of the pages (MDX `components`): the ones a
- * page uses without importing them, written as React components that return markdown. It exports `loadArgTypes`, and
- * `__useBlocks(variant)` when the pages have variants: the page module exports `render(variant)`, its markdown with the
- * blocks of a variant, and its markdown with the default blocks as its default export.
+ * page uses without importing them, written as React components that return markdown. It exports `loadArgTypes`,
+ * `registerStories`, and `__useBlocks(variant)` when the pages have variants: the page module exports `render(variant)`,
+ * its markdown with the blocks of a variant, and its markdown with the default blocks as its default export.
  * @param {string[]} [aliases] Modules imported by the pages that are replaced by the blocks.
  * @returns {Plugin}
  */
 export default function mdxPlugin(blocks, aliases = []) {
     // One processor for all the pages: its options do not change, and it is set up (frozen) by its first page only.
     const processor = createProcessor({
-        remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes],
+        remarkPlugins: [remarkImportsBeforeMeta, remarkDocs, remarkArgTypes, remarkStories],
         jsxImportSource: JSX_SOURCE,
     });
     return {
@@ -120,11 +141,13 @@ export default function mdxPlugin(blocks, aliases = []) {
             async handler(value, path) {
                 const compiled = await processor.process({ path, value });
                 const argTypes = /** @type {string[] | true} */ (compiled.data.argTypes);
+                const stories = /** @type {string[]} */ (compiled.data.stories);
                 return `import { renderToString } from ${literal(HELPERS)};
 import * as __components from ${literal(blocks)};
 ${String(compiled.value).replace(/export\s+default\s+function\s+MDXContent\s*\(/, 'function MDXContent(')}
 
 await __components.loadArgTypes(${argTypes === true ? '' : literal(argTypes)});
+${stories.map((name) => `__components.registerStories(${name});`).join('\n')}
 
 /** The markdown of the page, with the blocks of the given variant (the default ones without it). */
 export function render(variant) {

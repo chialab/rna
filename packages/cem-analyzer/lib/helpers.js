@@ -1,5 +1,5 @@
 /**
- * @import { ClassDeclaration, Package } from 'custom-elements-manifest'
+ * @import { ClassDeclaration, Declaration, Module, Package } from 'custom-elements-manifest'
  */
 
 export const customElementKeys = [
@@ -15,10 +15,40 @@ export const customElementKeys = [
 ];
 
 /**
- * A class with the members of its superclasses that it declares again with `@internal` or `@ignore`: they are not in its
- * manifest, nor in the ones of its subclasses.
- * @typedef {ClassDeclaration & { ignoredMembers?: string[] }} ClassWithIgnoredMembers
+ * The names of the members that a class declares with `@internal` or `@ignore`: it does not inherit them, nor do its
+ * subclasses. A symbol, so that they are not in the JSON of the manifest.
  */
+export const IGNORED_MEMBERS = Symbol('ignoredMembers');
+
+/**
+ * @typedef {ClassDeclaration & { [IGNORED_MEMBERS]?: string[] }} ClassWithIgnoredMembers
+ */
+
+/**
+ * Clone a declaration, with its ignored members: `structuredClone` leaves out the symbols.
+ * @template {Declaration} T
+ * @param {T} declaration
+ * @returns {T}
+ */
+export function cloneDeclaration(declaration) {
+    const clone = structuredClone(declaration);
+    const ignored = /** @type {ClassWithIgnoredMembers} */ (declaration)[IGNORED_MEMBERS];
+    if (ignored) {
+        /** @type {ClassWithIgnoredMembers} */ (clone)[IGNORED_MEMBERS] = ignored;
+    }
+    return clone;
+}
+
+/**
+ * Clone a module, with the ignored members of its classes.
+ * @param {Module} module
+ * @returns {Module}
+ */
+export function cloneModule(module) {
+    const clone = structuredClone(module);
+    clone.declarations = module.declarations?.map(cloneDeclaration);
+    return clone;
+}
 
 /**
  * Whether an item of a superclass is a member, or the attribute of a member, that a subclass ignores.
@@ -49,7 +79,7 @@ export function applyInheritance(manifest) {
                  * @type {ClassDeclaration | null}
                  */
                 let klass = declaration;
-                const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (declaration).ignoredMembers);
+                const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (declaration)[IGNORED_MEMBERS]);
                 while (klass?.superclass?.name) {
                     const specifier = klass.superclass.module || klass.superclass.package || module.path;
                     klass = findDeclaration(manifest, klass.superclass.name, specifier);
@@ -88,7 +118,7 @@ export function applyInheritance(manifest) {
                             arr.sort((a, b) => a.name?.localeCompare(b.name || '') || 0);
                             declaration[/** @type {'members'} */ (type)] = arr;
                         });
-                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass).ignoredMembers ?? []) {
+                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass)[IGNORED_MEMBERS] ?? []) {
                             ignored.add(name);
                         }
                     }

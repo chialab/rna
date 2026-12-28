@@ -3,7 +3,7 @@
  * @import { Context, Plugin } from '../../generate.js'
  * @import { ClassWithIgnoredMembers } from '../../helpers.js'
  */
-import { customElementKeys, isIgnored } from '../../helpers.js';
+import { customElementKeys, IGNORED_MEMBERS, isIgnored } from '../../helpers.js';
 
 /**
  * @param {Context} context
@@ -55,7 +55,7 @@ export function applyInheritancePlugin() {
                         continue;
                     }
                     const tree = getInheritanceTree(this, customElement);
-                    const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (customElement).ignoredMembers);
+                    const ignored = new Set(/** @type {ClassWithIgnoredMembers} */ (customElement)[IGNORED_MEMBERS]);
                     tree.forEach((klass) => {
                         customElementKeys.forEach((type) => {
                             const items = klass[/** @type {'members'} */ (type)] || [];
@@ -96,7 +96,7 @@ export function applyInheritancePlugin() {
                                 }
                             });
                         });
-                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass).ignoredMembers ?? []) {
+                        for (const name of /** @type {ClassWithIgnoredMembers} */ (klass)[IGNORED_MEMBERS] ?? []) {
                             ignored.add(name);
                         }
                     });

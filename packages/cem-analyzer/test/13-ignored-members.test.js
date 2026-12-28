@@ -64,6 +64,9 @@ const EXPECTED = {
     Submenu: ['open', 'open'],
 };
 
+/** @param {unknown} manifest */
+const expectNoTrace = (manifest) => expect(JSON.stringify(manifest)).not.toContain('ignoredMembers');
+
 describe('13-ignored-members', () => {
     it('does not inherit the members that a class declares again with @internal or @ignore', async () => {
         const manifest = await generate(
@@ -75,6 +78,7 @@ describe('13-ignored-members', () => {
             { plugins: dnaPlugins }
         );
         expect(namesOf(manifest)).toEqual(EXPECTED);
+        expectNoTrace(manifest);
     });
 
     it('does not inherit them from another package', async () => {
@@ -87,5 +91,6 @@ describe('13-ignored-members', () => {
             { plugins: dnaPlugins }
         );
         expect(namesOf(manifest)).toEqual(EXPECTED);
+        expectNoTrace(manifest);
     });
 });

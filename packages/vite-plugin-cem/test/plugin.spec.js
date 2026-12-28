@@ -156,6 +156,29 @@ describe('elements modules', () => {
     });
 });
 
+describe('internal members', () => {
+    test('are not inherited from another module, and leave no trace in the manifest', async () => {
+        const root = fixture();
+        writeFileSync(
+            join(root, 'tabs/index.ts'),
+            `import { Button } from 'base';\nexport class Tab extends Button {\n    /** @internal */\n    declare label: string;\n}\ncustomElements.define('x-tab', Tab);\n`
+        );
+        const plugin = cemPlugin({
+            root,
+            sources: ['*/index.ts'],
+            modulePath: (sourceFile) => modulePath(sourceFile.fileName),
+        });
+        const manifest = await /** @type {import('../lib/index.js').CemPluginApi} */ (plugin.api).manifest();
+        const members = manifest.modules.map((module) => {
+            const declaration = module.declarations?.[0];
+            return declaration && 'members' in declaration ? declaration.members?.map((member) => member.name) : [];
+        });
+        expect(members[0]).toContain('label');
+        expect(members[1] ?? []).not.toContain('label');
+        expect(JSON.stringify(manifest)).not.toContain('ignoredMembers');
+    });
+});
+
 describe('root', () => {
     test('is the folder of the globs of the sources, also when Vite has another root', async () => {
         const root = fixture();

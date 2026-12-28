@@ -204,10 +204,7 @@ exports[`07-plugin-lit > 01-basic 1`] = `
             "package": "lit-element"
           },
           "tagName": "my-element",
-          "customElement": true,
-          "ignoredMembers": [
-            "decoratedInternal"
-          ]
+          "customElement": true
         }
       ],
       "exports": [

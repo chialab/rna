@@ -3,7 +3,7 @@
  * @import { Plugin } from '../../generate.js'
  * @import { ClassWithIgnoredMembers } from '../../helpers.js'
  */
-import { isIgnored } from '../../helpers.js';
+import { IGNORED_MEMBERS, isIgnored } from '../../helpers.js';
 
 /** @returns {Plugin} */
 export function inheritancePlugin() {
@@ -55,7 +55,7 @@ export function inheritancePlugin() {
                         }
                         if (decl.members) {
                             const members = elementDecl.members ?? [];
-                            const ignored = /** @type {ClassWithIgnoredMembers} */ (declaration).ignoredMembers ?? [];
+                            const ignored = /** @type {ClassWithIgnoredMembers} */ (declaration)[IGNORED_MEMBERS] ?? [];
                             members.unshift(
                                 ...decl.members.filter(
                                     (member) =>

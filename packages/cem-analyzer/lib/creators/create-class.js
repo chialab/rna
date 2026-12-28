@@ -15,6 +15,7 @@
  * @import { Context } from '../generate'
  * @import { ClassWithIgnoredMembers } from '../helpers.js'
  */
+import { IGNORED_MEMBERS } from '../helpers.js';
 import { decorateClassFieldWithJSDoc, decorateWithJSDoc, hasIgnoreJSDoc, literalToType, print } from '../utils.js';
 import { createFunction } from './create-function.js';
 
@@ -250,7 +251,7 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
             (name) => !classTemplate.members?.some((member) => member.name === name)
         );
         if (ignoredMembers.length) {
-            classTemplate.ignoredMembers = ignoredMembers;
+            classTemplate[IGNORED_MEMBERS] = ignoredMembers;
         }
     }
 

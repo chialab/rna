@@ -192,7 +192,7 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await tab.locator('.vp-csf-argtypes').getByText('variant', { exact: true }).waitFor({ timeout: 10_000 });
             const description = tab.locator('.vp-csf-argtypes td', { hasText: 'The variant of the button' });
             await expect(description.innerHTML()).resolves.toBe(
-                'The variant of the button: <code>primary</code> or <strong>secondary</strong>.'
+                'The variant of the button: <code>primary</code> or <strong>secondary</strong>, not &lt;b&gt;this&lt;/b&gt;.'
             );
             // The markdown of the API, until it was loaded, is gone.
             expect(await tab.locator('.vp-csf-argtypes-markdown').count()).toBe(0);

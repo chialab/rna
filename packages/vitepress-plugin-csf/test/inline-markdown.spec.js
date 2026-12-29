@@ -4,8 +4,7 @@ import { renderToString } from 'vue/server-renderer';
 import { renderInlineMarkdown } from '../lib/theme/inline-markdown.js';
 
 /** @param {string} markdown */
-const render = async (markdown) =>
-    (await renderToString(h('p', renderInlineMarkdown(markdown)))).replace(/<!--.*?-->/g, '').slice(3, -4);
+const render = async (markdown) => (await renderToString(h('p', renderInlineMarkdown(markdown)))).slice(3, -4);
 
 describe('renderInlineMarkdown', () => {
     test.each([

@@ -3,7 +3,7 @@ export class FixtureButton extends HTMLElement {
     /** The label of the button. */
     label = 'Save';
 
-    /** The variant of the button. */
+    /** The variant of the button: `primary` or **secondary**. */
     variant = 'primary';
 }
 

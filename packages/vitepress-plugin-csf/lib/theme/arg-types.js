@@ -2,6 +2,7 @@ import { load } from 'virtual:custom-elements';
 import { buildReferenceIndex } from '@chialab/vite-plugin-csf/reference';
 import { VPBadge } from 'vitepress/theme';
 import { defineComponent, h, onMounted, shallowRef, watch } from 'vue';
+import { renderInlineMarkdown } from './inline-markdown.js';
 
 /**
  * @import { ElementReference, ReferenceItem } from '@chialab/vite-plugin-csf/reference'
@@ -89,7 +90,9 @@ export default defineComponent({
                                                 ]),
                                                 h(
                                                     'td',
-                                                    `${item.description ?? ''}${typeof item.deprecated === 'string' ? ` ${item.deprecated}` : ''}`
+                                                    renderInlineMarkdown(
+                                                        `${item.description ?? ''}${typeof item.deprecated === 'string' ? ` ${item.deprecated}` : ''}`
+                                                    )
                                                 ),
                                                 typed ? h('td', item.type ? h('code', item.type) : '-') : null,
                                                 defaults

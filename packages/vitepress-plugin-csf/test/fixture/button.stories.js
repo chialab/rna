@@ -15,7 +15,7 @@ export const PrimaryAction = { render: () => '<button>Save</button>' };
 export const Secondary = { name: 'Second button', render: () => '<button>Cancel</button>' };
 
 /** No render: the one of the meta, with the args of the meta. */
-export const Danger = {};
+export const Danger = { parameters: { controls: { exclude: ['variant'] } } };
 
 /** A render that reads the parameters, and a decorator. */
 export const WithParameters = {

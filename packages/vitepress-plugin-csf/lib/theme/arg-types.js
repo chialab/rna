@@ -4,8 +4,22 @@ import { VPBadge } from 'vitepress/theme';
 import { defineComponent, h, onMounted, shallowRef, watch } from 'vue';
 
 /**
+ * @import MarkdownIt from 'markdown-it'
  * @import { ElementReference, ReferenceItem } from '@chialab/vite-plugin-csf/reference'
  */
+
+/**
+ * The renderer of the descriptions, loaded with the first API.
+ * @type {MarkdownIt | undefined}
+ */
+let markdown;
+
+/**
+ * The description of an item, with the reason of its deprecation, as HTML.
+ * @param {ReferenceItem} item
+ */
+const describe = ({ description = '', deprecated }) =>
+    markdown?.renderInline(typeof deprecated === 'string' ? `${description} ${deprecated}` : description) ?? '';
 
 /**
  * `<ArgTypes of="my-button" />`: the API of an element (its attributes, properties, events, slots, CSS parts and
@@ -22,8 +36,10 @@ export default defineComponent({
         const loadReference = () => {
             const tag = props.of;
             reference.value = undefined;
-            load(tag)
-                .then((manifest) => {
+            Promise.all([load(tag), import('markdown-it')])
+                .then(([manifest, { default: MarkdownIt }]) => {
+                    // The parser of VitePress. The HTML in the comments of the code is text, as in an editor.
+                    markdown ??= new MarkdownIt({ linkify: true });
                     if (tag === props.of) {
                         reference.value = (manifest ? buildReferenceIndex(manifest)[tag] : undefined) ?? null;
                     }
@@ -87,10 +103,7 @@ export default defineComponent({
                                                         ? h(VPBadge, { type: 'danger', text: 'deprecated' })
                                                         : null,
                                                 ]),
-                                                h(
-                                                    'td',
-                                                    `${item.description ?? ''}${typeof item.deprecated === 'string' ? ` ${item.deprecated}` : ''}`
-                                                ),
+                                                h('td', { innerHTML: describe(item) }),
                                                 typed ? h('td', item.type ? h('code', item.type) : '-') : null,
                                                 defaults
                                                     ? h(

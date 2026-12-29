@@ -295,6 +295,8 @@ export const Loaded: StoryObj = {
 
 `@chialab/vite-plugin-csf/cem` turns a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) into the `argTypes` of the elements (`buildArgTypesIndex`), with the controls inferred from the types of the properties: give them to the stories with the `inferArgTypes` function of the project annotations. `@chialab/vite-plugin-csf/reference` makes the reference of the elements (properties, attributes, events, slots, CSS parts and properties) for their API tables (`buildReferenceIndex`).
 
+The `controls` parameter of a story chooses its controls, as in Storybook: `parameters.controls.include` has the only ones to show, `parameters.controls.exclude` the ones to hide (names, or a regular expression). `filterControls(argTypes, args, parameters)` applies it to the `argTypes`, for the viewers that show the controls.
+
 Both take a whole manifest or the manifest of one element: with [`virtual:custom-elements`](./vite-plugin-cem#elements-in-the-pages) of vite-plugin-cem, a page loads only the elements it shows.
 
 ```ts

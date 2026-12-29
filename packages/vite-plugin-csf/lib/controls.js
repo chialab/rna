@@ -1,5 +1,7 @@
+import { matchesName } from './names.js';
+
 /**
- * @import { Args, ArgTypes } from './types.js'
+ * @import { Args, ArgTypes, Parameters } from './types.js'
  */
 
 /**
@@ -34,6 +36,30 @@
 const unquote = (value) => value?.replace(/^(['"`])(.*)\1$/, '$2');
 
 const SELECT_TYPES = ['select', 'radio', 'inline-radio', 'multi-select', 'check', 'inline-check'];
+
+/**
+ * The argTypes of a story, without the controls left out by its `parameters.controls`, as in Storybook: `include` has
+ * the names of the only controls to show, `exclude` the ones to hide (names, or a pattern of them).
+ * @param {ArgTypes} argTypes
+ * @param {Args} args
+ * @param {Parameters} [parameters] The parameters of the story.
+ * @returns {ArgTypes}
+ */
+export function filterControls(argTypes, args, parameters) {
+    const { include, exclude } = /** @type {{ include?: string[] | RegExp; exclude?: string[] | RegExp }} */ (
+        parameters?.controls ?? {}
+    );
+    if (!include && !exclude) {
+        return argTypes;
+    }
+    const result = { ...argTypes };
+    for (const name of new Set([...Object.keys(argTypes), ...Object.keys(args)])) {
+        if ((include && !matchesName(name, include)) || (exclude && matchesName(name, exclude))) {
+            result[name] = { ...argTypes[name], control: false };
+        }
+    }
+    return result;
+}
 
 /**
  * Resolve the controls to show from the story argTypes and args.

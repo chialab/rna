@@ -279,10 +279,11 @@ export default function vitepressPlugins(site = {}) {
                         entries: options.project ? [normalizePath(resolve(options.root, options.project))] : [],
                         // The theme and the frame import the modules of the plugins.
                         exclude: ['@chialab/vitepress-plugin-csf'],
-                        // Dependencies of the theme and of the frame, not of the project; axe and Shiki are loaded on
-                        // demand, which the dev server would find late and reload the page for.
+                        // Dependencies of the theme and of the frame, not of the project; axe, markdown-it and Shiki are
+                        // loaded on demand, which the dev server would find late and reload the page for.
                         include: [
                             'axe-core',
+                            'markdown-it',
                             'shiki/core',
                             'shiki/engine/javascript',
                             'shiki/langs/html.mjs',

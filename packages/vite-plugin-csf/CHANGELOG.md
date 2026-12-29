@@ -1,5 +1,13 @@
 # @chialab/vite-plugin-csf
 
+## 0.6.4
+
+### Patch Changes
+
+- fa89c78: The `parameters.controls.include` and `parameters.controls.exclude` of a story choose its controls, as in Storybook: names, or a regular expression. Before, they were ignored. `@chialab/vite-plugin-csf` exports `filterControls(argTypes, args, parameters)` for the other viewers.
+- Updated dependencies [fa89c78]
+  - @chialab/cem-analyzer@0.2.4
+
 ## 0.6.3
 
 ### Patch Changes

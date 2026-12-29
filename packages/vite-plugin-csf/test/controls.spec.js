@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parseControlValue, resolveControls } from '../lib/controls.js';
+import { filterControls, parseControlValue, resolveControls } from '../lib/controls.js';
 
 describe('resolveControls', () => {
     test('uses argTypes, infers from args and hides control: false', () => {
@@ -23,6 +23,32 @@ describe('resolveControls', () => {
 
     test('args without an argType and without a value are not controls', () => {
         expect(resolveControls({}, { missing: undefined })).toEqual([]);
+    });
+});
+
+describe('filterControls', () => {
+    const argTypes = { open: { type: { name: 'boolean' } }, bind: { control: { type: 'text' } } };
+    const args = { label: 'Hi' };
+    /** @param {Record<string, unknown>} [parameters] */
+    const names = (parameters) =>
+        resolveControls(filterControls(argTypes, args, parameters), args)
+            .map((spec) => spec.name)
+            .sort();
+
+    test('hides the excluded controls, also the ones inferred from the args', () => {
+        expect(names({ controls: { exclude: ['bind', 'label'] } })).toEqual(['open']);
+        expect(names({ controls: { exclude: /^(bind|open)$/ } })).toEqual(['label']);
+    });
+
+    test('shows only the included controls', () => {
+        expect(names({ controls: { include: ['open', 'label'] } })).toEqual(['label', 'open']);
+        expect(names({ controls: { include: /^b/ } })).toEqual(['bind']);
+        expect(names({ controls: { include: ['open', 'label'], exclude: ['open'] } })).toEqual(['label']);
+    });
+
+    test('keeps the argTypes without the parameter', () => {
+        expect(filterControls(argTypes, args)).toBe(argTypes);
+        expect(names({ controls: { expanded: true } })).toEqual(['bind', 'label', 'open']);
     });
 });
 

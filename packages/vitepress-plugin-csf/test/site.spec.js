@@ -190,6 +190,10 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
         it('shows the API of the elements', async () => {
             const { tab, errors } = await page('/components/fixture/button/index.html');
             await tab.locator('.vp-csf-argtypes').getByText('variant', { exact: true }).waitFor({ timeout: 10_000 });
+            const description = tab.locator('.vp-csf-argtypes td', { hasText: 'The variant of the button' });
+            await expect(description.innerHTML()).resolves.toBe(
+                'The variant of the button: <code>primary</code> or <strong>secondary</strong>.'
+            );
             // The markdown of the API, until it was loaded, is gone.
             expect(await tab.locator('.vp-csf-argtypes-markdown').count()).toBe(0);
             expect(errors).toEqual([]);
@@ -201,6 +205,8 @@ describe('a VitePress site with the CSF stories', { timeout: 60_000 }, () => {
             await expect(frame.locator('button').textContent({ timeout: 10_000 })).resolves.toBe('Delete');
             const control = tab.getByLabel('label', { exact: true });
             await expect(control.inputValue()).resolves.toBe('Delete');
+            // The controls the story excludes.
+            await expect(tab.getByLabel('variant', { exact: true }).count()).resolves.toBe(0);
             await control.fill('Remove');
             await frame.getByRole('button', { name: 'Remove' }).waitFor({ timeout: 10_000 });
             expect(JSON.parse(new URL(tab.url()).searchParams.get('args') ?? '')).toEqual({ label: 'Remove' });

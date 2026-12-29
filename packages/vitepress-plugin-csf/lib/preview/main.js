@@ -1,5 +1,5 @@
 import { globalTypes } from 'virtual:vitepress-plugin-csf/config';
-import { normalizeGlobals } from '@chialab/vite-plugin-csf';
+import { filterControls, normalizeGlobals } from '@chialab/vite-plugin-csf';
 import { applyGlobals as applyPreviewGlobals, docsAutoplay } from '@chialab/vite-plugin-csf/preview';
 import { isMessage, parseJsonObject, toCloneable } from '@chialab/vite-plugin-csf/protocol';
 import { loadStory } from '../stories.js';
@@ -123,7 +123,13 @@ async function load() {
             if (embed) {
                 postSize();
             }
-            post({ type: 'csf:rendered', id, args: info.args, argTypes: story.argTypes, source });
+            post({
+                type: 'csf:rendered',
+                id,
+                args: info.args,
+                argTypes: filterControls(story.argTypes, info.args, story.parameters),
+                source,
+            });
         },
     });
     element.setAttribute('played', '');

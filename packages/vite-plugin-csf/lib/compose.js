@@ -1,5 +1,6 @@
 import { storyId, storyNameFromExport } from './ids.js';
 import { isStory } from './kind.js';
+import { matchesName } from './names.js';
 
 /**
  * @import { Args, ArgTypes, ComponentAnnotations, Parameters, Preview, PreviewMeta, PreviewStory, ProjectAnnotations, StoryAnnotations, StoryContext, StoryFn } from './types.js'
@@ -282,14 +283,6 @@ export function composeStory(exportName, story, meta, project) {
 }
 
 /**
- * @param {string} exportName
- * @param {string[] | RegExp} names
- * @returns {boolean}
- */
-const matches = (exportName, names) =>
-    Array.isArray(names) ? names.includes(exportName) : new RegExp(names).test(exportName);
-
-/**
  * Whether a named export of a CSF module is a story, by the `includeStories` and `excludeStories` of the meta (same
  * as Storybook's `isExportStory`). The exports that start with `__` (`__namedExportsOrder`) are never stories.
  * @param {string} exportName
@@ -300,8 +293,8 @@ export function isExportStory(exportName, { includeStories, excludeStories }) {
     return (
         exportName !== 'default' &&
         !exportName.startsWith('__') &&
-        (!includeStories || matches(exportName, includeStories)) &&
-        (!excludeStories || !matches(exportName, excludeStories))
+        (!includeStories || matchesName(exportName, includeStories)) &&
+        (!excludeStories || !matchesName(exportName, excludeStories))
     );
 }
 

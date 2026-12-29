@@ -19,6 +19,36 @@ async function analyze(files) {
 }
 
 describe('10-plugin-dna-default-value', () => {
+    it('keeps the declared type of a property with an initializer', async () => {
+        const manifest = await generate(
+            await createSourceFiles({
+                './my-element.ts': /* ts */ `
+import { Component, customElement, property, state } from '@chialab/dna';
+
+@customElement('my-element')
+export class MyElement extends Component {
+    @state({ type: Object })
+    error: Error | null = null;
+
+    @property({ type: Array })
+    names: string[] = [];
+
+    @property({ type: Number })
+    size = 4;
+}`,
+            }),
+            { plugins: dnaPlugins }
+        );
+        const declaration = /** @type {import('custom-elements-manifest').CustomElementDeclaration} */ (
+            manifest.modules[0].declarations?.[0]
+        );
+        const types = (declaration.members ?? []).map((item) => [
+            item.name,
+            'type' in item ? item.type?.text : undefined,
+        ]);
+        expect(Object.fromEntries(types)).toMatchObject({ error: 'Error | null', names: 'string[]', size: 'number' });
+    });
+
     it('uses the defaultValue option of a property without an initializer', async () => {
         const { attributes, fields } = await analyze({
             './my-element.ts': /* ts */ `

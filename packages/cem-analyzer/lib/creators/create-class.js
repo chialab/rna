@@ -184,7 +184,7 @@ export function createClass(context, node, jsdoc = context.parseJSDoc(node)) {
 
             if (member.value && member.type !== 'MethodDefinition') {
                 fieldTemplate.default = (member.value.type === 'Literal' && member.value.raw) || print(member.value);
-                if (!fieldTemplate.type) {
+                if (!typeText && !fieldTemplate.type) {
                     if (member.value.type === 'Literal') {
                         typeText = literalToType(member.value.value);
                     } else if (member.value.type === 'ArrayExpression') {

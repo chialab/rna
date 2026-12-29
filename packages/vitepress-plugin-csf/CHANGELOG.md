@@ -1,5 +1,14 @@
 # @chialab/vitepress-plugin-csf
 
+## 0.4.10
+
+### Patch Changes
+
+- fa89c78: The `parameters.controls.include` and `parameters.controls.exclude` of a story choose its controls, as in Storybook: names, or a regular expression. Before, they were ignored. `@chialab/vite-plugin-csf` exports `filterControls(argTypes, args, parameters)` for the other viewers.
+- fa89c78: The API tables (`<ArgTypes>`) render the inline markdown of the descriptions (code, strong, emphasis, links) with `markdown-it`, the parser of VitePress, loaded with the API. Before, once the API was loaded, the backticks and the asterisks were shown as text. The HTML in the descriptions is still text.
+- Updated dependencies [fa89c78]
+  - @chialab/vite-plugin-csf@0.6.4
+
 ## 0.4.9
 
 ### Patch Changes

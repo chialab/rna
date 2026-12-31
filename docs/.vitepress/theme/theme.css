@@ -139,6 +139,11 @@ body {
             display: none;
         }
 
+        /* Workaround: outside the home, VitePress 2 makes it as wide as the sidebar, which moves the search. */
+        .title {
+            min-width: 0;
+        }
+
         &.has-sidebar {
             .title {
                 position: static;

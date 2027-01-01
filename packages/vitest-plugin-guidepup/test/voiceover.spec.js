@@ -49,9 +49,12 @@ describe('the phrases of VoiceOver', () => {
         command = voiceOverCommand();
     });
 
-    test('are captured until they do not change', async () => {
+    test('are captured until they do not change, without the hints', async () => {
         await press('Armstrong button');
-        expect(guidepup.start).toHaveBeenCalledWith({ capture: true });
+        expect(guidepup.start).toHaveBeenCalledWith({
+            capture: true,
+            settings: { SCRShouldOutputVOInstructions: false },
+        });
     });
 
     test('do not have the phrase of the command before', async () => {

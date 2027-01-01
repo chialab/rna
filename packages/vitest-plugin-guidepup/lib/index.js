@@ -31,6 +31,21 @@
  * @property {() => Promise<void>} clearSpokenPhraseLog
  */
 
+/**
+ * How each real screen reader starts.
+ *
+ * NVDA sends what it says, and its first phrase has all the announcement. VoiceOver has to be asked: with `initial`
+ * Guidepup asks only once, right after the command, and misses what is said later. Its hints ("You are currently on…")
+ * come after a while, and hide the announcement of the next command. Orca sends an announcement in many phrases, and
+ * the first one would be the name of the key.
+ * @type {Record<string, object>}
+ */
+const START_OPTIONS = {
+    nvda: { capture: 'initial' },
+    voiceover: { capture: true, settings: { SCRShouldOutputVOInstructions: false } },
+    orca: { capture: true, settings: { 'typing-echo/key-echo': false } },
+};
+
 /** The real screen reader of each operating system. */
 const PLATFORM_SCREEN_READERS = /** @type {Record<string, ScreenReaderName>} */ ({
     darwin: 'voiceover',
@@ -231,9 +246,7 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
                 })[name]
             );
             try {
-                // NVDA and Orca send what they say, also after a command. VoiceOver has to be asked: with `initial`
-                // Guidepup asks only once, right after the command, and misses what is said later.
-                await sr.start({ capture: name === 'voiceover' ? true : 'initial' });
+                await sr.start(START_OPTIONS[name]);
             } catch (error) {
                 // The browser commands send only the message of an error to the page, not its cause, which is where
                 // Guidepup says why the screen reader did not start.

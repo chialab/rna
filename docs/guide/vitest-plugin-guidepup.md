@@ -94,6 +94,8 @@ VoiceOver does not send what it says: after each command the plugin asks for its
 anymore. A command takes a few seconds, so give the tests a long `testTimeout`. A phrase that is the same as the last
 one of the command before cannot be told from silence, and is not recorded.
 
+The plugin turns off the hints of VoiceOver ("You are currently on…") and the echo of the keys of Orca.
+
 ## Recording a page
 
 `recording` and `reading` define a test each, which renders a page, drives the screen reader and compares what it says

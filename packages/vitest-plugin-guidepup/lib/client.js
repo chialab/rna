@@ -272,6 +272,9 @@ const TEXT_PREFIX = 'type:';
 /** The most items that a reading goes through, in case the screen reader never gets to the end. */
 const MAX_ITEMS = 100;
 
+/** The "Before" button, as the real screen readers say it. */
+const BEFORE_BUTTON = /^(?:before\W+button|button\W+before)$/i;
+
 /** How many items in a row can say nothing new, before a reading gives up: the screen reader is at the end or stuck. */
 const MAX_STUCK_ITEMS = 5;
 
@@ -343,6 +346,11 @@ export function reading(title, render) {
                 const { length } = phrases;
                 await screenReader.next();
                 phrases = await screenReader.spokenPhraseLog();
+                if (i === 0 && context.screenReader !== 'virtual' && BEFORE_BUTTON.test(phrases.join(' '))) {
+                    // A real screen reader starts from the button, or from what is before it: it depends on the time.
+                    await screenReader.clearSpokenPhraseLog();
+                    phrases = [];
+                }
                 if (phrases.at(-1)?.includes('After')) {
                     return;
                 }

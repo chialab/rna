@@ -90,6 +90,10 @@ singleton of the operating system and follows one window. It starts on the first
 Vitest closes. Run one browser at a time (`--browser`), and use `retry` to absorb the timing of the real screen
 readers: Vitest reports the tests that pass on a retry as flaky.
 
+VoiceOver does not send what it says: after each command the plugin asks for its last phrase, until it does not change
+anymore. A command takes a few seconds, so give the tests a long `testTimeout`. A phrase that is the same as the last
+one of the command before cannot be told from silence, and is not recorded.
+
 ## Recording a page
 
 `recording` and `reading` define a test each, which renders a page, drives the screen reader and compares what it says

@@ -1249,8 +1249,8 @@ importers:
         specifier: ^0.41.0
         version: 0.41.0(supports-color@7.2.0)
       '@guidepup/playwright':
-        specifier: ^0.21.0
-        version: 0.21.0(@guidepup/guidepup@0.41.0(supports-color@7.2.0))(@playwright/test@1.66.1)
+        specifier: ^0.22.0
+        version: 0.22.0(@guidepup/guidepup@0.41.0(supports-color@7.2.0))(@playwright/test@1.66.1)
       '@guidepup/virtual-screen-reader':
         specifier: ^0.33.0
         version: 0.33.0
@@ -2634,10 +2634,11 @@ packages:
     resolution: {integrity: sha512-rv6R3X2RwygRaF/FmvHWRjNFNClKWSajIKKGAJPryZ4Uh4lzWX2PcUP3FsWQpH/PXcRoFAaArMhnaLAWcO2TEw==}
     engines: {node: '>=24'}
 
-  '@guidepup/playwright@0.21.0':
-    resolution: {integrity: sha512-1sXOcSgfTz8pNEfGWcpeihmc6I+jr9CTbBnwypLlFHlHxDA5im3dJk6QJp8GBhh31K/VOtiwZ3/ZZy6hDYxi5w==}
+  '@guidepup/playwright@0.22.0':
+    resolution: {integrity: sha512-Hl9s5WIROeXoWc9dB/WfN/0JkpZaBEuTs3IP5EUDXSRoKik0DVxvcbuiGfrcYfmWzewPIpM6ApIalOfobjg4DQ==}
+    engines: {node: '>=24'}
     peerDependencies:
-      '@guidepup/guidepup': '>=0.38.0'
+      '@guidepup/guidepup': '>=0.40.0'
       '@playwright/test': '>=1.62.1'
 
   '@guidepup/virtual-screen-reader@0.33.0':
@@ -9072,7 +9073,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@guidepup/playwright@0.21.0(@guidepup/guidepup@0.41.0(supports-color@7.2.0))(@playwright/test@1.66.1)':
+  '@guidepup/playwright@0.22.0(@guidepup/guidepup@0.41.0(supports-color@7.2.0))(@playwright/test@1.66.1)':
     dependencies:
       '@guidepup/guidepup': 0.41.0(supports-color@7.2.0)
       '@playwright/test': 1.66.1

@@ -72,6 +72,64 @@ async function waitForSilence(sr, { quiet, timeout }) {
 }
 
 /**
+ * Remove from what VoiceOver says after a command the phrase of the previous one.
+ *
+ * Guidepup polls the last phrase of VoiceOver, and joins the ones that it finds with a full stop. When the command says
+ * nothing, or says it late, the first one is still the last phrase of the previous command.
+ * @param {string} entry The phrases of the command.
+ * @param {string} previous The phrases of the previous command.
+ * @returns {string}
+ */
+function dropPreviousPhrase(entry, previous) {
+    const phrases = previous.split('. ');
+    for (let i = 0; i < phrases.length; i++) {
+        const last = phrases.slice(i).join('. ');
+        if (last && entry === last) {
+            return '';
+        }
+        if (last && entry.startsWith(`${last}. `)) {
+            return entry.slice(last.length + 2);
+        }
+    }
+    return entry;
+}
+
+/**
+ * VoiceOver with a log of its own, where a command has only what VoiceOver says after it.
+ * @param {RealScreenReader} sr VoiceOver, as Guidepup exposes it.
+ * @returns {Pick<RealScreenReader, ScreenReaderCommand | 'spokenPhraseLog' | 'clearSpokenPhraseLog'>}
+ */
+function withOwnLog(sr) {
+    /** @type {string[]} */
+    let log = [];
+    let previous = '';
+    /**
+     * @param {() => Promise<void>} run
+     */
+    const command = async (run) => {
+        const before = await sr.spokenPhraseLog();
+        previous = before.findLast(Boolean) ?? previous;
+        const { length } = before;
+        await run();
+        for (const entry of (await sr.spokenPhraseLog()).slice(length)) {
+            log.push(dropPreviousPhrase(entry, previous));
+            previous = entry || previous;
+        }
+    };
+    return {
+        next: () => command(() => sr.next()),
+        previous: () => command(() => sr.previous()),
+        act: () => command(() => sr.act()),
+        press: (key) => command(() => sr.press(key)),
+        type: (text) => command(() => sr.type(text)),
+        spokenPhraseLog: async () => log,
+        clearSpokenPhraseLog: async () => {
+            log = [];
+        },
+    };
+}
+
+/**
  * The message of an error followed by the ones of its causes.
  * @param {unknown} error
  * @returns {string}
@@ -158,6 +216,8 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
     const name = resolveScreenReader(screenReader);
     /** @type {Promise<RealScreenReader> | undefined} */
     let started;
+    /** @type {ReturnType<typeof withOwnLog> | undefined} */
+    let voiceOver;
 
     /** @returns {Promise<RealScreenReader>} */
     const realScreenReader = () => {
@@ -171,7 +231,9 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
                 })[name]
             );
             try {
-                await sr.start({ capture: 'initial' });
+                // NVDA and Orca send what they say, also after a command. VoiceOver has to be asked: with `initial`
+                // Guidepup asks only once, right after the command, and misses what is said later.
+                await sr.start({ capture: name === 'voiceover' ? true : 'initial' });
             } catch (error) {
                 // The browser commands send only the message of an error to the page, not its cause, which is where
                 // Guidepup says why the screen reader did not start.
@@ -225,7 +287,11 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
                 await waitForSilence(sr, { quiet, timeout });
             };
             config.test.browser.commands._guidepupCommand = async (_context, command, ...args) => {
-                const sr = await realScreenReader();
+                const real = await realScreenReader();
+                if (name === 'voiceover') {
+                    voiceOver ??= withOwnLog(real);
+                }
+                const sr = voiceOver ?? real;
                 switch (command) {
                     case 'spokenPhraseLog':
                         return sr.spokenPhraseLog();

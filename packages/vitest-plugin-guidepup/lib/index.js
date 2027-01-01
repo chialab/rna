@@ -40,13 +40,13 @@ import { createInterface } from 'node:readline';
  * NVDA sends what it says, and its first phrase has all the announcement. VoiceOver has to be asked: with `initial`
  * Guidepup asks only once, right after the command, and misses what is said later. Its hints ("You are currently on…")
  * come after a while, and hide the announcement of the next command. Orca sends an announcement in many phrases, and
- * the first one would be the name of the key.
+ * the first one would be the name of the key. Its cursor moves by object, as the ones of the others, and not by line.
  * @type {Record<string, object>}
  */
 const START_OPTIONS = {
     nvda: { capture: 'initial' },
     voiceover: { capture: true, settings: { SCRShouldOutputVOInstructions: false } },
-    orca: { capture: true, settings: { 'typing-echo/key-echo': false } },
+    orca: { capture: true, settings: { 'typing-echo/key-echo': false, 'caret-navigation/layout-mode': false } },
 };
 
 /** The real screen reader of each operating system. */
@@ -144,6 +144,26 @@ function withOwnLog(sr) {
         clearSpokenPhraseLog: async () => {
             log = [];
         },
+    };
+}
+
+/**
+ * Orca that reads the page with its cursor.
+ *
+ * With the `next` of Guidepup it goes to the next sibling of the current object: it does not read what is inside, and
+ * does not get to the rest of the page when the current object is nested.
+ * @param {RealScreenReader & { perform: (command: { service: string; command: string }) => Promise<void> }} sr Orca, as Guidepup exposes it.
+ * @returns {Pick<RealScreenReader, ScreenReaderCommand | 'spokenPhraseLog' | 'clearSpokenPhraseLog'>}
+ */
+function withCursorReading(sr) {
+    return {
+        next: () => sr.perform({ service: 'CaretNavigator', command: 'NextLine' }),
+        previous: () => sr.perform({ service: 'CaretNavigator', command: 'PreviousLine' }),
+        act: () => sr.act(),
+        press: (key) => sr.press(key),
+        type: (text) => sr.type(text),
+        spokenPhraseLog: () => sr.spokenPhraseLog(),
+        clearSpokenPhraseLog: () => sr.clearSpokenPhraseLog(),
     };
 }
 
@@ -437,7 +457,7 @@ export default function guidepupPlugin({
                 if (name === 'voiceover') {
                     voiceOver ??= speech ? withSpeechLog(real, speech.phrases, { quiet, timeout }) : withOwnLog(real);
                 }
-                const sr = voiceOver ?? real;
+                const sr = voiceOver ?? (name === 'orca' ? withCursorReading(/** @type {any} */ (real)) : real);
                 switch (command) {
                     case 'spokenPhraseLog':
                         return sr.spokenPhraseLog();

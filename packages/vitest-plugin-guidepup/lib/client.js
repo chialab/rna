@@ -38,13 +38,22 @@ async function settleFrames() {
 }
 
 /**
- * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise.
+ * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise. Orca joins
+ * the phrases of a command with a full stop, and says a change of mode together with the announcement.
  * @param {string[]} phrases
  * @returns {string[]}
  */
 function normalizePhrases(phrases) {
     return phrases
         .map((phrase) => phrase.replace(/\s+/g, ' ').trim())
+        .map((phrase) =>
+            context?.screenReader === 'orca'
+                ? phrase
+                      .split('. ')
+                      .filter((part) => !noise.some((pattern) => pattern.test(part)))
+                      .join('. ')
+                : phrase
+        )
         .filter((phrase) => phrase && !noise.some((pattern) => pattern.test(phrase)));
 }
 
@@ -263,6 +272,9 @@ const TEXT_PREFIX = 'type:';
 /** The most items that a reading goes through, in case the screen reader never gets to the end. */
 const MAX_ITEMS = 100;
 
+/** How many items in a row can say nothing new, before a reading gives up: the screen reader is at the end or stuck. */
+const MAX_STUCK_ITEMS = 5;
+
 /**
  * Define the test of a recording. The page is rendered between two buttons and the focus is on the first one: they are
  * where a recording starts and where a reading ends, whatever the page and the screen reader are.
@@ -325,13 +337,20 @@ export function recording(title, render, steps) {
 export function reading(title, render) {
     testRecording(title, render, () =>
         screenReader.step('Read to the "After" button', async () => {
-            for (let i = 0; i < MAX_ITEMS; i++) {
+            /** @type {string[]} */
+            let phrases = [];
+            for (let i = 0, stuck = 0; i < MAX_ITEMS && stuck < MAX_STUCK_ITEMS; i++) {
+                const { length } = phrases;
                 await screenReader.next();
-                if ((await screenReader.spokenPhraseLog()).at(-1)?.includes('After')) {
+                phrases = await screenReader.spokenPhraseLog();
+                if (phrases.at(-1)?.includes('After')) {
                     return;
                 }
+                stuck = phrases.slice(length).every((phrase) => phrase === phrases[length - 1]) ? stuck + 1 : 0;
             }
-            throw new Error(`The screen reader did not get to the "After" button in ${MAX_ITEMS} items.`);
+            throw new Error(
+                `The screen reader did not get to the "After" button. The last phrases: ${phrases.slice(-5).join(' | ')}`
+            );
         })
     );
 }

@@ -275,8 +275,11 @@ const MAX_ITEMS = 100;
 /** The "Before" button, as the real screen readers say it. */
 const BEFORE_BUTTON = /^(?:before\W+button|button\W+before)$/i;
 
-/** How many items in a row can say nothing new, before a reading gives up: the screen reader is at the end or stuck. */
-const MAX_STUCK_ITEMS = 5;
+/**
+ * How many items in a row can say nothing new, before a reading gives up: the screen reader is at the end, or goes around
+ * the same items.
+ */
+const MAX_STUCK_ITEMS = 10;
 
 /**
  * Define the test of a recording. The page is rendered between two buttons and the focus is on the first one: they are
@@ -354,7 +357,8 @@ export function reading(title, render) {
                 if (phrases.at(-1)?.includes('After')) {
                     return;
                 }
-                stuck = phrases.slice(length).every((phrase) => phrase === phrases[length - 1]) ? stuck + 1 : 0;
+                const heard = phrases.slice(0, length);
+                stuck = phrases.slice(length).every((phrase) => heard.includes(phrase)) ? stuck + 1 : 0;
             }
             throw new Error(
                 `The screen reader did not get to the "After" button. The last phrases: ${phrases.slice(-5).join(' | ')}`

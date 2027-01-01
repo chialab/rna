@@ -8,4 +8,4 @@ With Orca, the plugin works again with the current version of Guidepup, whose co
 
 With a real screen reader, a `reading` never has the "Before" button, which was there only in some runs.
 
-A `reading` that does not get to the end fails after five items that say nothing new, instead of a hundred, with the last phrases in the message.
+A `reading` that does not get to the end fails after ten items that say nothing new, also when it goes around the same ones, instead of a hundred, with the last phrases in the message.

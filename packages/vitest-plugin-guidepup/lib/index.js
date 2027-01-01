@@ -1,5 +1,7 @@
 /// <reference types="vitest/config" />
 /// <reference types="@vitest/browser-playwright" />
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 
 /**
  * @typedef {import('vite').Plugin} Plugin
@@ -14,6 +16,7 @@
  * @property {ScreenReaderName | 'auto'} [screenReader='virtual'] - The screen reader: the virtual one of Guidepup, which runs in the page, or a real one (`voiceover`, `nvda`, `orca`). `auto` picks the real one of the operating system.
  * @property {number} [quiet=600] - With a real screen reader: how long it must stay silent after a command, in milliseconds, before the test goes on.
  * @property {number} [timeout=8000] - With a real screen reader: the longest wait for silence after a command, in milliseconds.
+ * @property {string} [voiceOverSpeech] - With VoiceOver: the path of the executable of Guidepup Speech, the silent voice that sends what VoiceOver says. Without it, the plugin asks VoiceOver for its last phrase, which is much slower.
  * @property {RegExp[]} [ignore] - Phrases to drop from the recordings, besides the default noise of the screen reader.
  */
 
@@ -144,6 +147,99 @@ function withOwnLog(sr) {
     };
 }
 
+/** The silent voice of Guidepup for VoiceOver, as the preferences of VoiceOver name it. */
+const SPEECH_VOICE = {
+    SCRCategories_SCRCategorySystemWide_SCRSpeechLanguages_default_SCRSpeechComponentSettings_SCRVoiceIdentifier:
+        'dev.guidepup.GuidepupSpeech.GuidepupSpeechExtension.GuidepupSpeechExtension',
+};
+
+/**
+ * Listen to the silent voice of Guidepup, which sends the text that VoiceOver gives it to speak.
+ * @param {string} binary The path of Guidepup Speech.
+ * @returns {Promise<{ phrases: string[]; stop: () => void }>} The phrases spoken so far, updated as they come.
+ */
+async function listenToSpeech(binary) {
+    const child = spawn(binary, ['--listen'], { stdio: ['ignore', 'pipe', 'inherit'] });
+    /** @type {string[]} */
+    const phrases = [];
+    await new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('exit', (code) => reject(new Error(`Guidepup Speech stopped with code ${code}.`)));
+        createInterface({ input: child.stdout }).on('line', (line) => {
+            const { type, text } = JSON.parse(line);
+            if (type === 'ready') {
+                resolve(undefined);
+            } else if (type === 'speech') {
+                phrases.push(text);
+            }
+        });
+    });
+    return { phrases, stop: () => void child.kill() };
+}
+
+/**
+ * VoiceOver with the log of its silent voice: an entry for each command, with all that it says until it is silent.
+ * @param {RealScreenReader} sr VoiceOver, as Guidepup exposes it.
+ * @param {string[]} phrases The phrases that the voice receives.
+ * @param {{ quiet: number; timeout: number }} options
+ * @returns {ReturnType<typeof withOwnLog> & { restart: () => void }}
+ */
+function withSpeechLog(sr, phrases, { quiet, timeout }) {
+    /** @type {string[]} */
+    let log = [];
+    let started = true;
+    /**
+     * Wait until VoiceOver stays silent.
+     * @param {number} first The longest wait for the first phrase, in ms.
+     */
+    const silence = async (first) => {
+        const start = Date.now();
+        let length = phrases.length;
+        let since = start;
+        while (Date.now() - start < timeout) {
+            if (phrases.length !== length) {
+                length = phrases.length;
+                since = Date.now();
+            } else if (Date.now() - since >= (length ? quiet : first)) {
+                return;
+            }
+            await delay(20);
+        }
+    };
+    /**
+     * @param {() => Promise<void>} run
+     */
+    const command = async (run) => {
+        if (started) {
+            // The test moves the focus after the start, and VoiceOver says where it goes.
+            started = false;
+            await silence(quiet);
+        }
+        phrases.length = 0;
+        await run();
+        await silence(Math.max(quiet, FIRST_PHRASE_TIMEOUT));
+        // VoiceOver says the same phrase again when it is interrupted, for instance when the page updates.
+        log.push(phrases.filter((phrase, i) => phrase !== phrases[i - 1]).join('. '));
+    };
+    return {
+        restart: () => {
+            started = true;
+        },
+        next: () => command(() => sr.next()),
+        previous: () => command(() => sr.previous()),
+        act: () => command(() => sr.act()),
+        press: (key) => command(() => sr.press(key)),
+        type: (text) => command(() => sr.type(text)),
+        spokenPhraseLog: async () => log,
+        clearSpokenPhraseLog: async () => {
+            log = [];
+        },
+    };
+}
+
+/** How long VoiceOver can take to say the first phrase of a command, in ms. */
+const FIRST_PHRASE_TIMEOUT = 1500;
+
 /**
  * The message of an error followed by the ones of its causes.
  * @param {unknown} error
@@ -156,6 +252,27 @@ function describeError(error) {
         messages.push(current instanceof Error ? current.message : String(current));
     }
     return messages.join(': ');
+}
+
+/**
+ * A browser command that fails with a plain error, with the messages of all its causes.
+ *
+ * Vitest serializes every property of an error to send it to the page, and never ends with an error that refers to
+ * itself, as the ones of `execFileSync`: Node goes out of memory.
+ * @template {(...args: any[]) => Promise<any>} T
+ * @param {T} run
+ * @returns {T}
+ */
+function withPlainErrors(run) {
+    return /** @type {T} */ (
+        async (...args) => {
+            try {
+                return await run(...args);
+            } catch (error) {
+                throw new Error(describeError(error));
+            }
+        }
+    );
 }
 
 /**
@@ -227,12 +344,20 @@ async function enterWebContent(name, sr, context) {
  * @param {PluginOptions} [options] - Plugin configuration options
  * @returns {Plugin} Vite plugin
  */
-export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 8000, ignore = [] } = {}) {
+export default function guidepupPlugin({
+    screenReader,
+    quiet = 600,
+    timeout = 8000,
+    voiceOverSpeech,
+    ignore = [],
+} = {}) {
     const name = resolveScreenReader(screenReader);
     /** @type {Promise<RealScreenReader> | undefined} */
     let started;
-    /** @type {ReturnType<typeof withOwnLog> | undefined} */
+    /** @type {(ReturnType<typeof withOwnLog> & { restart?: () => void }) | undefined} */
     let voiceOver;
+    /** @type {Awaited<ReturnType<typeof listenToSpeech>> | undefined} */
+    let speech;
 
     /** @returns {Promise<RealScreenReader>} */
     const realScreenReader = () => {
@@ -246,11 +371,18 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
                 })[name]
             );
             try {
-                await sr.start(START_OPTIONS[name]);
+                if (name === 'voiceover' && voiceOverSpeech) {
+                    speech = await listenToSpeech(voiceOverSpeech);
+                    await sr.start({
+                        capture: false,
+                        settings: { SCRShouldOutputVOInstructions: false, ...SPEECH_VOICE },
+                    });
+                } else {
+                    await sr.start(START_OPTIONS[name]);
+                }
             } catch (error) {
-                // The browser commands send only the message of an error to the page, not its cause, which is where
-                // Guidepup says why the screen reader did not start.
-                throw new Error(describeError(error), { cause: error });
+                speech?.stop();
+                throw error;
             }
             return sr;
         })();
@@ -287,7 +419,7 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
             config.test.browser ??= {};
             config.test.browser.headless = false;
             config.test.browser.commands ??= {};
-            config.test.browser.commands._guidepupStart = async (context) => {
+            config.test.browser.commands._guidepupStart = withPlainErrors(async (/** @type {any} */ context) => {
                 if (context.provider.name !== 'playwright') {
                     throw new Error('The real screen readers need the Playwright provider.');
                 }
@@ -298,11 +430,12 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
                     /** @type {BrowserCommandContext} */ (context)
                 );
                 await waitForSilence(sr, { quiet, timeout });
-            };
-            config.test.browser.commands._guidepupCommand = async (_context, command, ...args) => {
+                voiceOver?.restart?.();
+            });
+            config.test.browser.commands._guidepupCommand = withPlainErrors(async (_context, command, ...args) => {
                 const real = await realScreenReader();
                 if (name === 'voiceover') {
-                    voiceOver ??= withOwnLog(real);
+                    voiceOver ??= speech ? withSpeechLog(real, speech.phrases, { quiet, timeout }) : withOwnLog(real);
                 }
                 const sr = voiceOver ?? real;
                 switch (command) {
@@ -318,8 +451,10 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
                 await /** @type {(...args: string[]) => Promise<void>} */ (
                     sr[/** @type {ScreenReaderCommand} */ (command)]
                 )(...args);
-                await waitForSilence(sr, { quiet, timeout });
-            };
+                if (!voiceOver) {
+                    await waitForSilence(sr, { quiet, timeout });
+                }
+            });
 
             return config;
         },
@@ -337,6 +472,7 @@ export default function guidepupPlugin({ screenReader, quiet = 600, timeout = 80
             vitest.onClose(async () => {
                 const sr = await started?.catch(() => undefined);
                 await sr?.stop().catch(() => undefined);
+                speech?.stop();
             });
         },
     };

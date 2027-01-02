@@ -37,10 +37,12 @@ import { createInterface } from 'node:readline';
 /**
  * How each real screen reader starts.
  *
- * NVDA sends what it says, and its first phrase has all the announcement. VoiceOver has to be asked: with `initial`
- * Guidepup asks only once, right after the command, and misses what is said later. Its hints ("You are currently on…")
- * come after a while, and hide the announcement of the next command. Orca sends an announcement in many phrases, and
- * the first one would be the name of the key. Its cursor moves by object, as the ones of the others, and not by line.
+ * The commands of the tests record all that is said until silence. `initial` keeps only the first phrase, which for a
+ * dialog that opens is the new state of its button: NVDA starts with it only to enter the page, because when it does it
+ * more slowly it reads nothing on Firefox.
+ *
+ * The hints of VoiceOver ("You are currently on…") come after a while, and hide the announcement of the next command.
+ * Orca would say the name of the key too. Its cursor moves by object, as the ones of the others, and not by line.
  * @type {Record<string, object>}
  */
 const START_OPTIONS = {
@@ -238,8 +240,8 @@ function withSpeechLog(sr, phrases, { quiet, timeout }) {
         phrases.length = 0;
         await run();
         await silence(Math.max(quiet, FIRST_PHRASE_TIMEOUT));
-        // VoiceOver says the same phrase again when it is interrupted, for instance when the page updates.
-        log.push(phrases.filter((phrase, i) => phrase !== phrases[i - 1]).join('. '));
+        // VoiceOver says the same phrases again when it is interrupted, for instance when the page updates.
+        log.push([...new Set(phrases)].join('. '));
     };
     return {
         restart: () => {
@@ -258,7 +260,7 @@ function withSpeechLog(sr, phrases, { quiet, timeout }) {
 }
 
 /** How long VoiceOver can take to say the first phrase of a command, in ms. */
-const FIRST_PHRASE_TIMEOUT = 1500;
+const FIRST_PHRASE_TIMEOUT = 3000;
 
 /**
  * The message of an error followed by the ones of its causes.
@@ -312,6 +314,34 @@ function resolveScreenReader(screenReader = 'virtual') {
 }
 
 /**
+ * Check that NVDA reads the page with its cursor, and not only what has the focus.
+ *
+ * A session of NVDA can start in focus mode on Firefox, and stays so in every test: the arrow keys say nothing, or the
+ * value of the focused field.
+ * @param {{
+ *     press: (key: string, options: object) => Promise<void>;
+ *     next: (options: object) => Promise<void>;
+ *     perform: (command: object, options: object) => Promise<void>;
+ *     lastSpokenPhrase: () => Promise<string>;
+ *     keyboardCommands: Record<'refreshBrowseDocument' | 'toggleBetweenBrowseAndFocusMode', object>;
+ * }} nvda NVDA, as Guidepup exposes it.
+ */
+async function enterBrowseMode(nvda) {
+    const capture = { capture: 'initial' };
+    const { toggleBetweenBrowseAndFocusMode, refreshBrowseDocument } = nvda.keyboardCommands;
+    for (const command of [toggleBetweenBrowseAndFocusMode, refreshBrowseDocument, undefined]) {
+        await nvda.next(capture);
+        const next = await nvda.lastSpokenPhrase();
+        await nvda.press('Control+Home', capture);
+        const top = await nvda.lastSpokenPhrase();
+        if (!command || (next && top && next !== top)) {
+            return;
+        }
+        await nvda.perform(command, capture);
+    }
+}
+
+/**
  * Move a real screen reader into the web content of the page of the tests, with the helpers of `@guidepup/playwright`.
  * @param {Exclude<ScreenReaderName, 'virtual'>} name The screen reader.
  * @param {RealScreenReader} sr The screen reader.
@@ -344,6 +374,7 @@ async function enterWebContent(name, sr, context) {
                 page,
                 applicationName: /** @type {Record<string, string>} */ (applicationNameMap)[browser],
             });
+            await enterBrowseMode(/** @type {any} */ (sr));
             break;
         }
         case 'orca': {
@@ -468,12 +499,9 @@ export default function guidepupPlugin({
                 if (!COMMANDS.includes(/** @type {ScreenReaderCommand} */ (command))) {
                     throw new Error(`Unknown screen reader command "${command}".`);
                 }
-                await /** @type {(...args: string[]) => Promise<void>} */ (
+                await /** @type {(...args: unknown[]) => Promise<void>} */ (
                     sr[/** @type {ScreenReaderCommand} */ (command)]
-                )(...args);
-                if (!voiceOver) {
-                    await waitForSilence(sr, { quiet, timeout });
-                }
+                )(...args, ...(name === 'nvda' ? [{ capture: true }] : []));
             });
 
             return config;

@@ -38,8 +38,8 @@ async function settleFrames() {
 }
 
 /**
- * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise. Orca joins
- * the phrases of a command with a full stop, and says a change of mode together with the announcement.
+ * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise. The
+ * phrases that a real screen reader says for a command are joined with a full stop.
  * @param {string[]} phrases
  * @returns {string[]}
  */
@@ -47,7 +47,7 @@ function normalizePhrases(phrases) {
     return phrases
         .map((phrase) => phrase.replace(/\s+/g, ' ').trim())
         .map((phrase) =>
-            context?.screenReader === 'orca'
+            context.screenReader !== 'virtual'
                 ? phrase
                       .split('. ')
                       .filter((part) => !noise.some((pattern) => pattern.test(part)))

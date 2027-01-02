@@ -144,7 +144,7 @@ describe('the phrases of the silent voice of VoiceOver', () => {
     });
 
     test('are one entry for each command, without repetitions', async () => {
-        expect(await press('Collins', 'Collins', 'collapsed', 'Collins')).toEqual(['Collins. collapsed. Collins']);
+        expect(await press('Collins', 'Collins', 'collapsed', 'Collins')).toEqual(['Collins. collapsed']);
         expect(await press()).toEqual(['']);
         expect(await press('Collins')).toEqual(['Collins']);
     });

@@ -38,13 +38,22 @@ async function settleFrames() {
 }
 
 /**
- * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise.
+ * Normalize the phrases of the screen reader: collapse the whitespace, drop the empty phrases and the noise. The
+ * phrases that a real screen reader says for a command are joined with a full stop.
  * @param {string[]} phrases
  * @returns {string[]}
  */
 function normalizePhrases(phrases) {
     return phrases
         .map((phrase) => phrase.replace(/\s+/g, ' ').trim())
+        .map((phrase) =>
+            context.screenReader !== 'virtual'
+                ? phrase
+                      .split('. ')
+                      .filter((part) => !noise.some((pattern) => pattern.test(part)))
+                      .join('. ')
+                : phrase
+        )
         .filter((phrase) => phrase && !noise.some((pattern) => pattern.test(phrase)));
 }
 
@@ -263,6 +272,15 @@ const TEXT_PREFIX = 'type:';
 /** The most items that a reading goes through, in case the screen reader never gets to the end. */
 const MAX_ITEMS = 100;
 
+/** The "Before" button, as the real screen readers say it. */
+const BEFORE_BUTTON = /^(?:before\W+button|button\W+before)$/i;
+
+/**
+ * How many items in a row can say nothing new, before a reading gives up: the screen reader is at the end, or goes around
+ * the same items.
+ */
+const MAX_STUCK_ITEMS = 10;
+
 /**
  * Define the test of a recording. The page is rendered between two buttons and the focus is on the first one: they are
  * where a recording starts and where a reading ends, whatever the page and the screen reader are.
@@ -325,13 +343,26 @@ export function recording(title, render, steps) {
 export function reading(title, render) {
     testRecording(title, render, () =>
         screenReader.step('Read to the "After" button', async () => {
-            for (let i = 0; i < MAX_ITEMS; i++) {
+            /** @type {string[]} */
+            let phrases = [];
+            for (let i = 0, stuck = 0; i < MAX_ITEMS && stuck < MAX_STUCK_ITEMS; i++) {
+                const { length } = phrases;
                 await screenReader.next();
-                if ((await screenReader.spokenPhraseLog()).at(-1)?.includes('After')) {
+                phrases = await screenReader.spokenPhraseLog();
+                if (i === 0 && context.screenReader !== 'virtual' && BEFORE_BUTTON.test(phrases.join(' '))) {
+                    // A real screen reader starts from the button, or from what is before it: it depends on the time.
+                    await screenReader.clearSpokenPhraseLog();
+                    phrases = [];
+                }
+                if (phrases.at(-1)?.includes('After')) {
                     return;
                 }
+                const heard = phrases.slice(0, length);
+                stuck = phrases.slice(length).every((phrase) => heard.includes(phrase)) ? stuck + 1 : 0;
             }
-            throw new Error(`The screen reader did not get to the "After" button in ${MAX_ITEMS} items.`);
+            throw new Error(
+                `The screen reader did not get to the "After" button. The last phrases: ${phrases.slice(-5).join(' | ')}`
+            );
         })
     );
 }

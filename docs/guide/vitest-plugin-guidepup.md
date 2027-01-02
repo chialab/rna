@@ -83,12 +83,32 @@ vitest run --project screen-reader-native --browser webkit
 | `screenReader` | `'virtual' \| 'voiceover' \| 'nvda' \| 'orca' \| 'auto'` | `'virtual'` | The screen reader. `auto` picks the one of the operating system: VoiceOver, NVDA or Orca.              |
 | `quiet`        | `number`                                              | `600`       | Real screen readers: how long they must stay silent after a command, in ms, before the test goes on.   |
 | `timeout`      | `number`                                              | `8000`      | Real screen readers: the longest wait for silence after a command, in ms.                              |
+| `voiceOverSpeech` | `string` | - | VoiceOver: the path of the executable of Guidepup Speech (see [VoiceOver](#voiceover)). |
 | `ignore`       | `RegExp[]`                                            | `[]`        | Phrases to drop from the recordings, besides the default noise of each screen reader (hints, modes).   |
 
 With a real screen reader the plugin runs the browser headed and the test files one at a time: the screen reader is a
 singleton of the operating system and follows one window. It starts on the first test that uses it and stops when
 Vitest closes. Run one browser at a time (`--browser`), and use `retry` to absorb the timing of the real screen
 readers: Vitest reports the tests that pass on a retry as flaky.
+
+The plugin turns off the hints of VoiceOver ("You are currently on…") and the echo of the keys of Orca.
+
+### VoiceOver
+
+VoiceOver does not send what it says. By default the plugin asks for its last phrase after each command, until it does
+not change anymore: a command takes a few seconds, so give the tests a long `testTimeout`. A phrase that is the same as
+the last one of the command before cannot be told from silence, and is not recorded.
+
+Guidepup Speech, of [guidepup/voiceover](https://github.com/guidepup/voiceover), is a silent voice that sends each phrase
+as soon as VoiceOver speaks it. The tests are about three times faster, and nothing is missed. Build or download the app,
+register its voice as `scripts/test-voiceover.sh` of that repository does, and give its executable to the plugin:
+
+```ts
+guidepupPlugin({
+    screenReader: 'voiceover',
+    voiceOverSpeech: '/path/to/GuidepupSpeech.app/Contents/MacOS/GuidepupSpeech',
+});
+```
 
 ## Recording a page
 

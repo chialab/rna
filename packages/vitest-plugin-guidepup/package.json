@@ -41,7 +41,7 @@
   ],
   "dependencies": {
     "@guidepup/guidepup": "^0.41.0",
-    "@guidepup/playwright": "^0.21.0",
+    "@guidepup/playwright": "^0.22.0",
     "@guidepup/virtual-screen-reader": "^0.33.0"
   },
   "peerDependencies": {
